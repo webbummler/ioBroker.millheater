@@ -28,7 +28,8 @@ const DEVICE_CHANNELS = [
   ["status", "Status"],
   ["settings", "Settings"],
   ["settings.open_window", "Open window settings"],
-  ["settings.pid_parameters", "PID parameter settings"]
+  ["settings.pid_parameters", "PID parameter settings"],
+  ["settings.temperature", "Temperature settings"]
 ];
 const DEVICE_STATES = [
   // Device information added for multi-device support.
@@ -771,6 +772,81 @@ const DEVICE_STATES = [
       unit: "%",
       min: 0,
       max: 100
+    }
+  },
+  {
+    id: "settings.temperature.comfort",
+    common: {
+      name: {
+        en: "Comfort temperature",
+        de: "Komforttemperatur",
+        ru: "\u041A\u043E\u043C\u0444\u043E\u0440\u0442\u043D\u0430\u044F \u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u0430",
+        pt: "Temperatura de conforto",
+        nl: "Comforttemperatuur",
+        fr: "Temp\xE9rature de confort",
+        it: "Temperatura comfort",
+        es: "Temperatura de confort",
+        pl: "Temperatura komfortowa",
+        uk: "\u041A\u043E\u043C\u0444\u043E\u0440\u0442\u043D\u0430 \u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u0430",
+        "zh-cn": "\u8212\u9002\u6E29\u5EA6"
+      },
+      type: "number",
+      role: "level.temperature",
+      read: true,
+      write: true,
+      min: 5,
+      max: 35,
+      unit: "\xB0C"
+    }
+  },
+  {
+    id: "settings.temperature.sleep",
+    common: {
+      name: {
+        en: "Sleep temperature",
+        de: "Schlaftemperatur",
+        ru: "\u0422\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u0430 \u0441\u043D\u0430",
+        pt: "Temperatura de sono",
+        nl: "Slaaptemperatuur",
+        fr: "Temp\xE9rature de sommeil",
+        it: "Temperatura di riposo",
+        es: "Temperatura de sue\xF1o",
+        pl: "Temperatura snu",
+        uk: "\u0422\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u0430 \u0441\u043D\u0443",
+        "zh-cn": "\u7761\u7720\u6E29\u5EA6"
+      },
+      type: "number",
+      role: "level.temperature",
+      read: true,
+      write: true,
+      min: 5,
+      max: 35,
+      unit: "\xB0C"
+    }
+  },
+  {
+    id: "settings.temperature.away",
+    common: {
+      name: {
+        en: "Away temperature",
+        de: "Abwesenheitstemperatur",
+        ru: "\u0422\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u0430 \u0432 \u0440\u0435\u0436\u0438\u043C\u0435 \u043E\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0438\u044F",
+        pt: "Temperatura de aus\xEAncia",
+        nl: "Afwezigheidstemperatuur",
+        fr: "Temp\xE9rature en mode absence",
+        it: "Temperatura in modalit\xE0 assenza",
+        es: "Temperatura en modo ausencia",
+        pl: "Temperatura podczas nieobecno\u015Bci",
+        uk: "\u0422\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u0430 \u0432 \u0440\u0435\u0436\u0438\u043C\u0456 \u0432\u0456\u0434\u0441\u0443\u0442\u043D\u043E\u0441\u0442\u0456",
+        "zh-cn": "\u79BB\u5BB6\u6E29\u5EA6"
+      },
+      type: "number",
+      role: "level.temperature",
+      read: true,
+      write: true,
+      min: 5,
+      max: 35,
+      unit: "\xB0C"
     }
   },
   // STATUS

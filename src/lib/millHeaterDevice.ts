@@ -63,6 +63,15 @@ interface PidParameters {
 
 type PidParameterKey = keyof PidParameters;
 
+/** Maps ioBroker state keys to the corresponding Mill API temperature types. */
+const TEMPERATURE_PRESET_TYPES = {
+	comfort: "Comfort",
+	sleep: "Sleep",
+	away: "Away",
+} as const;
+
+type TemperaturePresetKey = keyof typeof TEMPERATURE_PRESET_TYPES;
+
 /** Functions provided by the adapter for managing the device object tree. */
 export interface MillHeaterDeviceCallbacks {
 	/** Registers the MAC-based ID and handles duplicate IDs or an ID change. */
@@ -408,6 +417,17 @@ export class MillHeaterDevice {
 					}
 					break;
 
+				case "settings.temperature.comfort":
+				case "settings.temperature.sleep":
+				case "settings.temperature.away":
+					if (typeof state.val === "number") {
+						const key = id.slice("settings.temperature.".length) as TemperaturePresetKey;
+						await this.setTemperaturePreset(key, state.val);
+					} else {
+						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
+					}
+					break;
+
 				case "status.custom_name":
 					if (typeof state.val === "string") {
 						await this.setCustomName(state.val);
@@ -618,9 +638,15 @@ export class MillHeaterDevice {
 		}
 
 		try {
+			const executeRequest = (): Promise<Record<string, unknown> | undefined> => {
+				if (this.isUnloading || this.isDisabled || this.apiRequestsPaused) {
+					return Promise.resolve(undefined);
+				}
+				return this.performApiRequest(path, method, body);
+			};
 			const result = skipIfBusy
-				? await tryAcquire(this.apiMutex).runExclusive(() => this.performApiRequest(path, method, body))
-				: await this.apiMutex.runExclusive(() => this.performApiRequest(path, method, body));
+				? await tryAcquire(this.apiMutex).runExclusive(executeRequest)
+				: await this.apiMutex.runExclusive(executeRequest);
 			this.adapter.log.debug(
 				`API response for ${this.host} "${path}": ${sanitizeLogMessage(JSON.stringify(result))}`,
 			);
@@ -887,6 +913,7 @@ export class MillHeaterDevice {
 			await this.getCommercialLock(isPolling);
 			await this.getOpenWindow(isPolling);
 			await this.getTemperatureCalibrationOffset(isPolling);
+			await this.getTemperaturePresets(isPolling);
 			await this.getTimezoneOffset(isPolling);
 			if (detectDeviceType(this.modelName) === MillDeviceType.Panel) {
 				await this.getPidParameters(isPolling);
@@ -1182,6 +1209,39 @@ export class MillHeaterDevice {
 			this.adapter.log.debug(
 				`Temperature calibration offset not updated for ${this.host}: invalid or missing API value.`,
 			);
+		}
+	}
+
+	/**
+	 * Reads all temperature presets from the Mill API.
+	 *
+	 * @param skipIfBusy - Whether the requests should be skipped if another API request is running.
+	 */
+	private async getTemperaturePresets(skipIfBusy = false): Promise<void> {
+		for (const key of Object.keys(TEMPERATURE_PRESET_TYPES) as TemperaturePresetKey[]) {
+			await this.getTemperaturePreset(key, skipIfBusy);
+		}
+	}
+
+	/**
+	 * Reads one temperature preset from the Mill API and updates its state.
+	 *
+	 * @param key - Temperature preset to read.
+	 * @param skipIfBusy - Whether the request should be skipped if another API request is running.
+	 */
+	private async getTemperaturePreset(key: TemperaturePresetKey, skipIfBusy = false): Promise<void> {
+		const type = TEMPERATURE_PRESET_TYPES[key];
+		this.adapter.log.debug(`getTemperaturePreset started for ${type} on ${this.host}.`);
+
+		const data = await this.callApi("/set-temperature", skipIfBusy, "GET", { type });
+		if (!data) {
+			return;
+		}
+
+		if (typeof data.value === "number") {
+			this.setStateChanged(`settings.temperature.${key}`, data.value);
+		} else {
+			this.adapter.log.debug(`${type} temperature not updated for ${this.host}: invalid or missing API value.`);
 		}
 	}
 
@@ -1488,6 +1548,35 @@ export class MillHeaterDevice {
 		}
 		this.setStateChanged("control-status.set_temperature", value);
 		await this.updateFastData();
+	}
+
+	/**
+	 * Sets one temperature preset through the Mill API.
+	 *
+	 * @param key - Temperature preset to update.
+	 * @param value - New temperature in degrees Celsius.
+	 */
+	private async setTemperaturePreset(key: TemperaturePresetKey, value: number): Promise<void> {
+		if (!Number.isFinite(value) || value < 5 || value > 35) {
+			this.adapter.log.warn(`Invalid temperature for ${this.userDefinedName}: ${value} °C (allowed: 5-35 °C).`);
+			return;
+		}
+		const type = TEMPERATURE_PRESET_TYPES[key];
+
+		const data = await this.callApi("/set-temperature", false, "POST", {
+			type,
+			value,
+		});
+
+		if (!data) {
+			this.adapter.log.error(`Failed to set ${type} temperature for ${this.userDefinedName} to ${value} °C.`);
+			return;
+		}
+
+		this.setStateChanged(`settings.temperature.${key}`, value);
+
+		// Read back the temperature after a successful write.
+		await this.getTemperaturePreset(key);
 	}
 
 	private async setTimezoneOffset(value: number): Promise<void> {

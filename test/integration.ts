@@ -55,6 +55,11 @@ interface DeviceMockOptions extends StatusResponseOptions {
 		kdFilterN?: number;
 		windupLimitPercentage?: number;
 	};
+	presetTemperatures?: {
+		comfort?: number;
+		sleep?: number;
+		away?: number;
+	};
 	timezoneOffset?: number;
 }
 
@@ -485,6 +490,12 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 		windup_limit_percentage: options.pidParameters?.windupLimitPercentage ?? 95,
 	};
 
+	const presetTemperatures = {
+		comfort: options.presetTemperatures?.comfort ?? 22,
+		sleep: options.presetTemperatures?.sleep ?? 18,
+		away: options.presetTemperatures?.away ?? 15,
+	};
+
 	return createTrackedServer(request => {
 		const body = isRecord(request.body) ? request.body : {};
 		switch (request.path) {
@@ -503,9 +514,38 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 				}
 				return createCalibrationResponse(calibrationOffset);
 			case "/set-temperature":
-				if (request.method === "POST" && typeof body.value === "number") {
-					setTemperature = body.value;
+				if (request.method === "GET") {
+					switch (body.type) {
+						case "Normal":
+							return { body: { status: "ok", value: setTemperature } };
+						case "Comfort":
+							return { body: { status: "ok", value: presetTemperatures.comfort } };
+						case "Sleep":
+							return { body: { status: "ok", value: presetTemperatures.sleep } };
+						case "Away":
+							return { body: { status: "ok", value: presetTemperatures.away } };
+						default:
+							return { statusCode: 400, body: { status: "error" } };
+					}
 				}
+
+				if (request.method === "POST" && typeof body.value === "number") {
+					switch (body.type) {
+						case "Normal":
+							setTemperature = body.value;
+							break;
+						case "Comfort":
+							presetTemperatures.comfort = body.value;
+							break;
+						case "Sleep":
+							presetTemperatures.sleep = body.value;
+							break;
+						case "Away":
+							presetTemperatures.away = body.value;
+							break;
+					}
+				}
+
 				return { body: { status: "ok" } };
 			case "/operation-mode":
 				if (request.method === "POST" && typeof body.mode === "string") {
@@ -1197,12 +1237,15 @@ tests.integration(path.join(__dirname, ".."), {
 					deviceState(MAC_A, "control-status.operation_mode"),
 					deviceState(MAC_A, "settings.temperature_calibration_offset"),
 					deviceState(MAC_A, "status.custom_name"),
+					deviceState(MAC_A, "settings.temperature.comfort"),
+					deviceState(MAC_A, "settings.temperature.sleep"),
+					deviceState(MAC_A, "settings.temperature.away"),
 				]);
 			});
 
 			after(async () => closeTestServer(server));
 
-			it("writes temperature, operation mode and calibration offset with validation", async function (this: Mocha.Context) {
+			it("writes temperature settings, operation mode and calibration offset with validation", async function (this: Mocha.Context) {
 				this.timeout(20000);
 				const harness = getTestHarness(getHarness);
 				const testsToRun = [
@@ -1211,6 +1254,24 @@ tests.integration(path.join(__dirname, ".."), {
 						endpoint: "/set-temperature",
 						value: 35,
 						body: { type: "Normal", value: 35 },
+					},
+					{
+						id: "settings.temperature.comfort",
+						endpoint: "/set-temperature",
+						value: 5,
+						body: { type: "Comfort", value: 5 },
+					},
+					{
+						id: "settings.temperature.sleep",
+						endpoint: "/set-temperature",
+						value: 20,
+						body: { type: "Sleep", value: 20 },
+					},
+					{
+						id: "settings.temperature.away",
+						endpoint: "/set-temperature",
+						value: 35,
+						body: { type: "Away", value: 35 },
 					},
 					{
 						id: "control-status.operation_mode",
@@ -1233,32 +1294,41 @@ tests.integration(path.join(__dirname, ".."), {
 				];
 
 				for (const test of testsToRun) {
+					const stateId = deviceState(MAC_A, test.id);
 					const requestPromise = mock.waitForRequest("POST", test.endpoint, mock.requests.length);
-					await harness.states.setStateAsync(deviceState(MAC_A, test.id), {
+
+					await harness.states.setStateAsync(stateId, {
 						val: test.value,
 						ack: false,
 					});
+
 					const request = await requestPromise;
 					assert.deepStrictEqual(request.body, test.body);
-					await waitForState(
-						harness,
-						deviceState(MAC_A, test.id),
-						state => state.ack === true && state.val === test.value,
-					);
+
+					await waitForState(harness, stateId, state => state.ack === true && state.val === test.value);
 				}
 
-				for (const invalidTemperature of [4, 36]) {
-					await mock.assertNoRequestAfter(
-						async () => {
-							await harness.states.setStateAsync(deviceState(MAC_A, "control-status.set_temperature"), {
-								val: invalidTemperature,
-								ack: false,
-							});
-						},
-						"POST",
-						"/set-temperature",
-					);
+				// Temperatures outside the allowed range must be rejected.
+				for (const stateId of [
+					"control-status.set_temperature",
+					"settings.temperature.comfort",
+					"settings.temperature.sleep",
+					"settings.temperature.away",
+				]) {
+					for (const invalidTemperature of [4, 36]) {
+						await mock.assertNoRequestAfter(
+							async () => {
+								await harness.states.setStateAsync(deviceState(MAC_A, stateId), {
+									val: invalidTemperature,
+									ack: false,
+								});
+							},
+							"POST",
+							"/set-temperature",
+						);
+					}
 				}
+
 				await mock.assertNoRequestAfter(
 					async () => {
 						await harness.states.setStateAsync(deviceState(MAC_A, "control-status.operation_mode"), {
@@ -1269,6 +1339,7 @@ tests.integration(path.join(__dirname, ".."), {
 					"POST",
 					"/operation-mode",
 				);
+
 				for (const invalidOffset of [-31, 31]) {
 					await mock.assertNoRequestAfter(
 						async () => {
