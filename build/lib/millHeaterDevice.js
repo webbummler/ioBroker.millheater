@@ -272,6 +272,13 @@ class MillHeaterDevice {
             this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
           }
           break;
+        case "settings.predictive_heating_type":
+          if (typeof state.val === "string") {
+            await this.setPredictiveHeatingType(state.val);
+          } else {
+            this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a string.`);
+          }
+          break;
         case "settings.temperature_calibration_offset":
           if (typeof state.val === "number") {
             await this.setTemperatureCalibrationOffset(state.val);
@@ -722,6 +729,7 @@ class MillHeaterDevice {
       await this.getChildLock(isPolling);
       await this.getCommercialLock(isPolling);
       await this.getOpenWindow(isPolling);
+      await this.getPredictiveHeatingType(isPolling);
       await this.getTemperatureCalibrationOffset(isPolling);
       await this.getTemperaturePresets(isPolling);
       await this.getTimezoneOffset(isPolling);
@@ -941,6 +949,25 @@ class MillHeaterDevice {
     }
     this.adapter.log.debug(`PID parameters response processed for ${this.host}.`);
   }
+  /**
+   * Reads the predictive heating type from the Mill API.
+   *
+   * @param skipIfBusy - Skip the request if another API request is running.
+   */
+  async getPredictiveHeatingType(skipIfBusy = false) {
+    this.adapter.log.debug(`getPredictiveHeatingType started for ${this.host}.`);
+    const data = await this.callApi("/predictive-heating-type", skipIfBusy);
+    if (!data) {
+      return;
+    }
+    if (typeof data.predictive_heating_type === "string") {
+      this.setStateChanged("settings.predictive_heating_type", data.predictive_heating_type);
+    } else {
+      this.adapter.log.debug(
+        `Predictive heating type not updated for ${this.host}: invalid or missing API value.`
+      );
+    }
+  }
   async getTemperatureCalibrationOffset(skipIfBusy = false) {
     this.adapter.log.debug(`getTemperatureCalibrationOffset started for ${this.host}.`);
     const data = await this.callApi("/temperature-calibration-offset", skipIfBusy);
@@ -1130,6 +1157,31 @@ class MillHeaterDevice {
         `Error setting open window configuration for ${this.userDefinedName}: ${error instanceof Error ? error.message : String(error)}`
       );
     }
+  }
+  /**
+   * Sets the predictive heating type through the Mill API.
+   *
+   * @param value - Predictive heating type to set.
+   */
+  async setPredictiveHeatingType(value) {
+    const validTypes = ["Off", "Simple", "Advanced"];
+    if (!validTypes.includes(value)) {
+      this.adapter.log.warn(
+        `Invalid predictive heating type for ${this.userDefinedName}: "${(0, import_utils.sanitizeLogMessage)(value)}".`
+      );
+      return;
+    }
+    const data = await this.callApi("/predictive-heating-type", false, "POST", {
+      predictive_heating_type: value
+    });
+    if (!data) {
+      this.adapter.log.error(
+        `Failed to set predictive heating type for ${this.userDefinedName} to "${(0, import_utils.sanitizeLogMessage)(value)}".`
+      );
+      return;
+    }
+    this.setStateChanged("settings.predictive_heating_type", value);
+    await this.getPredictiveHeatingType();
   }
   /**
    * Updates a PID parameter and sends the complete parameter set to the Mill API.

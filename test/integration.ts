@@ -55,6 +55,8 @@ interface DeviceMockOptions extends StatusResponseOptions {
 		kdFilterN?: number;
 		windupLimitPercentage?: number;
 	};
+	/** Mutable predictive heating type returned by the mock API. */
+	predictiveHeatingType?: { value: string };
 	presetTemperatures?: {
 		comfort?: number;
 		sleep?: number;
@@ -490,6 +492,8 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 		windup_limit_percentage: options.pidParameters?.windupLimitPercentage ?? 95,
 	};
 
+	const predictiveHeatingType = options.predictiveHeatingType ?? { value: "Off" };
+
 	const presetTemperatures = {
 		comfort: options.presetTemperatures?.comfort ?? 22,
 		sleep: options.presetTemperatures?.sleep ?? 18,
@@ -637,6 +641,18 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 					body: {
 						status: "ok",
 						...pidParameters,
+					},
+				};
+
+			case "/predictive-heating-type":
+				if (request.method === "POST" && typeof body.predictive_heating_type === "string") {
+					predictiveHeatingType.value = body.predictive_heating_type;
+					return { body: { status: "ok" } };
+				}
+				return {
+					body: {
+						status: "ok",
+						predictive_heating_type: predictiveHeatingType.value,
 					},
 				};
 			case "/set-custom-name":
@@ -1222,21 +1238,27 @@ tests.integration(path.join(__dirname, ".."), {
 		suite("05 - Type-independent write operations", getHarness => {
 			let server: http.Server | undefined;
 			let mock: TrackedServer;
+			const predictiveHeatingType = { value: "Off" };
 
 			before(async function (this: Mocha.Context) {
 				this.timeout(15000);
 				logSuiteStart("05 - Type-independent write operations");
 				const harness = getTestHarness(getHarness);
-				mock = createDeviceMock({ macAddress: MAC_A, modelName: "generic" });
+				mock = createDeviceMock({ macAddress: MAC_A, modelName: "generic", predictiveHeatingType });
 				server = mock.server;
 				const port = await startTestServer(server);
-				await configureHarness(harness, [deviceConfig("Write test", port)]);
+				await configureHarness(harness, [deviceConfig("Write test", port)], {
+					apiTimeout: 1,
+					pollInterval1: 2,
+					pollInterval2: 4,
+				});
 				await harness.startAdapterAndWait();
 				await waitForStates(harness, [
 					deviceState(MAC_A, "control-status.set_temperature"),
 					deviceState(MAC_A, "control-status.operation_mode"),
 					deviceState(MAC_A, "settings.temperature_calibration_offset"),
 					deviceState(MAC_A, "status.custom_name"),
+					deviceState(MAC_A, "settings.predictive_heating_type"),
 					deviceState(MAC_A, "settings.temperature.comfort"),
 					deviceState(MAC_A, "settings.temperature.sleep"),
 					deviceState(MAC_A, "settings.temperature.away"),
@@ -1245,7 +1267,7 @@ tests.integration(path.join(__dirname, ".."), {
 
 			after(async () => closeTestServer(server));
 
-			it("writes temperature settings, operation mode and calibration offset with validation", async function (this: Mocha.Context) {
+			it("writes temperature settings, predictive heating type, operation mode and calibration offset with validation", async function (this: Mocha.Context) {
 				this.timeout(20000);
 				const harness = getTestHarness(getHarness);
 				const testsToRun = [
@@ -1254,6 +1276,24 @@ tests.integration(path.join(__dirname, ".."), {
 						endpoint: "/set-temperature",
 						value: 35,
 						body: { type: "Normal", value: 35 },
+					},
+					{
+						id: "settings.predictive_heating_type",
+						endpoint: "/predictive-heating-type",
+						value: "Off",
+						body: { predictive_heating_type: "Off" },
+					},
+					{
+						id: "settings.predictive_heating_type",
+						endpoint: "/predictive-heating-type",
+						value: "Simple",
+						body: { predictive_heating_type: "Simple" },
+					},
+					{
+						id: "settings.predictive_heating_type",
+						endpoint: "/predictive-heating-type",
+						value: "Advanced",
+						body: { predictive_heating_type: "Advanced" },
 					},
 					{
 						id: "settings.temperature.comfort",
@@ -1327,6 +1367,19 @@ tests.integration(path.join(__dirname, ".."), {
 							"/set-temperature",
 						);
 					}
+				}
+
+				for (const invalidType of ["Invalid", ""]) {
+					await mock.assertNoRequestAfter(
+						async () => {
+							await harness.states.setStateAsync(deviceState(MAC_A, "settings.predictive_heating_type"), {
+								val: invalidType,
+								ack: false,
+							});
+						},
+						"POST",
+						"/predictive-heating-type",
+					);
 				}
 
 				await mock.assertNoRequestAfter(
@@ -1408,6 +1461,24 @@ tests.integration(path.join(__dirname, ".."), {
 				);
 
 				assert.strictEqual(mock.countRequests("POST", endpoint), 2);
+			});
+			it("refreshes the predictive heating type during slow polling", async function (this: Mocha.Context) {
+				this.timeout(12000);
+				const harness = getTestHarness(getHarness);
+				const stateId = deviceState(MAC_A, "settings.predictive_heating_type");
+
+				// Simulate an external change on the heater.
+				const requestPromise = mock.waitForRequest(
+					"GET",
+					"/predictive-heating-type",
+					mock.requests.length,
+					10000,
+				);
+				predictiveHeatingType.value = "Simple";
+
+				await requestPromise;
+
+				await waitForState(harness, stateId, state => state.ack === true && state.val === "Simple");
 			});
 		});
 

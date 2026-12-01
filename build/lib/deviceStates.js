@@ -477,6 +477,33 @@ const DEVICE_STATES = [
     }
   },
   {
+    id: "settings.predictive_heating_type",
+    common: {
+      name: {
+        en: "Predictive heating type",
+        de: "Art der vorausschauenden Heizfunktion",
+        ru: "\u0422\u0438\u043F \u043F\u0440\u043E\u0433\u043D\u043E\u0437\u043D\u043E\u0433\u043E \u043E\u0431\u043E\u0433\u0440\u0435\u0432\u0430",
+        pt: "Tipo de aquecimento preditivo",
+        nl: "Type voorspellende verwarming",
+        fr: "Type de chauffage pr\xE9dictif",
+        it: "Tipo di riscaldamento predittivo",
+        es: "Tipo de calefacci\xF3n predictiva",
+        pl: "Typ ogrzewania predykcyjnego",
+        uk: "\u0422\u0438\u043F \u043F\u0440\u043E\u0433\u043D\u043E\u0437\u043E\u0432\u0430\u043D\u043E\u0433\u043E \u043E\u043F\u0430\u043B\u0435\u043D\u043D\u044F",
+        "zh-cn": "\u9884\u6D4B\u52A0\u70ED\u7C7B\u578B"
+      },
+      type: "string",
+      role: "text",
+      read: true,
+      write: true,
+      states: {
+        Off: "Off",
+        Simple: "Simple",
+        Advanced: "Advanced"
+      }
+    }
+  },
+  {
     id: "settings.temperature_calibration_offset",
     common: {
       name: {

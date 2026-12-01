@@ -482,6 +482,33 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 		},
 	},
 	{
+		id: "settings.predictive_heating_type",
+		common: {
+			name: {
+				en: "Predictive heating type",
+				de: "Art der vorausschauenden Heizfunktion",
+				ru: "Тип прогнозного обогрева",
+				pt: "Tipo de aquecimento preditivo",
+				nl: "Type voorspellende verwarming",
+				fr: "Type de chauffage prédictif",
+				it: "Tipo di riscaldamento predittivo",
+				es: "Tipo de calefacción predictiva",
+				pl: "Typ ogrzewania predykcyjnego",
+				uk: "Тип прогнозованого опалення",
+				"zh-cn": "预测加热类型",
+			},
+			type: "string",
+			role: "text",
+			read: true,
+			write: true,
+			states: {
+				Off: "Off",
+				Simple: "Simple",
+				Advanced: "Advanced",
+			},
+		},
+	},
+	{
 		id: "settings.temperature_calibration_offset",
 		common: {
 			name: {
