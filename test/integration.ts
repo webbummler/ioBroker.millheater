@@ -1857,33 +1857,75 @@ tests.integration(path.join(__dirname, ".."), {
 		suite("11 - Polling is skipped while a write request is running", getHarness => {
 			let server: http.Server | undefined;
 			let mock: TrackedServer;
+			let setTemperature = 22;
 
 			before(async function (this: Mocha.Context) {
 				this.timeout(15000);
 				logSuiteStart("11 - Polling is skipped while a write request is running");
 				const harness = getTestHarness(getHarness);
+
 				mock = createTrackedServer(request => {
-					if (request.path === "/status") {
-						return createStatusResponse({ macAddress: MAC_A });
+					const body = isRecord(request.body) ? request.body : {};
+
+					switch (request.path) {
+						case "/status":
+							return createStatusResponse({ macAddress: MAC_A });
+
+						case "/control-status":
+							return createControlStatusResponse({
+								set_temperature: setTemperature,
+							});
+
+						case "/temperature-calibration-offset":
+							return createCalibrationResponse(2);
+
+						case "/child-lock":
+						case "/commercial-lock":
+							return { body: { status: "ok", value: false } };
+
+						case "/open-window":
+							return {
+								body: {
+									status: "ok",
+									enabled: true,
+									drop_temperature_threshold: 5,
+									drop_time_range: 900,
+									increase_temperature_threshold: 3,
+									increase_time_range: 900,
+									max_time: 3600,
+								},
+							};
+
+						case "/timezone-offset":
+							return { body: { status: "ok", timezone_offset: 60 } };
+
+						case "/set-temperature":
+							if (request.method === "POST") {
+								if (typeof body.value === "number") {
+									setTemperature = body.value;
+								}
+
+								// Only the actual write is delayed.
+								return { delayMs: 7000, body: { status: "ok" } };
+							}
+
+							// GET requests read the Comfort and Sleep presets.
+							return { body: { status: "ok", value: 22 } };
+
+						default:
+							return { statusCode: 404, body: { status: "error" } };
 					}
-					if (request.path === "/temperature-calibration-offset") {
-						return createCalibrationResponse(2);
-					}
-					if (request.path === "/control-status") {
-						return createControlStatusResponse();
-					}
-					if (request.path === "/set-temperature") {
-						return { delayMs: 7000, body: { status: "ok" } };
-					}
-					return { statusCode: 404, body: { status: "error" } };
 				});
+
 				server = mock.server;
 				const port = await startTestServer(server);
+
 				await configureHarness(harness, [deviceConfig("Polling priority", port)], {
-					apiTimeout: 5,
-					pollInterval1: 6,
+					apiTimeout: 10,
+					pollInterval1: 11,
 					pollInterval2: 60,
 				});
+
 				await harness.startAdapterAndWait();
 				await waitForState(
 					harness,
@@ -1895,26 +1937,37 @@ tests.integration(path.join(__dirname, ".."), {
 			after(async () => closeTestServer(server));
 
 			it("does not start a skippable poll while a POST owns the API mutex", async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(20000);
 				const harness = getTestHarness(getHarness);
-				await new Promise(resolve => setTimeout(resolve, 2000));
+				const stateId = deviceState(MAC_A, "control-status.set_temperature");
+
+				await new Promise(resolve => setTimeout(resolve, 6000));
+
 				const controlCount = mock.countRequests("GET", "/control-status");
 				const writePromise = mock.waitForRequest("POST", "/set-temperature", mock.requests.length);
-				await harness.states.setStateAsync(deviceState(MAC_A, "control-status.set_temperature"), {
+
+				await harness.states.setStateAsync(stateId, {
 					val: 23,
 					ack: false,
 				});
+
 				await writePromise;
 
 				// The next fast poll is due while the delayed write still holds the mutex.
-				await new Promise(resolve => setTimeout(resolve, 4500));
+				await new Promise(resolve => setTimeout(resolve, 5500));
+
 				assert.strictEqual(
 					mock.countRequests("GET", "/control-status"),
 					controlCount,
 					"Fast polling was not skipped while the write request was running.",
 				);
+
 				await new Promise(resolve => setTimeout(resolve, 700));
+
 				assert.strictEqual(mock.countRequests("POST", "/set-temperature"), 1);
+
+				// Wait for the delayed POST and its follow-up update to complete.
+				await waitForState(harness, stateId, state => state.ack === true && state.val === 23, 10000);
 			});
 		});
 
