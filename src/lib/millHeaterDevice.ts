@@ -1565,12 +1565,12 @@ export class MillHeaterDevice {
 		const stateId = this.getStateId(`settings.pid_parameters.${key}`);
 
 		// Validate the requested value.
-		if (typeof value !== "number") {
-			this.adapter.log.warn(`Invalid value for ${stateId}: expected a number.`);
+		if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+			this.adapter.log.warn(`Invalid value for ${stateId}: expected a finite non-negative number.`);
 			return;
 		}
 
-		if (key === "windup_limit_percentage" && (value < 0 || value > 100)) {
+		if (key === "windup_limit_percentage" && value > 100) {
 			this.adapter.log.warn(`Invalid value for ${stateId}: expected a value between 0 and 100.`);
 			return;
 		}
@@ -1616,7 +1616,7 @@ export class MillHeaterDevice {
 				}
 
 				this.pidParameters = nextParameters;
-				this.setStateChanged(`settings.pid_parameters.${stateId}`, value);
+				this.setStateChanged(`settings.pid_parameters.${key}`, value);
 				return true;
 			});
 
