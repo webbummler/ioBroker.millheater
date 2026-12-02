@@ -29,7 +29,8 @@ const DEVICE_CHANNELS = [
   ["settings", "Settings"],
   ["settings.open_window", "Open window settings"],
   ["settings.pid_parameters", "PID parameter settings"],
-  ["settings.temperature", "Temperature settings"]
+  ["settings.temperature", "Temperature settings"],
+  ["settings.vacation_mode", "Vacation mode"]
 ];
 const DEVICE_STATES = [
   // Device information added for multi-device support.
@@ -874,6 +875,54 @@ const DEVICE_STATES = [
       min: 5,
       max: 35,
       unit: "\xB0C"
+    }
+  },
+  {
+    // Contains the complete vacation period as JSON.
+    // Both dates are edited and transmitted together.
+    // Date format: DD.MM.YYYY HH:mm; null means disabled.
+    id: "settings.vacation_mode.period",
+    common: {
+      name: {
+        en: "Vacation period (start and end)",
+        de: "Urlaubszeitraum (Start und Ende)",
+        ru: "\u041F\u0435\u0440\u0438\u043E\u0434 \u043E\u0442\u043F\u0443\u0441\u043A\u0430 (\u043D\u0430\u0447\u0430\u043B\u043E \u0438 \u043E\u043A\u043E\u043D\u0447\u0430\u043D\u0438\u0435)",
+        pt: "Per\xEDodo de f\xE9rias (in\xEDcio e fim)",
+        nl: "Vakantieperiode (begin en einde)",
+        fr: "P\xE9riode de vacances (d\xE9but et fin)",
+        it: "Periodo di vacanza (inizio e fine)",
+        es: "Periodo de vacaciones (inicio y fin)",
+        pl: "Okres urlopu (pocz\u0105tek i koniec)",
+        uk: "\u041F\u0435\u0440\u0456\u043E\u0434 \u0432\u0456\u0434\u043F\u0443\u0441\u0442\u043A\u0438 (\u043F\u043E\u0447\u0430\u0442\u043E\u043A \u0456 \u043A\u0456\u043D\u0435\u0446\u044C)",
+        "zh-cn": "\u5047\u671F\u65F6\u95F4\u6BB5\uFF08\u5F00\u59CB\u548C\u7ED3\u675F\uFF09"
+      },
+      type: "string",
+      role: "json",
+      read: true,
+      write: true
+    }
+  },
+  {
+    // Resets the vacation period by setting both API timestamps to zero.
+    id: "settings.vacation_mode.reset",
+    common: {
+      name: {
+        en: "Reset vacation mode",
+        de: "Urlaubsmodus zur\xFCcksetzen",
+        ru: "\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u0440\u0435\u0436\u0438\u043C \u043E\u0442\u043F\u0443\u0441\u043A\u0430",
+        pt: "Redefinir modo de f\xE9rias",
+        nl: "Vakantiemodus resetten",
+        fr: "R\xE9initialiser le mode vacances",
+        it: "Reimposta modalit\xE0 vacanza",
+        es: "Restablecer modo vacaciones",
+        pl: "Zresetuj tryb urlopowy",
+        uk: "\u0421\u043A\u0438\u043D\u0443\u0442\u0438 \u0440\u0435\u0436\u0438\u043C \u0432\u0456\u0434\u043F\u0443\u0441\u0442\u043A\u0438",
+        "zh-cn": "\u91CD\u7F6E\u5047\u671F\u6A21\u5F0F"
+      },
+      type: "boolean",
+      role: "button",
+      read: false,
+      write: true
     }
   },
   // STATUS

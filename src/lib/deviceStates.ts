@@ -27,6 +27,7 @@ export const DEVICE_CHANNELS: Array<[string, string]> = [
 	["settings.open_window", "Open window settings"],
 	["settings.pid_parameters", "PID parameter settings"],
 	["settings.temperature", "Temperature settings"],
+	["settings.vacation_mode", "Vacation mode"],
 ];
 
 /**
@@ -879,6 +880,55 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 			min: 5,
 			max: 35,
 			unit: "°C",
+		},
+	},
+
+	{
+		// Contains the complete vacation period as JSON.
+		// Both dates are edited and transmitted together.
+		// Date format: DD.MM.YYYY HH:mm; null means disabled.
+		id: "settings.vacation_mode.period",
+		common: {
+			name: {
+				en: "Vacation period (start and end)",
+				de: "Urlaubszeitraum (Start und Ende)",
+				ru: "Период отпуска (начало и окончание)",
+				pt: "Período de férias (início e fim)",
+				nl: "Vakantieperiode (begin en einde)",
+				fr: "Période de vacances (début et fin)",
+				it: "Periodo di vacanza (inizio e fine)",
+				es: "Periodo de vacaciones (inicio y fin)",
+				pl: "Okres urlopu (początek i koniec)",
+				uk: "Період відпустки (початок і кінець)",
+				"zh-cn": "假期时间段（开始和结束）",
+			},
+			type: "string",
+			role: "json",
+			read: true,
+			write: true,
+		},
+	},
+	{
+		// Resets the vacation period by setting both API timestamps to zero.
+		id: "settings.vacation_mode.reset",
+		common: {
+			name: {
+				en: "Reset vacation mode",
+				de: "Urlaubsmodus zurücksetzen",
+				ru: "Сбросить режим отпуска",
+				pt: "Redefinir modo de férias",
+				nl: "Vakantiemodus resetten",
+				fr: "Réinitialiser le mode vacances",
+				it: "Reimposta modalità vacanza",
+				es: "Restablecer modo vacaciones",
+				pl: "Zresetuj tryb urlopowy",
+				uk: "Скинути режим відпустки",
+				"zh-cn": "重置假期模式",
+			},
+			type: "boolean",
+			role: "button",
+			read: false,
+			write: true,
 		},
 	},
 

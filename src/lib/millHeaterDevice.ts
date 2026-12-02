@@ -6,7 +6,7 @@
 
 import * as http from "node:http";
 import { E_ALREADY_LOCKED, E_CANCELED, Mutex, tryAcquire } from "async-mutex";
-import { sanitizeLogMessage } from "./utils";
+import { sanitizeLogMessage, formatTimestamp, parseLocalDateTime } from "./utils";
 
 /**
  * Configuration settings for a Mill heater device.
@@ -433,6 +433,24 @@ export class MillHeaterDevice {
 						await this.setTemperaturePreset(key, state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
+					}
+					break;
+
+				case "settings.vacation_mode.reset":
+					if (state.val === true) {
+						try {
+							await this.setVacationMode("reset");
+						} finally {
+							this.setStateChanged("settings.vacation_mode.reset", false);
+						}
+					}
+					break;
+
+				case "settings.vacation_mode.period":
+					if (typeof state.val === "string") {
+						await this.setVacationMode(state.val);
+					} else {
+						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a JSON string.`);
 					}
 					break;
 
@@ -924,6 +942,7 @@ export class MillHeaterDevice {
 			await this.getTemperatureCalibrationOffset(isPolling);
 			await this.getTemperaturePresets(isPolling);
 			await this.getTimezoneOffset(isPolling);
+			await this.getVacationMode(isPolling);
 			if (detectDeviceType(this.modelName) === MillDeviceType.Panel) {
 				await this.getPidParameters(isPolling);
 			}
@@ -1294,6 +1313,44 @@ export class MillHeaterDevice {
 		}
 	}
 
+	/**
+	 * Reads the vacation period from the Mill API and updates the corresponding state.
+	 *
+	 * @param skipIfBusy - Skip the request if another API request is currently running.
+	 */
+	private async getVacationMode(skipIfBusy = false): Promise<void> {
+		this.adapter.log.debug(`getVacationMode started for ${this.host}.`);
+
+		const data = await this.callApi("/vacation-mode", skipIfBusy);
+		if (!data) {
+			return;
+		}
+
+		const startTimestamp = data.start_timestamp;
+		const endTimestamp = data.end_timestamp;
+
+		// Both timestamps must be non-negative integers.
+		const isValidTimestamp = (value: unknown): value is number =>
+			typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+		if (!isValidTimestamp(startTimestamp) || !isValidTimestamp(endTimestamp)) {
+			this.adapter.log.debug(`Vacation mode not updated for ${this.host}: invalid or missing API values.`);
+			return;
+		}
+
+		// Convert API timestamps (minutes since Unix epoch) into local date/time strings.
+		// A timestamp of zero indicates that the corresponding date is not set.
+		const start = startTimestamp === 0 ? null : formatTimestamp(startTimestamp, "minutes");
+		const end = endTimestamp === 0 ? null : formatTimestamp(endTimestamp, "minutes");
+
+		if (start === undefined || end === undefined) {
+			this.adapter.log.debug(`Vacation mode not updated for ${this.host}: timestamp conversion failed.`);
+			return;
+		}
+
+		this.setStateChanged("settings.vacation_mode.period", JSON.stringify({ start, end }, null, 2));
+	}
+
 	private async getHeatingLevelPercentage(skipIfBusy = false): Promise<void> {
 		this.adapter.log.debug(`getHeatingLevelPercentage started for ${this.host}.`);
 		const data = await this.callApi("/oil-heater-power", skipIfBusy);
@@ -1657,6 +1714,86 @@ export class MillHeaterDevice {
 
 		this.setStateChanged("settings.timezone_offset", value);
 		await this.getTimezoneOffset();
+	}
+
+	/**
+	 * Sets the vacation period on the Mill device.
+	 *
+	 * Accepts a JSON object containing start and end date/time strings.
+	 * The special value "reset" clears both timestamps.
+	 *
+	 * @param value - Vacation period as JSON or the special value "reset".
+	 */
+	private async setVacationMode(value: string): Promise<void> {
+		// Restore the current device values whenever the input is invalid.
+		const rejectValue = async (reason: string): Promise<void> => {
+			this.adapter.log.warn(`Invalid vacation mode for ${this.userDefinedName}: ${reason}.`);
+			await this.getVacationMode();
+		};
+
+		let period: { start: string | null; end: string | null };
+
+		if (value === "reset") {
+			period = { start: null, end: null };
+		} else {
+			let parsed: unknown;
+
+			try {
+				parsed = JSON.parse(value);
+			} catch {
+				await rejectValue("invalid JSON.");
+				return;
+			}
+
+			if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+				await rejectValue("expected a JSON object.");
+				return;
+			}
+
+			const data = parsed as Record<string, unknown>;
+
+			if (Object.keys(data).length !== 2 || !("start" in data) || !("end" in data)) {
+				await rejectValue("expected exactly start and end.");
+				return;
+			}
+
+			const start = data.start;
+			const end = data.end;
+
+			if ((start !== null && typeof start !== "string") || (end !== null && typeof end !== "string")) {
+				await rejectValue("start and end must be date/time strings or null.");
+				return;
+			}
+
+			period = { start, end };
+		}
+
+		// Convert local date/time strings into Mill API timestamps (minutes).
+		// A value of null means that the corresponding timestamp is disabled.
+		const startTimestamp = period.start === null ? 0 : parseLocalDateTime(period.start, "minutes");
+		const endTimestamp = period.end === null ? 0 : parseLocalDateTime(period.end, "minutes");
+
+		if (
+			startTimestamp === undefined ||
+			endTimestamp === undefined ||
+			(startTimestamp > 0 && endTimestamp > 0 && endTimestamp <= startTimestamp)
+		) {
+			await rejectValue("invalid date format or start/end order.");
+			return;
+		}
+
+		const data = await this.callApi("/vacation-mode", false, "POST", {
+			start_timestamp: startTimestamp,
+			end_timestamp: endTimestamp,
+		});
+
+		if (!data) {
+			this.adapter.log.error(`Failed to set vacation mode for ${this.userDefinedName}.`);
+			await this.getVacationMode();
+			return;
+		}
+
+		this.setStateChanged("settings.vacation_mode.period", JSON.stringify(period, null, 2));
 	}
 
 	private async setHeatingLevelPercentage(value: number): Promise<void> {
