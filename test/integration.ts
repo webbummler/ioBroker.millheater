@@ -4,6 +4,28 @@ import * as assert from "node:assert/strict";
 
 import { tests } from "@iobroker/testing";
 
+/**
+ * Formats a date using the local date/time format expected by vacation mode.
+ *
+ * @param date Local date and time
+ * @returns Formatted date/time string
+ */
+function formatLocalDateTime(date: Date): string {
+	const pad = (value: number): string => String(value).padStart(2, "0");
+
+	return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/**
+ * Converts a date into Unix timestamp minutes.
+ *
+ * @param date Date to convert
+ * @returns Unix timestamp in minutes
+ */
+function toUnixTimestampMinutes(date: Date): number {
+	return Math.floor(date.getTime() / 60000);
+}
+
 type IntegrationOptions = NonNullable<Parameters<typeof tests.integration>[1]>;
 type AdditionalTests = NonNullable<IntegrationOptions["defineAdditionalTests"]>;
 type AdditionalTestsContext = Parameters<AdditionalTests>[0];
@@ -39,6 +61,7 @@ interface DeviceMockOptions extends StatusResponseOptions {
 	additionalMode?: number;
 	controlStatusOverrides?: Record<string, unknown>;
 	childLock?: boolean;
+	cloudCommunication?: { value: boolean };
 	commercialLock?: boolean;
 	openWindow?: {
 		enabled?: boolean;
@@ -61,6 +84,10 @@ interface DeviceMockOptions extends StatusResponseOptions {
 		comfort?: number;
 		sleep?: number;
 		away?: number;
+	};
+	vacationMode?: {
+		startTimestamp: number;
+		endTimestamp: number;
 	};
 	timezoneOffset?: number;
 }
@@ -470,10 +497,12 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 	let heatingLevelPercentage = options.heatingLevelPercentage ?? 40;
 	let limitedHeatingPower = options.limitedHeatingPower ?? 100;
 	let additionalMode = options.additionalMode ?? 3;
-	let customName = options.customName ?? "Test Heater";
 	let childLock = options.childLock ?? false;
 	let commercialLock = options.commercialLock ?? false;
+	let customName = options.customName ?? "Test Heater";
 	let timezoneOffset = options.timezoneOffset ?? 60;
+
+	const cloudCommunication = options.cloudCommunication ?? { value: true };
 
 	const openWindowSettings = {
 		enabled: options.openWindow?.enabled ?? true,
@@ -498,6 +527,11 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 		comfort: options.presetTemperatures?.comfort ?? 22,
 		sleep: options.presetTemperatures?.sleep ?? 18,
 		away: options.presetTemperatures?.away ?? 15,
+	};
+
+	const vacationMode = options.vacationMode ?? {
+		startTimestamp: 0,
+		endTimestamp: 0,
 	};
 
 	return createTrackedServer(request => {
@@ -580,6 +614,12 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 					return { body: { status: "ok" } };
 				}
 				return { body: { status: "ok", value: childLock } };
+			case "/cloud-communication":
+				if (request.method === "POST" && typeof body.value === "boolean") {
+					cloudCommunication.value = body.value;
+					return { body: { status: "ok" } };
+				}
+				return { body: { status: "ok", value: cloudCommunication.value } };
 			case "/commercial-lock":
 				if (request.method === "POST" && typeof body.value === "boolean") {
 					commercialLock = body.value;
@@ -655,6 +695,8 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 						predictive_heating_type: predictiveHeatingType.value,
 					},
 				};
+			case "/reboot":
+				return request.method === "POST" ? { delayMs: 100 } : { statusCode: 405 };
 			case "/set-custom-name":
 				if (request.method === "POST" && typeof body.device_name === "string") {
 					customName = body.device_name;
@@ -666,6 +708,23 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 					return { body: { status: "ok" } };
 				}
 				return { body: { status: "ok", timezone_offset: timezoneOffset } };
+			case "/vacation-mode":
+				if (request.method === "POST") {
+					if (typeof body.start_timestamp === "number" && typeof body.end_timestamp === "number") {
+						vacationMode.startTimestamp = body.start_timestamp;
+						vacationMode.endTimestamp = body.end_timestamp;
+					}
+
+					return { body: { status: "ok" } };
+				}
+
+				return {
+					body: {
+						status: "ok",
+						start_timestamp: vacationMode.startTimestamp,
+						end_timestamp: vacationMode.endTimestamp,
+					},
+				};
 			default:
 				return { statusCode: 404, body: { status: "error" } };
 		}
@@ -1479,6 +1538,34 @@ tests.integration(path.join(__dirname, ".."), {
 				await requestPromise;
 
 				await waitForState(harness, stateId, state => state.ack === true && state.val === "Simple");
+			});
+			it("reboots the heater controller without a request body and accepts an empty response", async function (this: Mocha.Context) {
+				this.timeout(10000);
+				const harness = getTestHarness(getHarness);
+				const stateId = deviceState(MAC_A, "system.reboot");
+
+				assert.ok(await harness.objects.getObjectAsync(stateId), "Reboot button must exist.");
+
+				const requestPromise = mock.waitForRequest("POST", "/reboot", mock.requests.length);
+
+				await harness.states.setStateAsync(stateId, {
+					val: true,
+					ack: false,
+				});
+
+				const request = await requestPromise;
+
+				assert.strictEqual(request.body, undefined, "Reboot request must not contain a body.");
+				assert.strictEqual(request.rawBody, "", "Reboot request body must be empty.");
+
+				await waitForState(harness, stateId, state => state.ack === true && state.val === false);
+
+				assert.strictEqual(mock.countRequests("POST", "/reboot"), 1, "Reboot must be triggered exactly once.");
+
+				assert.ok(
+					harness.hasLog(/Heater controller reboot completed/, "info"),
+					"An empty successful API response must be accepted as a successful reboot.",
+				);
 			});
 		});
 
@@ -3464,7 +3551,7 @@ tests.integration(path.join(__dirname, ".."), {
 
 				await harness.startAdapterAndWait();
 
-				await waitForState(harness, deviceState(MAC_A, "settings.timezone_offset"), state => state.val === 60);
+				await waitForState(harness, deviceState(MAC_A, "system.timezone_offset"), state => state.val === 60);
 				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === true);
 			});
 
@@ -3475,7 +3562,7 @@ tests.integration(path.join(__dirname, ".."), {
 				logTestStart("reads and writes timezone offset");
 
 				const harness = getTestHarness(getHarness);
-				const stateId = deviceState(MAC_A, "settings.timezone_offset");
+				const stateId = deviceState(MAC_A, "system.timezone_offset");
 
 				// Initial GET response must be stored correctly.
 				assert.strictEqual((await harness.states.getStateAsync(stateId)).val, 60);
@@ -3736,6 +3823,454 @@ tests.integration(path.join(__dirname, ".."), {
 					genericMock.countRequests("POST", "/pid-parameters"),
 					0,
 					"Generic device must never receive PID parameter writes.",
+				);
+			});
+
+			it("rejects negative and non-finite PID parameters", async function (this: Mocha.Context) {
+				this.timeout(30000);
+
+				const harness = getTestHarness(getHarness);
+
+				const parameterKeys = ["kp", "ki", "kd", "kd_filter_N", "windup_limit_percentage"] as const;
+
+				const invalidValues = [-1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+
+				const postsBeforeInvalid = panelMock.countRequests("POST", "/pid-parameters");
+
+				for (const key of parameterKeys) {
+					const stateId = deviceState(MAC_A, `settings.pid_parameters.${key}`);
+
+					for (const value of invalidValues) {
+						await panelMock.assertNoRequestAfter(
+							async () => {
+								await harness.states.setStateAsync(stateId, {
+									val: value,
+									ack: false,
+								});
+							},
+							"POST",
+							"/pid-parameters",
+						);
+					}
+				}
+
+				// Windup limit must additionally reject values above 100.
+				await panelMock.assertNoRequestAfter(
+					async () => {
+						await harness.states.setStateAsync(
+							deviceState(MAC_A, "settings.pid_parameters.windup_limit_percentage"),
+							{
+								val: 101,
+								ack: false,
+							},
+						);
+					},
+					"POST",
+					"/pid-parameters",
+				);
+
+				assert.strictEqual(
+					panelMock.countRequests("POST", "/pid-parameters"),
+					postsBeforeInvalid,
+					"No invalid PID parameter must be sent to the Mill API.",
+				);
+
+				assert.ok(
+					harness.hasLog(/expected a finite non-negative number/, "warn"),
+					"Negative PID parameters must generate a warning.",
+				);
+
+				assert.ok(
+					harness.hasLog(/expected a value between 0 and 100/, "warn"),
+					"An invalid windup limit must generate a warning.",
+				);
+
+				assert.strictEqual(
+					genericMock.countRequests("POST", "/pid-parameters"),
+					0,
+					"Generic devices must never receive PID parameter writes.",
+				);
+			});
+		});
+		suite("30 - Cloud communication", getHarness => {
+			let server: http.Server | undefined;
+			let mock: TrackedServer;
+			const stateId = deviceState(MAC_A, "system.cloud_communication");
+			const cloudCommunication = { value: false };
+
+			before(async function (this: Mocha.Context) {
+				this.timeout(15000);
+				logSuiteStart("30 - Cloud communication");
+
+				const harness = getTestHarness(getHarness);
+				mock = createDeviceMock({
+					macAddress: MAC_A,
+					modelName: "generic",
+					cloudCommunication,
+				});
+
+				server = mock.server;
+				const port = await startTestServer(server);
+
+				await configureHarness(harness, [deviceConfig("Cloud communication test", port)], {
+					apiTimeout: 1,
+					pollInterval1: 2,
+					pollInterval2: 3,
+				});
+
+				await harness.startAdapterAndWait();
+
+				await waitForState(harness, stateId, state => state.val === false && state.ack === true);
+			});
+
+			after(async () => {
+				await closeTestServer(server);
+			});
+
+			it("creates the cloud communication state and reads its initial value", async () => {
+				const harness = getTestHarness(getHarness);
+				const object = await harness.objects.getObjectAsync(stateId);
+
+				assert.ok(object, "Cloud communication state must exist.");
+				assert.strictEqual(object.common.type, "boolean");
+				assert.strictEqual(object.common.role, "switch.setting");
+				assert.strictEqual(object.common.read, true);
+				assert.strictEqual(object.common.write, true);
+
+				const state = await harness.states.getStateAsync(stateId);
+				assert.strictEqual(state?.val, false);
+				assert.strictEqual(state?.ack, true);
+
+				assert.ok(
+					mock.countRequests("GET", "/cloud-communication") >= 1,
+					"Cloud communication must be read during initialization.",
+				);
+			});
+
+			it("writes cloud communication settings and acknowledges successful changes", async () => {
+				const harness = getTestHarness(getHarness);
+
+				for (const value of [true, false]) {
+					const requestOffset = mock.requests.length;
+					const writePromise = mock.waitForRequest("POST", "/cloud-communication", requestOffset);
+
+					await harness.states.setStateAsync(stateId, {
+						val: value,
+						ack: false,
+					});
+
+					const write = await writePromise;
+
+					assert.deepStrictEqual(write.body, { value });
+
+					await waitForState(harness, stateId, state => state.val === value && state.ack === true);
+				}
+
+				assert.strictEqual(
+					mock.countRequests("POST", "/cloud-communication"),
+					2,
+					"Both cloud communication changes must be sent to the API.",
+				);
+
+				assert.strictEqual(
+					mock.countRequests("POST", "/reboot"),
+					0,
+					"The adapter must not reboot the heater automatically.",
+				);
+			});
+			it("refreshes cloud communication during slow polling", async function (this: Mocha.Context) {
+				this.timeout(12000);
+
+				const harness = getTestHarness(getHarness);
+				const initialGetCount = mock.countRequests("GET", "/cloud-communication");
+
+				assert.ok(initialGetCount > 0);
+
+				// Simulate an external change directly on the heater.
+				const pollingRequest = mock.waitForRequest("GET", "/cloud-communication", mock.requests.length, 10000);
+
+				cloudCommunication.value = true;
+
+				await pollingRequest;
+
+				assert.ok(
+					mock.countRequests("GET", "/cloud-communication") > initialGetCount,
+					"Cloud communication must be read again during slow polling.",
+				);
+
+				await waitForState(harness, stateId, state => state.ack === true && state.val === true);
+			});
+		});
+
+		suite("31 - Vacation mode", getHarness => {
+			let server: http.Server | undefined;
+			let mock: TrackedServer;
+
+			const endpoint = "/vacation-mode";
+			const periodStateId = deviceState(MAC_A, "settings.vacation_mode.period");
+			const resetStateId = deviceState(MAC_A, "settings.vacation_mode.reset");
+
+			const initialStart = new Date(2027, 0, 15, 12, 30);
+			const vacationMode = {
+				startTimestamp: toUnixTimestampMinutes(initialStart),
+				endTimestamp: 0,
+			};
+
+			const initialPeriod = {
+				start: formatLocalDateTime(initialStart),
+				end: null,
+			};
+
+			const initialPeriodJson = JSON.stringify(initialPeriod, null, 2);
+			const clearedPeriodJson = JSON.stringify({ start: null, end: null }, null, 2);
+
+			before(async function (this: Mocha.Context) {
+				this.timeout(15000);
+				logSuiteStart("31 - Vacation mode");
+
+				const harness = getTestHarness(getHarness);
+
+				mock = createDeviceMock({
+					macAddress: MAC_A,
+					modelName: "generic",
+					vacationMode,
+				});
+
+				server = mock.server;
+				const port = await startTestServer(server);
+
+				await configureHarness(harness, [deviceConfig("Vacation mode test", port)], {
+					apiTimeout: 1,
+					pollInterval1: 2,
+					pollInterval2: 3,
+				});
+
+				await harness.startAdapterAndWait();
+
+				await waitForState(
+					harness,
+					periodStateId,
+					state => state.ack === true && state.val === initialPeriodJson,
+				);
+			});
+
+			after(async () => closeTestServer(server));
+
+			it("creates vacation mode states and reads the initial period", async () => {
+				const harness = getTestHarness(getHarness);
+
+				const periodObject = await harness.objects.getObjectAsync(periodStateId);
+				const resetObject = await harness.objects.getObjectAsync(resetStateId);
+
+				assert.ok(periodObject);
+				assert.strictEqual(periodObject.common.type, "string");
+				assert.strictEqual(periodObject.common.read, true);
+				assert.strictEqual(periodObject.common.write, true);
+
+				assert.ok(resetObject);
+				assert.strictEqual(resetObject.common.type, "boolean");
+				assert.strictEqual(resetObject.common.write, true);
+
+				assert.ok(
+					mock.countRequests("GET", endpoint) >= 1,
+					"Vacation mode must be read during initialization.",
+				);
+
+				const state = await harness.states.getStateAsync(periodStateId);
+
+				assert.strictEqual(state?.val, initialPeriodJson);
+				assert.strictEqual(state?.ack, true);
+
+				// Verify that zero timestamps are represented as null.
+				assert.deepStrictEqual(JSON.parse(String(state?.val)), {
+					start: formatLocalDateTime(initialStart),
+					end: null,
+				});
+			});
+
+			it("refreshes vacation mode during slow polling", async function (this: Mocha.Context) {
+				this.timeout(12000);
+
+				const harness = getTestHarness(getHarness);
+
+				const externalStart = new Date(2027, 1, 1, 9, 15);
+				const externalEnd = new Date(2027, 1, 5, 18, 30);
+
+				const expectedPeriod = {
+					start: formatLocalDateTime(externalStart),
+					end: formatLocalDateTime(externalEnd),
+				};
+
+				const readsBefore = mock.countRequests("GET", endpoint);
+				const pollingRequest = mock.waitForRequest("GET", endpoint, mock.requests.length, 10000);
+
+				// Simulate a change made directly on the heater.
+				vacationMode.startTimestamp = toUnixTimestampMinutes(externalStart);
+				vacationMode.endTimestamp = toUnixTimestampMinutes(externalEnd);
+
+				await pollingRequest;
+
+				assert.ok(mock.countRequests("GET", endpoint) > readsBefore);
+
+				await waitForState(
+					harness,
+					periodStateId,
+					state => state.ack === true && state.val === JSON.stringify(expectedPeriod, null, 2),
+				);
+			});
+
+			it("writes vacation periods and converts local dates to API timestamps", async function (this: Mocha.Context) {
+				this.timeout(15000);
+
+				const harness = getTestHarness(getHarness);
+
+				const start = new Date(2027, 1, 10, 8, 30);
+				const end = new Date(2027, 1, 15, 22, 0);
+
+				const period = {
+					start: formatLocalDateTime(start),
+					end: formatLocalDateTime(end),
+				};
+
+				const writePromise = mock.waitForRequest("POST", endpoint, mock.requests.length);
+
+				await harness.states.setStateAsync(periodStateId, {
+					val: JSON.stringify(period),
+					ack: false,
+				});
+
+				const request = await writePromise;
+
+				assert.deepStrictEqual(request.body, {
+					start_timestamp: toUnixTimestampMinutes(start),
+					end_timestamp: toUnixTimestampMinutes(end),
+				});
+
+				await waitForState(
+					harness,
+					periodStateId,
+					state => state.ack === true && state.val === JSON.stringify(period, null, 2),
+				);
+
+				// A single date may be set while the other one is disabled.
+				const partialPeriod = {
+					start: formatLocalDateTime(start),
+					end: null,
+				};
+
+				const partialWrite = mock.waitForRequest("POST", endpoint, mock.requests.length);
+
+				await harness.states.setStateAsync(periodStateId, {
+					val: JSON.stringify(partialPeriod),
+					ack: false,
+				});
+
+				assert.deepStrictEqual((await partialWrite).body, {
+					start_timestamp: toUnixTimestampMinutes(start),
+					end_timestamp: 0,
+				});
+
+				await waitForState(
+					harness,
+					periodStateId,
+					state => state.ack === true && state.val === JSON.stringify(partialPeriod, null, 2),
+				);
+			});
+
+			it("resets both vacation timestamps", async () => {
+				const harness = getTestHarness(getHarness);
+
+				const resetRequest = mock.waitForRequest("POST", endpoint, mock.requests.length);
+
+				await harness.states.setStateAsync(resetStateId, {
+					val: true,
+					ack: false,
+				});
+
+				assert.deepStrictEqual((await resetRequest).body, {
+					start_timestamp: 0,
+					end_timestamp: 0,
+				});
+
+				await waitForState(
+					harness,
+					periodStateId,
+					state => state.ack === true && state.val === clearedPeriodJson,
+				);
+
+				await waitForState(harness, resetStateId, state => state.ack === true && state.val === false);
+
+				assert.strictEqual(vacationMode.startTimestamp, 0, "Start timestamp must be reset.");
+
+				assert.strictEqual(vacationMode.endTimestamp, 0, "End timestamp must be reset.");
+			});
+
+			it("rejects invalid vacation periods and restores the current API values", async function (this: Mocha.Context) {
+				this.timeout(25000);
+
+				const harness = getTestHarness(getHarness);
+
+				const invalidPeriods = [
+					"{",
+					"null",
+					"[]",
+					JSON.stringify({
+						start: "15.01.2027 12:30",
+						end: null,
+						extra: true,
+					}),
+					JSON.stringify({
+						start: 123,
+						end: null,
+					}),
+					JSON.stringify({
+						start: "31.02.2027 12:30",
+						end: null,
+					}),
+					JSON.stringify({
+						start: "2027-01-15T12:30",
+						end: null,
+					}),
+					JSON.stringify({
+						start: "20.01.2027 12:30",
+						end: "19.01.2027 12:30",
+					}),
+					JSON.stringify({
+						start: "20.01.2027 12:30",
+						end: "20.01.2027 12:30",
+					}),
+				];
+
+				const postsBefore = mock.countRequests("POST", endpoint);
+
+				for (const invalidPeriod of invalidPeriods) {
+					const restoreRequest = mock.waitForRequest("GET", endpoint, mock.requests.length);
+
+					await mock.assertNoRequestAfter(
+						async () => {
+							await harness.states.setStateAsync(periodStateId, {
+								val: invalidPeriod,
+								ack: false,
+							});
+
+							// Invalid values trigger a GET to restore the current API values.
+							await restoreRequest;
+						},
+						"POST",
+						endpoint,
+					);
+
+					await waitForState(
+						harness,
+						periodStateId,
+						state => state.ack === true && state.val === clearedPeriodJson,
+					);
+				}
+
+				assert.strictEqual(
+					mock.countRequests("POST", endpoint),
+					postsBefore,
+					"Invalid vacation periods must never be sent to the Mill API.",
 				);
 			});
 		});

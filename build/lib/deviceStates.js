@@ -30,7 +30,8 @@ const DEVICE_CHANNELS = [
   ["settings.open_window", "Open window settings"],
   ["settings.pid_parameters", "PID parameter settings"],
   ["settings.temperature", "Temperature settings"],
-  ["settings.vacation_mode", "Vacation mode"]
+  ["settings.vacation_mode", "Vacation mode"],
+  ["system", "System"]
 ];
 const DEVICE_STATES = [
   // Device information added for multi-device support.
@@ -530,29 +531,6 @@ const DEVICE_STATES = [
     }
   },
   {
-    id: "settings.timezone_offset",
-    common: {
-      name: {
-        en: "Timezone offset in minutes",
-        de: "Zeitzonenversatz in Minuten",
-        ru: "\u0421\u043C\u0435\u0449\u0435\u043D\u0438\u0435 \u0447\u0430\u0441\u043E\u0432\u043E\u0433\u043E \u043F\u043E\u044F\u0441\u0430 \u0432 \u043C\u0438\u043D\u0443\u0442\u0430\u0445",
-        pt: "Deslocamento do fuso hor\xE1rio em minutos",
-        nl: "Tijdzone-offset in minuten",
-        fr: "D\xE9calage horaire en minutes",
-        it: "Offset del fuso orario in minuti",
-        es: "Desplazamiento de zona horaria en minutos",
-        pl: "Przesuni\u0119cie strefy czasowej w minutach",
-        uk: "\u0417\u0441\u0443\u0432 \u0447\u0430\u0441\u043E\u0432\u043E\u0433\u043E \u043F\u043E\u044F\u0441\u0443 \u0432 \u0445\u0432\u0438\u043B\u0438\u043D\u0430\u0445",
-        "zh-cn": "\u65F6\u533A\u504F\u79FB\uFF08\u5206\u949F\uFF09"
-      },
-      type: "number",
-      role: "level",
-      read: true,
-      write: true,
-      unit: "min"
-    }
-  },
-  {
     id: "settings.open_window.enabled",
     common: {
       name: {
@@ -1034,6 +1012,76 @@ const DEVICE_STATES = [
       role: "info.firmware",
       read: true,
       write: false
+    }
+  },
+  // SYSTEM
+  {
+    id: "system.cloud_communication",
+    common: {
+      name: {
+        en: "Allow cloud communication",
+        de: "Cloud-Kommunikation zulassen",
+        ru: "\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044C \u0441\u0432\u044F\u0437\u044C \u0441 \u043E\u0431\u043B\u0430\u043A\u043E\u043C",
+        pt: "Permitir comunica\xE7\xE3o com a nuvem",
+        nl: "Cloudcommunicatie toestaan",
+        fr: "Autoriser la communication avec le cloud",
+        it: "Consenti la comunicazione con il cloud",
+        es: "Permitir la comunicaci\xF3n con la nube",
+        pl: "Zezwalaj na komunikacj\u0119 z chmur\u0105",
+        uk: "\u0414\u043E\u0437\u0432\u043E\u043B\u0438\u0442\u0438 \u0437\u0432\u2019\u044F\u0437\u043E\u043A \u0456\u0437 \u0445\u043C\u0430\u0440\u043E\u044E",
+        "zh-cn": "\u5141\u8BB8\u4E91\u901A\u4FE1"
+      },
+      type: "boolean",
+      role: "switch.setting",
+      read: true,
+      write: true
+    }
+  },
+  {
+    // Restarts the heater control MCU.
+    // The reboot is completed before the API sends its response.
+    id: "system.reboot",
+    common: {
+      name: {
+        en: "Reboot heater controller",
+        de: "Heizungssteuerung neu starten",
+        ru: "\u041F\u0435\u0440\u0435\u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u043A\u043E\u043D\u0442\u0440\u043E\u043B\u043B\u0435\u0440 \u043E\u0431\u043E\u0433\u0440\u0435\u0432\u0430\u0442\u0435\u043B\u044F",
+        pt: "Reiniciar o controlador do aquecedor",
+        nl: "Verwarmingscontroller opnieuw opstarten",
+        fr: "Red\xE9marrer le contr\xF4leur du chauffage",
+        it: "Riavviare il controller del riscaldatore",
+        es: "Reiniciar el controlador del calefactor",
+        pl: "Uruchom ponownie sterownik grzejnika",
+        uk: "\u041F\u0435\u0440\u0435\u0437\u0430\u0432\u0430\u043D\u0442\u0430\u0436\u0438\u0442\u0438 \u043A\u043E\u043D\u0442\u0440\u043E\u043B\u0435\u0440 \u043E\u0431\u0456\u0433\u0440\u0456\u0432\u0430\u0447\u0430",
+        "zh-cn": "\u91CD\u542F\u52A0\u70ED\u5668\u63A7\u5236\u5668"
+      },
+      type: "boolean",
+      role: "button",
+      read: false,
+      write: true
+    }
+  },
+  {
+    id: "system.timezone_offset",
+    common: {
+      name: {
+        en: "Timezone offset in minutes",
+        de: "Zeitzonenversatz in Minuten",
+        ru: "\u0421\u043C\u0435\u0449\u0435\u043D\u0438\u0435 \u0447\u0430\u0441\u043E\u0432\u043E\u0433\u043E \u043F\u043E\u044F\u0441\u0430 \u0432 \u043C\u0438\u043D\u0443\u0442\u0430\u0445",
+        pt: "Deslocamento do fuso hor\xE1rio em minutos",
+        nl: "Tijdzone-offset in minuten",
+        fr: "D\xE9calage horaire en minutes",
+        it: "Offset del fuso orario in minuti",
+        es: "Desplazamiento de zona horaria en minutos",
+        pl: "Przesuni\u0119cie strefy czasowej w minutach",
+        uk: "\u0417\u0441\u0443\u0432 \u0447\u0430\u0441\u043E\u0432\u043E\u0433\u043E \u043F\u043E\u044F\u0441\u0443 \u0432 \u0445\u0432\u0438\u043B\u0438\u043D\u0430\u0445",
+        "zh-cn": "\u65F6\u533A\u504F\u79FB\uFF08\u5206\u949F\uFF09"
+      },
+      type: "number",
+      role: "level",
+      read: true,
+      write: true,
+      unit: "min"
     }
   }
 ];

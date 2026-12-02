@@ -28,6 +28,7 @@ export const DEVICE_CHANNELS: Array<[string, string]> = [
 	["settings.pid_parameters", "PID parameter settings"],
 	["settings.temperature", "Temperature settings"],
 	["settings.vacation_mode", "Vacation mode"],
+	["system", "System"],
 ];
 
 /**
@@ -535,29 +536,6 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 		},
 	},
 	{
-		id: "settings.timezone_offset",
-		common: {
-			name: {
-				en: "Timezone offset in minutes",
-				de: "Zeitzonenversatz in Minuten",
-				ru: "Смещение часового пояса в минутах",
-				pt: "Deslocamento do fuso horário em minutos",
-				nl: "Tijdzone-offset in minuten",
-				fr: "Décalage horaire en minutes",
-				it: "Offset del fuso orario in minuti",
-				es: "Desplazamiento de zona horaria en minutos",
-				pl: "Przesunięcie strefy czasowej w minutach",
-				uk: "Зсув часового поясу в хвилинах",
-				"zh-cn": "时区偏移（分钟）",
-			},
-			type: "number",
-			role: "level",
-			read: true,
-			write: true,
-			unit: "min",
-		},
-	},
-	{
 		id: "settings.open_window.enabled",
 		common: {
 			name: {
@@ -1041,6 +1019,76 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 			role: "info.firmware",
 			read: true,
 			write: false,
+		},
+	},
+	// SYSTEM
+	{
+		id: "system.cloud_communication",
+		common: {
+			name: {
+				en: "Allow cloud communication",
+				de: "Cloud-Kommunikation zulassen",
+				ru: "Разрешить связь с облаком",
+				pt: "Permitir comunicação com a nuvem",
+				nl: "Cloudcommunicatie toestaan",
+				fr: "Autoriser la communication avec le cloud",
+				it: "Consenti la comunicazione con il cloud",
+				es: "Permitir la comunicación con la nube",
+				pl: "Zezwalaj na komunikację z chmurą",
+				uk: "Дозволити зв’язок із хмарою",
+				"zh-cn": "允许云通信",
+			},
+			type: "boolean",
+			role: "switch.setting",
+			read: true,
+			write: true,
+		},
+	},
+	{
+		// Restarts the heater control MCU.
+		// The reboot is completed before the API sends its response.
+		id: "system.reboot",
+		common: {
+			name: {
+				en: "Reboot heater controller",
+				de: "Heizungssteuerung neu starten",
+				ru: "Перезагрузить контроллер обогревателя",
+				pt: "Reiniciar o controlador do aquecedor",
+				nl: "Verwarmingscontroller opnieuw opstarten",
+				fr: "Redémarrer le contrôleur du chauffage",
+				it: "Riavviare il controller del riscaldatore",
+				es: "Reiniciar el controlador del calefactor",
+				pl: "Uruchom ponownie sterownik grzejnika",
+				uk: "Перезавантажити контролер обігрівача",
+				"zh-cn": "重启加热器控制器",
+			},
+			type: "boolean",
+			role: "button",
+			read: false,
+			write: true,
+		},
+	},
+	{
+		id: "system.timezone_offset",
+		common: {
+			name: {
+				en: "Timezone offset in minutes",
+				de: "Zeitzonenversatz in Minuten",
+				ru: "Смещение часового пояса в минутах",
+				pt: "Deslocamento do fuso horário em minutos",
+				nl: "Tijdzone-offset in minuten",
+				fr: "Décalage horaire en minutes",
+				it: "Offset del fuso orario in minuti",
+				es: "Desplazamiento de zona horaria en minutos",
+				pl: "Przesunięcie strefy czasowej w minutach",
+				uk: "Зсув часового поясу в хвилинах",
+				"zh-cn": "时区偏移（分钟）",
+			},
+			type: "number",
+			role: "level",
+			read: true,
+			write: true,
+			unit: "min",
 		},
 	},
 ];

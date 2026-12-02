@@ -286,13 +286,6 @@ class MillHeaterDevice {
             this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
           }
           break;
-        case "settings.timezone_offset":
-          if (typeof state.val === "number") {
-            await this.setTimezoneOffset(state.val);
-          } else {
-            this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
-          }
-          break;
         case "settings.open_window.enabled":
           if (typeof state.val === "boolean") {
             await this.setOpenWindowSetting("enabled", state.val);
@@ -355,6 +348,29 @@ class MillHeaterDevice {
             await this.setCustomName(state.val);
           } else {
             this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a string.`);
+          }
+          break;
+        case "system.cloud_communication":
+          if (typeof state.val === "boolean") {
+            await this.setCloudCommunication(state.val);
+          } else {
+            this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a boolean.`);
+          }
+          break;
+        case "system.reboot":
+          if (state.val === true) {
+            try {
+              await this.setReboot();
+            } finally {
+              this.setStateChanged("system.reboot", false);
+            }
+          }
+          break;
+        case "system.timezone_offset":
+          if (typeof state.val === "number") {
+            await this.setTimezoneOffset(state.val);
+          } else {
+            this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
           }
           break;
         default:
@@ -507,8 +523,9 @@ class MillHeaterDevice {
    * @param skipIfBusy GET request is skippable.
    * @param method HTTP method.
    * @param body JSON request body.
+   * @param allowEmptyResponse Whether an empty response is considered valid.
    */
-  async callApi(path, skipIfBusy = false, method = "GET", body) {
+  async callApi(path, skipIfBusy = false, method = "GET", body, allowEmptyResponse = false) {
     if (this.isUnloading || this.isDisabled || this.apiRequestsPaused) {
       return void 0;
     }
@@ -520,7 +537,7 @@ class MillHeaterDevice {
         if (this.isUnloading || this.isDisabled || this.apiRequestsPaused) {
           return Promise.resolve(void 0);
         }
-        return this.performApiRequest(path, method, body);
+        return this.performApiRequest(path, method, body, allowEmptyResponse);
       };
       const result = skipIfBusy ? await (0, import_async_mutex.tryAcquire)(this.apiMutex).runExclusive(executeRequest) : await this.apiMutex.runExclusive(executeRequest);
       this.adapter.log.debug(
@@ -544,7 +561,7 @@ class MillHeaterDevice {
       return void 0;
     }
   }
-  async performApiRequest(path, method = "GET", body) {
+  async performApiRequest(path, method = "GET", body, allowEmptyResponse = false) {
     const url = `http://${this.host}${path}`;
     const headers = {};
     const jsonBody = body !== void 0 ? JSON.stringify(body) : void 0;
@@ -612,6 +629,10 @@ class MillHeaterDevice {
             return;
           }
           if (!data.trim()) {
+            if (allowEmptyResponse) {
+              finish({ status: "ok" });
+              return;
+            }
             this.adapter.log.error(`Empty response from ${path} at ${this.host}.`);
             finish(void 0);
             return;
@@ -743,6 +764,7 @@ class MillHeaterDevice {
         await this.processStatus(status);
       }
       await this.getChildLock(isPolling);
+      await this.getCloudCommunication(isPolling);
       await this.getCommercialLock(isPolling);
       await this.getOpenWindow(isPolling);
       await this.getPredictiveHeatingType(isPolling);
@@ -832,6 +854,23 @@ class MillHeaterDevice {
       this.setStateChanged("settings.child_lock", data.value);
     } else {
       this.adapter.log.debug(`Child lock not updated for ${this.host}: invalid or missing API value.`);
+    }
+  }
+  /**
+   * Reads whether the heater is allowed to communicate with the cloud.
+   *
+   * @param skipIfBusy - Skip the request if another API request is running.
+   */
+  async getCloudCommunication(skipIfBusy = false) {
+    this.adapter.log.debug(`getCloudCommunication started for ${this.host}.`);
+    const data = await this.callApi("/cloud-communication", skipIfBusy);
+    if (!data) {
+      return;
+    }
+    if (typeof data.value === "boolean") {
+      this.setStateChanged("system.cloud_communication", data.value);
+    } else {
+      this.adapter.log.debug(`Cloud communication not updated for ${this.host}: invalid or missing API value.`);
     }
   }
   async getCommercialLock(skipIfBusy = false) {
@@ -1035,7 +1074,7 @@ class MillHeaterDevice {
       return;
     }
     if (typeof data.timezone_offset === "number" && Number.isInteger(data.timezone_offset) && data.timezone_offset >= -840 && data.timezone_offset <= 720) {
-      this.setStateChanged("settings.timezone_offset", data.timezone_offset);
+      this.setStateChanged("system.timezone_offset", data.timezone_offset);
     } else {
       this.adapter.log.debug(`Timezone offset not updated for ${this.host}: invalid or missing API value.`);
     }
@@ -1111,6 +1150,24 @@ class MillHeaterDevice {
     }
     this.setStateChanged("settings.child_lock", value);
     await this.getChildLock();
+  }
+  /**
+   * Sets whether the heater is allowed to communicate with the cloud.
+   *
+   * A device reboot is required for the change to take effect.
+   *
+   * @param value - Whether cloud communication should be allowed.
+   */
+  async setCloudCommunication(value) {
+    const data = await this.callApi("/cloud-communication", false, "POST", { value });
+    if (!data) {
+      this.adapter.log.error(`Failed to set cloud communication for ${this.userDefinedName} to ${value}.`);
+      return;
+    }
+    this.setStateChanged("system.cloud_communication", value);
+    this.adapter.log.info(
+      `Cloud communication setting updated for ${this.userDefinedName}. A device reboot is required to apply the change.`
+    );
   }
   async setCommercialLock(value) {
     const data = await this.callApi("/commercial-lock", false, "POST", { value });
@@ -1293,6 +1350,19 @@ class MillHeaterDevice {
       );
     }
   }
+  /**
+   * Reboots the heater control MCU.
+   * The API sends its response after the reboot has been performed.
+   */
+  async setReboot() {
+    this.adapter.log.info(`Rebooting heater controller for ${this.userDefinedName}.`);
+    const data = await this.callApi("/reboot", false, "POST", void 0, true);
+    if (!data) {
+      this.adapter.log.error(`Failed to reboot heater controller for ${this.userDefinedName}.`);
+      return;
+    }
+    this.adapter.log.info(`Heater controller reboot completed for ${this.userDefinedName}.`);
+  }
   async setOperationMode(value) {
     const validModes = ["Off", "Weekly program", "Independent device", "Control individually"];
     if (!validModes.includes(value)) {
@@ -1359,7 +1429,7 @@ class MillHeaterDevice {
       this.adapter.log.error(`Failed to set timezone offset for ${this.userDefinedName} to ${value} minutes.`);
       return;
     }
-    this.setStateChanged("settings.timezone_offset", value);
+    this.setStateChanged("system.timezone_offset", value);
     await this.getTimezoneOffset();
   }
   /**
