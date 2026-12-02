@@ -813,7 +813,7 @@ export class MillHeaterDevice {
 						finish(dataRecord);
 					} catch (error) {
 						this.adapter.log.error(
-							`Invalid JSON response from ${path} at ${this.host}: ${error instanceof Error ? error.message : String(error)}`,
+							`Invalid JSON response from ${path} at ${this.host}: ${sanitizeLogMessage(error instanceof Error ? error.message : String(error))}`,
 						);
 						finish(undefined);
 					}
