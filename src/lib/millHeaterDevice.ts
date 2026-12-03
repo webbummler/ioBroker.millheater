@@ -560,6 +560,11 @@ export class MillHeaterDevice {
 			);
 			return false;
 		}
+		// Discard cached settings belonging to the previous physical device.
+		if (previousDeviceId && previousDeviceId !== newDeviceId) {
+			this.openWindowSettings = undefined;
+			this.pidParameters = undefined;
+		}
 
 		this.deviceId = newDeviceId;
 		// The new MAC needs its own object tree, which is only considered created after successful setup.
