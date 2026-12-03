@@ -101,7 +101,11 @@ describe("device manager", () => {
 			assert.equal(power.levels?.[0].value, "Off");
 			const heating = indicators.find(i => i.id === "heating");
 			assert.deepEqual(heating?.value, { stateId: `${base}.control-status.control_signal` });
-			assert.ok(indicators.some(i => i.id === "openWindow"));
+			// the icons carry their colour, so idle levels need their own (grey) icon
+			assert.notEqual(heating.levels?.[0].icon, heating.levels?.[1].icon);
+			const openWindow = indicators.find(i => i.id === "openWindow");
+			assert.equal(openWindow?.levels?.[0].value, "Enabled active now");
+			assert.notEqual(openWindow.levels[0].icon, openWindow.levels[1].icon);
 			assert.deepEqual(
 				(card.actions ?? []).map(a => a.id),
 				[POWER_TOGGLE],

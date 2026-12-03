@@ -61,7 +61,9 @@ const GREY = "#8a8a8a";
 const ICON_ON = svgIcon(POWER, ORANGE);
 const ICON_OFF = svgIcon(POWER, GREY);
 const ICON_FIRE = svgIcon(FIRE, ORANGE);
+const ICON_FIRE_OFF = svgIcon(FIRE, GREY);
 const ICON_WINDOW = svgIcon(WINDOW, ORANGE);
+const ICON_WINDOW_OFF = svgIcon(WINDOW, GREY);
 const MODE_OPTIONS = [...THERMOSTAT_MODES, MODE_OFF].map((value) => ({
   value,
   label: import_dmTexts.DM_TEXTS[value]
@@ -147,9 +149,10 @@ function buildCard(p) {
       showValue: true,
       unit: "%",
       hideIfEmpty: false,
+      // The icons carry their colour (data URLs), so every level brings its own icon.
       levels: [
-        { max: 0, color: "inactive", tooltip: import_dmTexts.DM_TEXTS["Not heating"] },
-        { color: ORANGE, tooltip: import_dmTexts.DM_TEXTS.Heating }
+        { max: 0, icon: ICON_FIRE_OFF, color: "inactive", tooltip: import_dmTexts.DM_TEXTS["Not heating"] },
+        { icon: ICON_FIRE, color: ORANGE, tooltip: import_dmTexts.DM_TEXTS.Heating }
       ],
       tooltip: import_dmTexts.DM_TEXTS.Heating,
       label: import_dmTexts.DM_TEXTS.Heating,
@@ -161,14 +164,23 @@ function buildCard(p) {
       id: "openWindow",
       value: { stateId: full(S.openWindow) },
       icon: ICON_WINDOW,
+      // Orange with text only while an open window is detected; grey otherwise. The state is a text that
+      // is never empty, so the indicator cannot hide itself; the user can hide it in the toolbar.
       levels: [
-        { value: "Enabled active now", color: "warning", tooltip: import_dmTexts.DM_TEXTS["Open window detected"] },
+        {
+          value: "Enabled active now",
+          icon: ICON_WINDOW,
+          color: "warning",
+          text: import_dmTexts.DM_TEXTS["Open window"],
+          tooltip: import_dmTexts.DM_TEXTS["Open window detected"]
+        },
         {
           value: "Enabled not active now",
+          icon: ICON_WINDOW_OFF,
           color: "inactive",
           tooltip: import_dmTexts.DM_TEXTS["Open window detection active"]
         },
-        { color: "inactive", tooltip: import_dmTexts.DM_TEXTS["Open window detection off"] }
+        { icon: ICON_WINDOW_OFF, color: "inactive", tooltip: import_dmTexts.DM_TEXTS["Open window detection off"] }
       ],
       tooltip: import_dmTexts.DM_TEXTS["Open window"],
       label: import_dmTexts.DM_TEXTS["Open window"],
