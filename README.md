@@ -43,6 +43,7 @@ The adapter currently supports Millheat heater generation 3.
 - Separate fast and slow polling intervals
 - Optional polling while a heater is switched off
 - Connection status for each device
+- Widgets and ready-made views for vis 1
 - Suitable for external automation, including PV surplus control
 
 ## Requirements
@@ -330,6 +331,20 @@ The time-zone offset is entered in whole minutes. It represents the difference b
 
 A heater reboot is required for a change to take effect. Use `system.reboot` to restart the heater control MCU. The adapter does not restart the heater automatically when cloud communication is changed. This setting does **not** disable the local connection between ioBroker and the heater. The actual cloud connection is shown separately in `control-status.connected_to_cloud`.
 
+## vis widgets
+
+The adapter brings a widget set *millheater* for **vis 1** (`iobroker.vis` 1.x): device card, phone card, room
+temperature with target and − / +, values, operation mode, device title, today's operation of several devices, total
+power and a history chart. Every widget needs only the device object (`millheater.0.<mac>`) and finds its data points
+itself. Ready-made views for tablet and phone are in [`vis-templates/`](vis-templates/README.md).
+
+- **On/off** writes `control-status.operation_mode`: off = `Off`, on = the last thermostat mode seen in this browser
+  (default `Control individually`), never permanent heating.
+- **Target − / +** writes `control-status.set_temperature` and is enabled in `Control individually` only.
+- **Heating** is derived from `control-status.control_signal` (> 0 % = heating).
+
+vis 2 is not supported yet.
+
 ## Using the adapter for automations
 
 The adapter can be used with ioBroker scripts, Blockly, Node-RED or other automation tools. For example, a PV surplus automation can use the available surplus to control how much heating power is requested:
@@ -379,6 +394,7 @@ The availability of individual functions depends on the heater type and firmware
 
 ### Unreleased
 
+- Add vis 1 widgets (set millheater) and ready-made vis views in vis-templates/.
 - Add child-lock, commercial-lock and cloud-communication controls.
 - Add open-window detection settings and predictive heating configuration.
 - Add Comfort, Sleep and Away temperature presets.

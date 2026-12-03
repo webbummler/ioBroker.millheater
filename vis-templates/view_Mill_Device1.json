@@ -1,0 +1,185 @@
+{
+ "settings": {
+  "style": {
+   "background_class": ""
+  },
+  "theme": "redmond",
+  "sizex": "1280",
+  "sizey": "800",
+  "gridSize": "",
+  "useBackground": false,
+  "snapType": null
+ },
+ "widgets": {
+  "w00001": {
+   "tpl": "tplMillheaterPage",
+   "data": {
+    "g_fixed": false,
+    "g_visibility": false,
+    "g_css_font_text": false,
+    "g_css_background": false,
+    "g_css_shadow_padding": false,
+    "g_css_border": false,
+    "g_gestures": false,
+    "g_signals": false,
+    "g_last_change": false,
+    "visibility-cond": "==",
+    "visibility-val": 1,
+    "visibility-groups-action": "hide",
+    "refreshInterval": "0",
+    "theme": "auto"
+   },
+   "style": {
+    "left": "0px",
+    "top": "0px",
+    "width": "1280px",
+    "height": "800px",
+    "z-index": "1"
+   },
+   "widgetSet": "millheater"
+  },
+  "w00002": {
+   "tpl": "tplMillheaterTitle",
+   "data": {
+    "g_fixed": false,
+    "g_visibility": false,
+    "g_css_font_text": false,
+    "g_css_background": false,
+    "g_css_shadow_padding": false,
+    "g_css_border": false,
+    "g_gestures": false,
+    "g_signals": false,
+    "g_last_change": false,
+    "visibility-cond": "==",
+    "visibility-val": 1,
+    "visibility-groups-action": "hide",
+    "refreshInterval": "0",
+    "theme": "auto",
+    "deviceOid": "millheater.0.DEVICE_1",
+    "detailView": "Mill_Overview"
+   },
+   "style": {
+    "left": "48px",
+    "top": "36px",
+    "width": "360px",
+    "height": "110px",
+    "z-index": "5"
+   },
+   "widgetSet": "millheater"
+  },
+  "w00003": {
+   "tpl": "tplMillheaterThermostat",
+   "data": {
+    "g_fixed": false,
+    "g_visibility": false,
+    "g_css_font_text": false,
+    "g_css_background": false,
+    "g_css_shadow_padding": false,
+    "g_css_border": false,
+    "g_gestures": false,
+    "g_signals": false,
+    "g_last_change": false,
+    "visibility-cond": "==",
+    "visibility-val": 1,
+    "visibility-groups-action": "hide",
+    "refreshInterval": "0",
+    "theme": "auto",
+    "deviceOid": "millheater.0.DEVICE_1"
+   },
+   "style": {
+    "left": "48px",
+    "top": "160px",
+    "width": "360px",
+    "height": "270px",
+    "z-index": "5"
+   },
+   "widgetSet": "millheater"
+  },
+  "w00004": {
+   "tpl": "tplMillheaterValues",
+   "data": {
+    "g_fixed": false,
+    "g_visibility": false,
+    "g_css_font_text": false,
+    "g_css_background": false,
+    "g_css_shadow_padding": false,
+    "g_css_border": false,
+    "g_gestures": false,
+    "g_signals": false,
+    "g_last_change": false,
+    "visibility-cond": "==",
+    "visibility-val": 1,
+    "visibility-groups-action": "hide",
+    "refreshInterval": "0",
+    "theme": "auto",
+    "deviceOid": "millheater.0.DEVICE_1"
+   },
+   "style": {
+    "left": "48px",
+    "top": "444px",
+    "width": "360px",
+    "height": "212px",
+    "z-index": "5"
+   },
+   "widgetSet": "millheater"
+  },
+  "w00005": {
+   "tpl": "tplMillheaterMode",
+   "data": {
+    "g_fixed": false,
+    "g_visibility": false,
+    "g_css_font_text": false,
+    "g_css_background": false,
+    "g_css_shadow_padding": false,
+    "g_css_border": false,
+    "g_gestures": false,
+    "g_signals": false,
+    "g_last_change": false,
+    "visibility-cond": "==",
+    "visibility-val": 1,
+    "visibility-groups-action": "hide",
+    "refreshInterval": "0",
+    "theme": "auto",
+    "deviceOid": "millheater.0.DEVICE_1"
+   },
+   "style": {
+    "left": "48px",
+    "top": "672px",
+    "width": "360px",
+    "height": "80px",
+    "z-index": "5"
+   },
+   "widgetSet": "millheater"
+  },
+  "w00006": {
+   "tpl": "tplMillheaterHistory",
+   "data": {
+    "g_fixed": false,
+    "g_visibility": false,
+    "g_css_font_text": false,
+    "g_css_background": false,
+    "g_css_shadow_padding": false,
+    "g_css_border": false,
+    "g_gestures": false,
+    "g_signals": false,
+    "g_last_change": false,
+    "visibility-cond": "==",
+    "visibility-val": 1,
+    "visibility-groups-action": "hide",
+    "refreshInterval": "0",
+    "theme": "auto",
+    "deviceOid": "millheater.0.DEVICE_1",
+    "historyInstance": "",
+    "range": "24h"
+   },
+   "style": {
+    "left": "432px",
+    "top": "160px",
+    "width": "800px",
+    "height": "420px",
+    "z-index": "5"
+   },
+   "widgetSet": "millheater"
+  }
+ }
+}
