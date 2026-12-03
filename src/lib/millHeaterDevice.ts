@@ -719,6 +719,7 @@ export class MillHeaterDevice {
 
 		return new Promise(resolve => {
 			let settled = false;
+			let responseReceived = false;
 
 			const request = http.request(url, { method, headers });
 
@@ -744,6 +745,8 @@ export class MillHeaterDevice {
 			};
 
 			request.on("response", response => {
+				responseReceived = true;
+
 				let data = "";
 				let receivedBytes = 0;
 
@@ -762,6 +765,13 @@ export class MillHeaterDevice {
 				});
 
 				response.on("error", handleRequestError);
+
+				// Handle prematurely closed or incomplete HTTP responses.
+				response.on("close", () => {
+					if (!settled && !response.complete) {
+						handleRequestError(new Error(`Incomplete HTTP response for ${path}.`));
+					}
+				});
 
 				response.on("end", () => {
 					if (settled) {
@@ -828,7 +838,21 @@ export class MillHeaterDevice {
 				});
 			});
 
+			// Reject unexpected HTTP protocol upgrades (e.g. HTTP 101).
+			request.on("upgrade", (response, socket) => {
+				handleRequestError(new Error(`Unexpected HTTP ${response.statusCode} protocol upgrade for ${path}.`));
+				socket.destroy();
+			});
+
 			request.on("error", handleRequestError);
+
+			// Handle premature connection closure before receiving an HTTP response.
+			request.on("close", () => {
+				if (!settled && !responseReceived) {
+					handleRequestError(new Error(`Connection closed before response for ${path}.`));
+				}
+			});
+
 			request.setTimeout(this.apiTimeout * 1000, () => {
 				request.destroy(new Error(`Timeout calling ${path}.`));
 			});

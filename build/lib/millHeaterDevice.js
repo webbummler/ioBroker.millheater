@@ -574,6 +574,7 @@ class MillHeaterDevice {
     );
     return new Promise((resolve) => {
       let settled = false;
+      let responseReceived = false;
       const request = http.request(url, { method, headers });
       const totalTimeout = this.adapter.setTimeout(() => {
         request.destroy(new Error(`Total timeout calling ${path}.`));
@@ -594,6 +595,7 @@ class MillHeaterDevice {
         finish(void 0);
       };
       request.on("response", (response) => {
+        responseReceived = true;
         let data = "";
         let receivedBytes = 0;
         response.on("data", (chunk) => {
@@ -609,6 +611,11 @@ class MillHeaterDevice {
           data += chunk.toString("utf8");
         });
         response.on("error", handleRequestError);
+        response.on("close", () => {
+          if (!settled && !response.complete) {
+            handleRequestError(new Error(`Incomplete HTTP response for ${path}.`));
+          }
+        });
         response.on("end", () => {
           if (settled) {
             return;
@@ -663,7 +670,16 @@ class MillHeaterDevice {
           }
         });
       });
+      request.on("upgrade", (response, socket) => {
+        handleRequestError(new Error(`Unexpected HTTP ${response.statusCode} protocol upgrade for ${path}.`));
+        socket.destroy();
+      });
       request.on("error", handleRequestError);
+      request.on("close", () => {
+        if (!settled && !responseReceived) {
+          handleRequestError(new Error(`Connection closed before response for ${path}.`));
+        }
+      });
       request.setTimeout(this.apiTimeout * 1e3, () => {
         request.destroy(new Error(`Timeout calling ${path}.`));
       });
