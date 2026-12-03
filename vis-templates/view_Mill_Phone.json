@@ -12,7 +12,7 @@
  },
  "widgets": {
   "w00001": {
-   "tpl": "tplMillPage",
+   "tpl": "tplMillheaterPage",
    "data": {
     "g_fixed": false,
     "g_visibility": false,
@@ -40,7 +40,7 @@
    "widgetSet": "millheater"
   },
   "w00002": {
-   "tpl": "tplMillSummary",
+   "tpl": "tplMillheaterSummary",
    "data": {
     "g_fixed": false,
     "g_visibility": false,
@@ -71,7 +71,7 @@
    "widgetSet": "millheater"
   },
   "w00003": {
-   "tpl": "tplMillPhone",
+   "tpl": "tplMillheaterPhone",
    "data": {
     "g_fixed": false,
     "g_visibility": false,
@@ -99,7 +99,7 @@
    "widgetSet": "millheater"
   },
   "w00004": {
-   "tpl": "tplMillPhone",
+   "tpl": "tplMillheaterPhone",
    "data": {
     "g_fixed": false,
     "g_visibility": false,
@@ -127,7 +127,7 @@
    "widgetSet": "millheater"
   },
   "w00005": {
-   "tpl": "tplMillPhone",
+   "tpl": "tplMillheaterPhone",
    "data": {
     "g_fixed": false,
     "g_visibility": false,
@@ -155,7 +155,7 @@
    "widgetSet": "millheater"
   },
   "w00006": {
-   "tpl": "tplMillPhone",
+   "tpl": "tplMillheaterPhone",
    "data": {
     "g_fixed": false,
     "g_visibility": false,

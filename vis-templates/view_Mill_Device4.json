@@ -12,7 +12,7 @@
  },
  "widgets": {
   "w00001": {
-   "tpl": "tplMillPage",
+   "tpl": "tplMillheaterPage",
    "data": {
     "g_fixed": false,
     "g_visibility": false,
@@ -39,7 +39,7 @@
    "widgetSet": "millheater"
   },
   "w00002": {
-   "tpl": "tplMillTitle",
+   "tpl": "tplMillheaterTitle",
    "data": {
     "g_fixed": false,
     "g_visibility": false,
@@ -68,7 +68,7 @@
    "widgetSet": "millheater"
   },
   "w00003": {
-   "tpl": "tplMillThermostat",
+   "tpl": "tplMillheaterThermostat",
    "data": {
     "g_fixed": false,
     "g_visibility": false,
@@ -96,7 +96,7 @@
    "widgetSet": "millheater"
   },
   "w00004": {
-   "tpl": "tplMillValues",
+   "tpl": "tplMillheaterValues",
    "data": {
     "g_fixed": false,
     "g_visibility": false,
@@ -124,7 +124,7 @@
    "widgetSet": "millheater"
   },
   "w00005": {
-   "tpl": "tplMillMode",
+   "tpl": "tplMillheaterMode",
    "data": {
     "g_fixed": false,
     "g_visibility": false,
@@ -152,7 +152,7 @@
    "widgetSet": "millheater"
   },
   "w00006": {
-   "tpl": "tplMillHistory",
+   "tpl": "tplMillheaterHistory",
    "data": {
     "g_fixed": false,
     "g_visibility": false,
