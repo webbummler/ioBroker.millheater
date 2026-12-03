@@ -107,6 +107,7 @@ interface DeviceConfiguration {
 interface SeedDeviceTreeOptions {
 	name?: string;
 	host?: string;
+	ownerHost?: string;
 	connected?: boolean;
 	operationKey?: string;
 	seedAllModelStates?: boolean;
@@ -758,6 +759,7 @@ async function seedDeviceTree(
 		common: { name: options.name ?? "Previously configured heater" },
 		native: {
 			host: options.host ?? "127.0.0.1:10000",
+			...(options.ownerHost ? { ownerHost: options.ownerHost } : {}),
 			...(typeof options.retiredAt === "number" ? { retiredAt: options.retiredAt } : {}),
 		},
 	});
@@ -3006,86 +3008,159 @@ tests.integration(path.join(__dirname, ".."), {
 			let historicalMacs: string[];
 			let protectedMac: string;
 			let protectedHost: string;
+			let deviceHost: string;
+			let unknownHistoricalMac: string;
 
 			before(async function (this: Mocha.Context) {
 				this.timeout(30000);
 				logSuiteStart("23 - Total device tree limit");
+
 				const harness = getTestHarness(getHarness);
+
 				historicalMacs = Array.from({ length: 84 }, (_, index) => {
 					const suffix = (index + 1).toString(16).padStart(4, "0");
 					return `02:00:00:00:${suffix.slice(0, 2)}:${suffix.slice(2)}`;
 				});
 
+				// Reserve an unavailable host for another configured device.
 				const unavailableServer = http.createServer();
 				const unavailablePort = await startTestServer(unavailableServer);
 				await closeTestServer(unavailableServer);
+
 				protectedMac = "02:00:00:00:FF:FF";
 				protectedHost = `127.0.0.1:${unavailablePort}`;
+
+				// Create the server for the new device.
+				const mock = createDeviceMock({ macAddress: MAC_A, modelName: "generic" });
+				server = mock.server;
+
+				const port = await startTestServer(mock.server);
+				deviceHost = `127.0.0.1:${port}`;
+
+				// Historical trees belonging to a removed configuration.
+				const orphanHost = "192.0.2.200";
+
+				// Seed the active/offline configured device tree.
 				await seedDeviceTree(harness, protectedMac, {
 					host: protectedHost,
+					ownerHost: protectedHost,
 					retiredAt: 0,
 					connected: false,
 				});
 
+				// Seed historical trees belonging to different owners.
 				for (let index = 0; index < historicalMacs.length; index++) {
+					const ownerHost = index === 0 ? orphanHost : index <= 41 ? protectedHost : deviceHost;
+
 					await seedDeviceTree(harness, historicalMacs[index], {
 						host: "",
+						ownerHost,
 						retiredAt: index + 1,
 						operationKey: `historical-${index + 1}`,
 					});
 				}
 
-				const mock = createDeviceMock({ macAddress: MAC_A, modelName: "generic" });
-				server = mock.server;
-				const port = await startTestServer(server);
+				// Legacy tree without a trustworthy owner.
+				unknownHistoricalMac = "02:00:00:00:FE:FE";
+
+				await seedDeviceTree(harness, unknownHistoricalMac, {
+					host: "",
+					retiredAt: 1000,
+				});
+
+				// Start the adapter with both configured devices.
 				await configureHarness(harness, [
 					deviceConfig("New device", port),
 					deviceConfig("Protected offline device", unavailablePort),
 				]);
+
 				await harness.startAdapterAndWait();
+
 				await waitForState(
 					harness,
 					deviceState(MAC_A, "status.operation_key"),
 					state => state.val === "test-operation",
 				);
+
 				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === true);
 			});
 
 			after(async () => closeTestServer(server));
 
-			it("removes the oldest historical tree before creating a new one", async () => {
+			it("cleans up only eligible historical trees while preserving other device history", async () => {
 				const harness = getTestHarness(getHarness);
-				const oldestTree = await harness.objects.getObjectAsync(deviceRoot(historicalMacs[0]));
-				const secondOldestTree = await harness.objects.getObjectAsync(deviceRoot(historicalMacs[1]));
-				const thirdOldestTree = await harness.objects.getObjectAsync(deviceRoot(historicalMacs[2]));
-				const newestTree = await harness.objects.getObjectAsync(
-					deviceRoot(historicalMacs[historicalMacs.length - 1]),
-				);
-				const newDeviceTree = await harness.objects.getObjectAsync(deviceRoot(MAC_A));
-				const protectedTree = await harness.objects.getObjectAsync(deviceRoot(protectedMac));
+
+				// Trees belonging to removed configurations.
+				const orphanTree = await harness.objects.getObjectAsync(deviceRoot(historicalMacs[0]));
 				const deletedState = await harness.objects.getObjectAsync(
 					deviceState(historicalMacs[0], "status.operation_key"),
 				);
 
-				assert.strictEqual(oldestTree, null, "Startup must delete the oldest historical tree first.");
-				assert.strictEqual(secondOldestTree, null, "Creation must delete the next-oldest historical tree.");
-				assert.strictEqual(deletedState, null, "Deleted trees' child states must also be removed.");
-				assert.ok(thirdOldestTree, "The third-oldest historical tree must be retained.");
-				assert.ok(newestTree, "The newest historical tree must be retained.");
+				// History belonging to another configured device.
+				const oldestOtherDeviceTree = await harness.objects.getObjectAsync(deviceRoot(historicalMacs[1]));
+
+				// History belonging to the newly identified device's own host.
+				const oldestOwnTree = await harness.objects.getObjectAsync(deviceRoot(historicalMacs[42]));
+				const secondOwnTree = await harness.objects.getObjectAsync(deviceRoot(historicalMacs[43]));
+				const thirdOwnTree = await harness.objects.getObjectAsync(deviceRoot(historicalMacs[44]));
+
+				// Legacy tree without owner information.
+				const unknownTree = await harness.objects.getObjectAsync(deviceRoot(unknownHistoricalMac));
+
+				// Newly created device and protected configured device.
+				const newDeviceTree = await harness.objects.getObjectAsync(deviceRoot(MAC_A));
+				const protectedTree = await harness.objects.getObjectAsync(deviceRoot(protectedMac));
+
+				// Removed configurations are cleaned up during startup.
+				assert.strictEqual(orphanTree, null, "Startup must remove history of removed configurations.");
+
+				assert.strictEqual(
+					deletedState,
+					null,
+					"Removing a historical device tree must also remove its child states.",
+				);
+
+				// Other configured devices must remain untouched.
+				assert.ok(oldestOtherDeviceTree, "History belonging to another configured device must be preserved.");
+
+				assert.ok(
+					protectedTree,
+					"The historical and active tree of another configured device must be preserved.",
+				);
+
+				assert.strictEqual(
+					protectedTree.native.ownerHost,
+					protectedHost,
+					"The protected device must retain its original owner.",
+				);
+
+				// Only the oldest historical trees of the new device's own host may be removed.
+				assert.strictEqual(oldestOwnTree, null, "The oldest history of the new device's owner may be removed.");
+
+				assert.strictEqual(
+					secondOwnTree,
+					null,
+					"The second oldest history of the new device's owner may be removed.",
+				);
+
+				assert.ok(thirdOwnTree, "Newer history of the same owner must be retained.");
+
+				// Unknown legacy trees must never be deleted automatically.
+				assert.ok(unknownTree, "Legacy trees without owner information must be preserved.");
+
+				// The new device must be created successfully.
 				assert.ok(newDeviceTree, "The newly identified device tree must be created.");
+
+				assert.strictEqual(
+					newDeviceTree.native.ownerHost,
+					deviceHost,
+					"The new device tree must retain its configured host as owner.",
+				);
+
 				assert.strictEqual(
 					newDeviceTree.native.retiredAt,
 					0,
-					"The active device must not be marked historical.",
-				);
-				assert.ok(newDeviceTree.native.host, "The active device must retain its configured host.");
-				assert.ok(protectedTree, "An active configured device tree must never be deleted.");
-				assert.strictEqual(protectedTree.native.host, protectedHost);
-				assert.strictEqual(protectedTree.native.retiredAt, 0);
-				assert.strictEqual(
-					(await harness.states.getStateAsync(deviceState(protectedMac, "info.connection"))).val,
-					false,
-					"The protected configured tree must remain even while the device is offline.",
+					"The new device tree must not be marked as retired.",
 				);
 			});
 		});

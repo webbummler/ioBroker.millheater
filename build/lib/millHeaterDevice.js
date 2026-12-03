@@ -455,6 +455,10 @@ class MillHeaterDevice {
       );
       return false;
     }
+    if (previousDeviceId && previousDeviceId !== newDeviceId) {
+      this.openWindowSettings = void 0;
+      this.pidParameters = void 0;
+    }
     this.deviceId = newDeviceId;
     this.isObjectsCreated = false;
     await this.callbacks.createObjects(this);

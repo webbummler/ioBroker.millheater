@@ -226,13 +226,14 @@ class Millheater extends utils.Adapter {
         await this.extendObject(existingDeviceId, {
           native: {
             host: "",
+            ownerHost: normalizedHost,
             retiredAt: Date.now()
           }
         });
         this.log.debug(`Retired previous Mill device tree ${existingDeviceId} after MAC change.`);
       }
       if (!deviceIds.includes(normalizedDeviceId)) {
-        await this.cleanupDeviceTreesLocked(deviceIds, 1);
+        await this.cleanupDeviceTreesLocked(deviceIds, 1, normalizedHost);
         const remainingDeviceIds = await this.getDeviceTreeRows();
         if (remainingDeviceIds.length >= MAX_DEVICE_TREES) {
           throw new Error(
@@ -250,6 +251,7 @@ class Millheater extends utils.Adapter {
         },
         native: {
           host: device.configuredHost,
+          ownerHost: normalizedHost,
           retiredAt: 0
         }
       });
@@ -257,6 +259,7 @@ class Millheater extends utils.Adapter {
         common: { name: device.userDefinedName },
         native: {
           host: device.configuredHost,
+          ownerHost: normalizedHost,
           retiredAt: 0
         }
       });
@@ -292,11 +295,25 @@ class Millheater extends utils.Adapter {
    * @param additionalTrees - Number of additional trees that need capacity.
    * @returns Number of deleted device trees.
    */
-  async cleanupDeviceTreesLocked(deviceIds, additionalTrees = 0) {
+  /**
+   * Remove the oldest eligible historical device trees if the configured limit would be exceeded.
+   *
+   * Without an owner host, only trees belonging to hosts that are no longer configured are eligible.
+   * With an owner host, only historical trees belonging to that configured host are eligible.
+   *
+   * Must be called while holding deviceTreeCleanupMutex.
+   *
+   * @param deviceIds - Existing MAC-based device IDs.
+   * @param additionalTrees - Number of additional trees that need capacity.
+   * @param ownerHost - Optional configured host whose own history may be cleaned up.
+   * @returns Number of deleted device trees.
+   */
+  async cleanupDeviceTreesLocked(deviceIds, additionalTrees = 0, ownerHost) {
     const excess = deviceIds.length + additionalTrees - MAX_DEVICE_TREES;
     if (excess <= 0) {
       return 0;
     }
+    const normalizedOwnerHost = (ownerHost == null ? void 0 : ownerHost.trim().toLowerCase()) || void 0;
     const candidates = [];
     for (const deviceId of deviceIds) {
       if (this.devicesById.has(deviceId)) {
@@ -309,11 +326,24 @@ class Millheater extends utils.Adapter {
       const native = typeof object.native === "object" ? object.native : {};
       const retiredAt = typeof native.retiredAt === "number" && Number.isFinite(native.retiredAt) ? native.retiredAt : 0;
       const host = typeof native.host === "string" ? native.host.trim().toLowerCase() : "";
+      const treeOwnerHost = typeof native.ownerHost === "string" ? native.ownerHost.trim().toLowerCase() : "";
       if (retiredAt <= 0) {
         continue;
       }
       if (host && this.configuredDeviceHosts.has(host)) {
         continue;
+      }
+      if (!treeOwnerHost) {
+        continue;
+      }
+      if (normalizedOwnerHost) {
+        if (treeOwnerHost !== normalizedOwnerHost) {
+          continue;
+        }
+      } else {
+        if (this.configuredDeviceHosts.has(treeOwnerHost)) {
+          continue;
+        }
       }
       candidates.push({ id: deviceId, retiredAt });
     }
@@ -352,19 +382,25 @@ class Millheater extends utils.Adapter {
           if (object) {
             const native = typeof object.native === "object" ? object.native : {};
             const host = typeof native.host === "string" ? native.host.trim().toLowerCase() : "";
+            const ownerHost = typeof native.ownerHost === "string" ? native.ownerHost.trim().toLowerCase() : "";
             const currentRetiredAt = typeof native.retiredAt === "number" && Number.isFinite(native.retiredAt) ? native.retiredAt : 0;
             if (host && this.configuredDeviceHosts.has(host)) {
-              if (currentRetiredAt !== 0) {
+              if (currentRetiredAt !== 0 || ownerHost !== host) {
                 await this.extendObject(deviceId, {
-                  native: { retiredAt: 0 }
+                  native: {
+                    ownerHost: host,
+                    retiredAt: 0
+                  }
                 });
               }
             } else {
+              const retainedOwnerHost = ownerHost || host;
               const retiredAt = currentRetiredAt > 0 ? currentRetiredAt : 1;
-              if (host || currentRetiredAt <= 0) {
+              if (host || currentRetiredAt <= 0 || retainedOwnerHost && retainedOwnerHost !== ownerHost) {
                 await this.extendObject(deviceId, {
                   native: {
                     host: "",
+                    ...retainedOwnerHost ? { ownerHost: retainedOwnerHost } : {},
                     retiredAt
                   }
                 });
@@ -398,6 +434,7 @@ class Millheater extends utils.Adapter {
    */
   async onDeviceIdentified(device, deviceId, previousDeviceId) {
     const normalizedDeviceId = deviceId.toLowerCase();
+    const normalizedOwnerHost = device.configuredHost.trim().toLowerCase();
     if (previousDeviceId && previousDeviceId.toLowerCase() !== normalizedDeviceId) {
       await device.pauseApiRequests();
     }
@@ -411,6 +448,7 @@ class Millheater extends utils.Adapter {
         await this.extendObject(previousDeviceId, {
           native: {
             host: "",
+            ownerHost: normalizedOwnerHost,
             retiredAt: Date.now()
           }
         });
@@ -428,6 +466,7 @@ class Millheater extends utils.Adapter {
       await this.extendObject(previousDeviceId, {
         native: {
           host: "",
+          ownerHost: normalizedOwnerHost,
           retiredAt: Date.now()
         }
       });
