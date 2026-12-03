@@ -34,7 +34,7 @@ export interface DmDevice {
 	readonly userDefinedName: string;
 	/** Configured IP address or hostname. */
 	readonly configuredHost: string;
-	/** Last operation mode other than "Off" that was reported by or written to the device. */
+	/** Last thermostat mode that was reported by or written to the device, kept across restarts. */
 	readonly lastThermostatMode: string | undefined;
 }
 
@@ -43,6 +43,16 @@ export const MODE_OFF = "Off" as const;
 
 /** Operation modes in which the device regulates to a temperature, i.e. "on". */
 export const THERMOSTAT_MODES = ["Control individually", "Weekly program", "Independent device"] as const;
+
+/**
+ * Checks whether a value is one of the thermostat modes. Pure, for tests.
+ *
+ * @param mode - Value to check, e.g. read from an object's native part
+ * @returns Whether the value is a thermostat mode
+ */
+export function isThermostatMode(mode: unknown): mode is (typeof THERMOSTAT_MODES)[number] {
+	return typeof mode === "string" && (THERMOSTAT_MODES as readonly string[]).includes(mode);
+}
 
 /** Mode used for switching on when no previous thermostat mode is known. */
 export const DEFAULT_ON_MODE = "Control individually";
@@ -162,9 +172,7 @@ export function toggleTarget(mode: unknown, lastThermostatMode: string | undefin
 	if (mode !== MODE_OFF) {
 		return MODE_OFF;
 	}
-	return lastThermostatMode !== undefined && (THERMOSTAT_MODES as readonly string[]).includes(lastThermostatMode)
-		? lastThermostatMode
-		: DEFAULT_ON_MODE;
+	return isThermostatMode(lastThermostatMode) ? lastThermostatMode : DEFAULT_ON_MODE;
 }
 
 /**

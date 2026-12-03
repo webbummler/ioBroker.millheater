@@ -25,6 +25,7 @@ __export(deviceManagement_exports, {
   POWER_TOGGLE: () => POWER_TOGGLE,
   THERMOSTAT_MODES: () => THERMOSTAT_MODES,
   buildCard: () => buildCard,
+  isThermostatMode: () => isThermostatMode,
   numberLineHtml: () => numberLineHtml,
   question: () => question,
   toggleTarget: () => toggleTarget
@@ -34,6 +35,9 @@ var import_dm_utils = require("@iobroker/dm-utils");
 var import_dmTexts = require("./dmTexts");
 const MODE_OFF = "Off";
 const THERMOSTAT_MODES = ["Control individually", "Weekly program", "Independent device"];
+function isThermostatMode(mode) {
+  return typeof mode === "string" && THERMOSTAT_MODES.includes(mode);
+}
 const DEFAULT_ON_MODE = "Control individually";
 const SLIDER_MODE = "Control individually";
 const POWER_TOGGLE = "powerToggle";
@@ -83,7 +87,7 @@ function toggleTarget(mode, lastThermostatMode) {
   if (mode !== MODE_OFF) {
     return MODE_OFF;
   }
-  return lastThermostatMode !== void 0 && THERMOSTAT_MODES.includes(lastThermostatMode) ? lastThermostatMode : DEFAULT_ON_MODE;
+  return isThermostatMode(lastThermostatMode) ? lastThermostatMode : DEFAULT_ON_MODE;
 }
 const question = (texts, name, mode) => Object.fromEntries(
   Object.entries(texts).map(([lang, text]) => {
@@ -343,6 +347,7 @@ class MillDeviceManagement extends import_dm_utils.DeviceManagement {
   POWER_TOGGLE,
   THERMOSTAT_MODES,
   buildCard,
+  isThermostatMode,
   numberLineHtml,
   question,
   toggleTarget

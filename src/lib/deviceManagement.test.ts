@@ -2,6 +2,7 @@ import * as assert from "node:assert/strict";
 import {
 	buildCard,
 	DEFAULT_ON_MODE,
+	isThermostatMode,
 	MODE_OPTIONS,
 	numberLineHtml,
 	POWER_TOGGLE,
@@ -41,6 +42,18 @@ const ALL_OBJECTS: Record<string, ioBroker.Object> = {
 type Items = Record<string, Record<string, unknown>>;
 
 describe("device manager", () => {
+	describe("isThermostatMode", () => {
+		it("accepts only the three thermostat modes", () => {
+			assert.equal(isThermostatMode("Control individually"), true);
+			assert.equal(isThermostatMode("Weekly program"), true);
+			assert.equal(isThermostatMode("Independent device"), true);
+			assert.equal(isThermostatMode("Off"), false);
+			assert.equal(isThermostatMode(""), false);
+			assert.equal(isThermostatMode(undefined), false);
+			assert.equal(isThermostatMode(1), false);
+		});
+	});
+
 	describe("toggleTarget", () => {
 		it("switches a running device off", () => {
 			assert.equal(toggleTarget("Weekly program", undefined), "Off");
