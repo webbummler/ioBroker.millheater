@@ -43,6 +43,7 @@ The adapter currently supports Millheat heater generation 3.
 - Separate fast and slow polling intervals
 - Optional polling while a heater is switched off
 - Connection status for each device
+- Device cards in the admin's device manager for daily operation
 - Suitable for external automation, including PV surplus control
 
 ## Requirements
@@ -330,6 +331,17 @@ The time-zone offset is entered in whole minutes. It represents the difference b
 
 A heater reboot is required for a change to take effect. Use `system.reboot` to restart the heater control MCU. The adapter does not restart the heater automatically when cloud communication is changed. This setting does **not** disable the local connection between ioBroker and the heater. The actual cloud connection is shown separately in `control-status.connected_to_cloud`.
 
+## Device manager
+
+Every configured device has a card in the device manager of the admin (tab *Devices*, admin 7.6.20 or newer). The cards are meant for the daily operation only; adding or removing devices and all settings stay in the instance settings and in the object tree.
+
+- **Status line:** reachability (`info.connection`), fault report (`status.operation_key`, shown as a warning when not empty), an on/off toggle, a heating indicator and the open-window state.
+- **On/off:** a click asks for confirmation and writes `control-status.operation_mode`. Switching off sets `Off`; switching on restores the last thermostat mode the adapter has seen since its start (`Control individually`, `Weekly program` or `Independent device`), default `Control individually`.
+- **Heating:** derived from `control-status.control_signal` (> 0 % = heating), because `control-status.switched_on` does not reflect the relay of a Wi-Fi socket in thermostat mode.
+- **Values and controls:** room temperature, operation mode (select), target temperature, heating power. The target temperature slider writes `control-status.set_temperature` and is shown in `Control individually` only, because only there the target shown is the temperature the slider sets. In `Off` the device reports 0 °C as set temperature; the card hides the target then.
+
+All controls write the same states as a user or a script (ack = false), so the adapter's validation applies unchanged.
+
 ## Using the adapter for automations
 
 The adapter can be used with ioBroker scripts, Blockly, Node-RED or other automation tools. For example, a PV surplus automation can use the available surplus to control how much heating power is requested:
@@ -379,6 +391,7 @@ The availability of individual functions depends on the heater type and firmware
 
 ### Unreleased
 
+- Add device manager cards for daily operation: status, on/off, heating indicator, operation mode, target temperature and heating power.
 - Add child-lock, commercial-lock and cloud-communication controls.
 - Add open-window detection settings and predictive heating configuration.
 - Add Comfort, Sleep and Away temperature presets.

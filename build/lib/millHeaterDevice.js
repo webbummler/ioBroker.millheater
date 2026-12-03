@@ -125,6 +125,7 @@ class MillHeaterDevice {
   deviceId;
   isUnloading = false;
   isDisabled = false;
+  lastThermostatModeValue;
   isInitialized = false;
   isObjectsCreated = false;
   modelName = "";
@@ -148,6 +149,10 @@ class MillHeaterDevice {
   /** Configured host, either an IP address or a hostname. */
   get configuredHost() {
     return this.host;
+  }
+  /** Last operation mode other than "Off" that was reported by or written to the device. */
+  get lastThermostatMode() {
+    return this.lastThermostatModeValue;
   }
   /** User defined display name. */
   get name() {
@@ -454,6 +459,10 @@ class MillHeaterDevice {
         `MAC address ${(0, import_utils.sanitizeLogMessage)(macAddress)} is already assigned to another configured device.`
       );
       return false;
+    }
+    if (previousDeviceId && previousDeviceId !== newDeviceId) {
+      this.openWindowSettings = void 0;
+      this.pidParameters = void 0;
     }
     this.deviceId = newDeviceId;
     this.isObjectsCreated = false;
@@ -937,6 +946,7 @@ class MillHeaterDevice {
       }
     }
     if (operationMode !== void 0) {
+      this.rememberThermostatMode(operationMode);
       this.handleOperationModeForPolling(operationMode);
     }
     this.adapter.log.debug(`Control status response processed for ${this.host}.`);
@@ -1395,7 +1405,18 @@ class MillHeaterDevice {
       return;
     }
     this.setStateChanged("control-status.operation_mode", value);
+    this.rememberThermostatMode(value);
     await this.updateFastData();
+  }
+  /**
+   * Remembers the last thermostat mode, so switching on from "Off" can restore it.
+   *
+   * @param mode - Operation mode reported by or written to the device.
+   */
+  rememberThermostatMode(mode) {
+    if (mode !== "Off") {
+      this.lastThermostatModeValue = mode;
+    }
   }
   async setTemperature(value) {
     if (!Number.isFinite(value) || value < 5 || value > 35) {

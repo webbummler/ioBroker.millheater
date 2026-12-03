@@ -167,6 +167,7 @@ export class MillHeaterDevice {
 	private deviceId: string | undefined;
 	private isUnloading = false;
 	private isDisabled = false;
+	private lastThermostatModeValue: string | undefined;
 	private isInitialized = false;
 	private isObjectsCreated = false;
 	private modelName = "";
@@ -222,6 +223,11 @@ export class MillHeaterDevice {
 	/** Configured host, either an IP address or a hostname. */
 	public get configuredHost(): string {
 		return this.host;
+	}
+
+	/** Last operation mode other than "Off" that was reported by or written to the device. */
+	public get lastThermostatMode(): string | undefined {
+		return this.lastThermostatModeValue;
 	}
 
 	/** User defined display name. */
@@ -1153,6 +1159,7 @@ export class MillHeaterDevice {
 		}
 
 		if (operationMode !== undefined) {
+			this.rememberThermostatMode(operationMode);
 			this.handleOperationModeForPolling(operationMode);
 		}
 
@@ -1746,7 +1753,19 @@ export class MillHeaterDevice {
 			return;
 		}
 		this.setStateChanged("control-status.operation_mode", value);
+		this.rememberThermostatMode(value);
 		await this.updateFastData();
+	}
+
+	/**
+	 * Remembers the last thermostat mode, so switching on from "Off" can restore it.
+	 *
+	 * @param mode - Operation mode reported by or written to the device.
+	 */
+	private rememberThermostatMode(mode: string): void {
+		if (mode !== "Off") {
+			this.lastThermostatModeValue = mode;
+		}
 	}
 
 	private async setTemperature(value: number): Promise<void> {
