@@ -1,220 +1,233 @@
 {
-	"common": {
-		"name": "millheater",
-		"version": "0.2.4",
-		"news": {
-			"0.2.4": {
-				"en": "Devices can now be renamed directly from ioBroker.",
-				"de": "Geräte können jetzt direkt über ioBroker umbenannt werden.",
-				"ru": "Теперь устройства можно переименовывать непосредственно через ioBroker.",
-				"pt": "Agora é possível renomear os dispositivos diretamente através do ioBroker.",
-				"nl": "Apparaten kunnen nu rechtstreeks via ioBroker worden hernoemd.",
-				"fr": "Les appareils peuvent désormais être renommés directement depuis ioBroker.",
-				"it": "Ora è possibile rinominare i dispositivi direttamente da ioBroker.",
-				"es": "Ahora es posible cambiar el nombre de los dispositivos directamente desde ioBroker.",
-				"pl": "Urządzenia można teraz przemianowywać bezpośrednio w ioBrokerze.",
-				"uk": "Тепер пристрої можна перейменовувати безпосередньо через ioBroker.",
-				"zh-cn": "现在可以直接通过 ioBroker 重命名设备。"
-			},
-			"0.2.3": {
-				"en": "Security and reliability improvements, along with more robust device management.",
-				"de": "Verbesserungen bei Sicherheit und Zuverlässigkeit sowie eine robustere Geräteverwaltung.",
-				"ru": "Улучшения безопасности и надежности, а также более надежное управление устройствами.",
-				"pt": "Melhorias de segurança e fiabilidade, além de uma gestão de dispositivos mais robusta.",
-				"nl": "Verbeteringen op het gebied van beveiliging en betrouwbaarheid, en robuuster apparaatbeheer.",
-				"fr": "Améliorations de la sécurité et de la fiabilité, ainsi qu’une gestion des appareils plus robuste.",
-				"it": "Miglioramenti alla sicurezza e all’affidabilità, con una gestione dei dispositivi più robusta.",
-				"es": "Mejoras de seguridad y fiabilidad, además de una gestión de dispositivos más robusta.",
-				"pl": "Ulepszenia bezpieczeństwa i niezawodności oraz bardziej niezawodne zarządzanie urządzeniami.",
-				"uk": "Покращення безпеки та надійності, а також удосконалене керування пристроями.",
-				"zh-cn": "提升了安全性和可靠性，并改进了设备管理。"
-			},
-			"0.2.2": {
-				"en": "Security and reliability improvements",
-				"de": "Verbesserungen bei Sicherheit und Zuverlässigkeit",
-				"ru": "Улучшения безопасности и надёжности",
-				"pt": "Melhorias de segurança e fiabilidade",
-				"nl": "Verbeteringen op het gebied van beveiliging en betrouwbaarheid",
-				"fr": "Améliorations de la sécurité et de la fiabilité",
-				"it": "Miglioramenti alla sicurezza e all'affidabilità",
-				"es": "Mejoras de seguridad y fiabilidad",
-				"pl": "Ulepszenia bezpieczeństwa i niezawodności",
-				"uk": "Покращення безпеки та надійності",
-				"zh-cn": "安全性和可靠性改进"
-			},
-			"0.2.1": {
-				"en": "Dependencies have been updated.",
-				"de": "Abhängigkeiten wurden aktualisiert.",
-				"ru": "Зависимости обновлены.",
-				"pt": "As dependências foram atualizadas.",
-				"nl": "Afhankelijkheden zijn bijgewerkt.",
-				"fr": "Les dépendances ont été mises à jour.",
-				"it": "Le dipendenze sono state aggiornate.",
-				"es": "Se han actualizado las dependencias.",
-				"pl": "Zaktualizowano zależności.",
-				"uk": "Залежності оновлено.",
-				"zh-cn": "依赖项已更新。"
-			},
-			"0.2.0": {
-				"en": "BREAKING: Multi-device support replaces the single-device configuration with a device list and moves device-specific state IDs under device objects identified by MAC address. Existing configurations and state references must be migrated manually. See the README for details.",
-				"de": "INKOMPATIBLE ÄNDERUNG: Die Unterstützung mehrerer Geräte ersetzt die Einzelgeräte-Konfiguration durch eine Geräteliste und verschiebt die IDs gerätespezifischer Datenpunkte unter Geräteobjekte, die anhand der MAC-Adresse identifiziert werden. Bestehende Konfigurationen und Datenpunkt-Referenzen müssen manuell angepasst werden. Weitere Informationen stehen in der README.",
-				"ru": "НЕСОВМЕСТИМОЕ ИЗМЕНЕНИЕ: Поддержка нескольких устройств заменяет конфигурацию одного устройства списком устройств и переносит идентификаторы состояний отдельных устройств в объекты, идентифицируемые по MAC-адресу. Существующие конфигурации и ссылки на состояния необходимо перенести вручную. Подробности см. в README.",
-				"pt": "ALTERAÇÃO INCOMPATÍVEL: O suporte a vários dispositivos substitui a configuração de um único dispositivo por uma lista de dispositivos e coloca os IDs dos estados específicos de cada dispositivo em objetos identificados pelo endereço MAC. As configurações existentes e as referências aos estados têm de ser migradas manualmente. Consulte o README para obter mais informações.",
-				"nl": "NIET-COMPATIBELE WIJZIGING: Ondersteuning voor meerdere apparaten vervangt de configuratie voor één apparaat door een apparatenlijst en verplaatst de ID's van apparaatspecifieke statussen naar apparaatobjecten die aan de hand van het MAC-adres worden geïdentificeerd. Bestaande configuraties en verwijzingen naar statussen moeten handmatig worden aangepast. Raadpleeg de README voor meer informatie.",
-				"fr": "MODIFICATION INCOMPATIBLE : La prise en charge de plusieurs appareils remplace la configuration d'un appareil unique par une liste d'appareils et déplace les identifiants des états propres à chaque appareil dans des objets identifiés par leur adresse MAC. Les configurations existantes et les références aux états doivent être migrées manuellement. Consultez le README pour plus d'informations.",
-				"it": "MODIFICA INCOMPATIBILE: Il supporto per più dispositivi sostituisce la configurazione del singolo dispositivo con un elenco di dispositivi e sposta gli ID degli stati specifici di ciascun dispositivo all'interno di oggetti identificati tramite l'indirizzo MAC. Le configurazioni esistenti e i riferimenti agli stati devono essere aggiornati manualmente. Per ulteriori informazioni, consulta il README.",
-				"es": "CAMBIO INCOMPATIBLE: La compatibilidad con varios dispositivos sustituye la configuración de un único dispositivo por una lista de dispositivos y traslada los ID de los estados específicos de cada dispositivo a objetos identificados por la dirección MAC. Las configuraciones existentes y las referencias a los estados deben actualizarse manualmente. Consulta el README para obtener más información.",
-				"pl": "NIEKOMPATYBILNA ZMIANA: Obsługa wielu urządzeń zastępuje konfigurację pojedynczego urządzenia listą urządzeń i przenosi identyfikatory stanów przypisanych do poszczególnych urządzeń do obiektów identyfikowanych na podstawie adresu MAC. Istniejące konfiguracje i odwołania do stanów należy zaktualizować ręcznie. Więcej informacji znajduje się w README.",
-				"uk": "НЕСУМІСНА ЗМІНА: Підтримка кількох пристроїв замінює конфігурацію одного пристрою списком пристроїв і переносить ідентифікатори станів окремих пристроїв до об’єктів, ідентифікованих за MAC-адресою. Наявні конфігурації та посилання на стани потрібно оновити вручну. Докладніше див. у README.",
-				"zh-cn": "不兼容变更：多设备支持将单设备配置替换为设备列表，并将各设备专属状态的 ID 移至通过 MAC 地址标识的设备对象下。现有配置和状态引用必须手动迁移。更多信息请参阅 README。"
-			}
-		},
-		"messages": [
-			{
-				"condition": {
-					"operand": "and",
-					"rules": [
-						"oldVersion<0.2.0",
-						"newVersion>=0.2.0"
-					]
-				},
-				"title": {
-					"en": "Important: Breaking configuration change",
-					"de": "Wichtig: Inkompatible Konfigurationsänderung",
-					"ru": "Важно: несовместимое изменение конфигурации",
-					"pt": "Importante: alteração incompatível na configuração",
-					"nl": "Belangrijk: niet-compatibele configuratiewijziging",
-					"fr": "Important : modification incompatible de la configuration",
-					"it": "Importante: modifica incompatibile della configurazione",
-					"es": "Importante: cambio incompatible en la configuración",
-					"pl": "Ważne: niekompatybilna zmiana konfiguracji",
-					"uk": "Увага: несумісна зміна конфігурації",
-					"zh-cn": "重要：不兼容的配置变更"
-				},
-				"text": {
-					"en": "Version 0.2.0 replaces the single-device configuration with a device list. The previous configuration is not migrated automatically. Configure your Mill devices using configuredName and host (IP address or hostname). Device-specific states are now stored below separate device objects identified by their MAC addresses. Existing scripts, VIS widgets, Node-RED flows and other references to old state IDs must be updated.",
-					"de": "Version 0.2.0 ersetzt die Einzelgeräte-Konfiguration durch eine Geräteliste. Die bisherige Konfiguration wird nicht automatisch übernommen. Konfiguriere deine Mill-Geräte mit configuredName und host (IP-Adresse oder Hostname). Gerätespezifische Datenpunkte liegen jetzt unter separaten Geräteobjekten, deren IDs auf den MAC-Adressen basieren. Bestehende Skripte, VIS-Widgets, Node-RED-Flows und andere Verweise auf alte Datenpunkt-IDs müssen angepasst werden.",
-					"ru": "Версия 0.2.0 заменяет конфигурацию одного устройства списком устройств. Предыдущая конфигурация не переносится автоматически. Настройте устройства Mill с помощью configuredName и host (IP-адрес или имя хоста). Данные каждого устройства теперь находятся под отдельным объектом, идентифицируемым MAC-адресом. Необходимо обновить существующие скрипты, виджеты VIS, потоки Node-RED и другие ссылки на старые идентификаторы состояний.",
-					"pt": "A versão 0.2.0 substitui a configuração de um único dispositivo por uma lista de dispositivos. A configuração anterior não é migrada automaticamente. Configure os dispositivos Mill utilizando configuredName e host (endereço IP ou nome do host). Os estados específicos de cada dispositivo passam a estar organizados sob objetos separados identificados pelo endereço MAC. É necessário atualizar os scripts, widgets VIS, fluxos Node-RED e outras referências aos antigos IDs de estado.",
-					"nl": "Versie 0.2.0 vervangt de configuratie voor één apparaat door een apparatenlijst. De bestaande configuratie wordt niet automatisch overgezet. Configureer je Mill-apparaten met configuredName en host (IP-adres of hostnaam). Apparaatspecifieke statussen staan nu onder afzonderlijke apparaatobjecten die worden geïdentificeerd door het MAC-adres. Bestaande scripts, VIS-widgets, Node-RED-flows en andere verwijzingen naar oude status-ID's moeten worden bijgewerkt.",
-					"fr": "La version 0.2.0 remplace la configuration d’un appareil unique par une liste d’appareils. L’ancienne configuration n’est pas migrée automatiquement. Configurez vos appareils Mill à l’aide de configuredName et host (adresse IP ou nom d’hôte). Les états propres à chaque appareil sont désormais organisés sous des objets distincts identifiés par leur adresse MAC. Les scripts, widgets VIS, flux Node-RED et autres références aux anciens identifiants d’état doivent être mis à jour.",
-					"it": "La versione 0.2.0 sostituisce la configurazione del singolo dispositivo con un elenco di dispositivi. La configurazione precedente non viene migrata automaticamente. Configura i dispositivi Mill utilizzando configuredName e host (indirizzo IP o nome host). Gli stati specifici di ciascun dispositivo sono ora organizzati sotto oggetti separati identificati tramite indirizzo MAC. Gli script, i widget VIS, i flussi Node-RED e gli altri riferimenti ai vecchi ID degli stati devono essere aggiornati.",
-					"es": "La versión 0.2.0 sustituye la configuración de un único dispositivo por una lista de dispositivos. La configuración anterior no se migra automáticamente. Configura tus dispositivos Mill utilizando configuredName y host (dirección IP o nombre de host). Los estados específicos de cada dispositivo ahora se encuentran bajo objetos separados identificados por su dirección MAC. Es necesario actualizar los scripts, widgets VIS, flujos de Node-RED y otras referencias a los antiguos ID de estado.",
-					"pl": "Wersja 0.2.0 zastępuje konfigurację pojedynczego urządzenia listą urządzeń. Dotychczasowa konfiguracja nie jest migrowana automatycznie. Skonfiguruj urządzenia Mill, podając configuredName oraz host (adres IP lub nazwę hosta). Dane dotyczące poszczególnych urządzeń znajdują się teraz pod osobnymi obiektami identyfikowanymi adresem MAC. Należy zaktualizować istniejące skrypty, widżety VIS, przepływy Node-RED i inne odwołania do starych identyfikatorów stanów.",
-					"uk": "Версія 0.2.0 замінює конфігурацію одного пристрою списком пристроїв. Попередня конфігурація не переноситься автоматично. Налаштуйте пристрої Mill, вказавши configuredName та host (IP-адресу або ім’я хоста). Стани кожного пристрою тепер знаходяться під окремими об’єктами, ідентифікованими MAC-адресою. Необхідно оновити наявні скрипти, віджети VIS, потоки Node-RED та інші посилання на старі ідентифікатори станів.",
-					"zh-cn": "0.2.0 版本将单设备配置替换为设备列表。原有配置不会自动迁移。请使用 configuredName 和 host（IP 地址或主机名）配置 Mill 设备。每个设备的数据点现在位于以其 MAC 地址标识的独立设备对象下。现有脚本、VIS 小部件、Node-RED 流程以及其他对旧状态 ID 的引用都需要更新。"
-				},
-				"buttons": [
-					"agree",
-					"cancel"
-				],
-				"level": "warn"
-			}
-		],
-		"titleLang": {
-			"en": "Mill Heater",
-			"de": "Mill Heizungen",
-			"ru": "Обогреватель Mill",
-			"pt": "Aquecedor Mill",
-			"nl": "Mill-verwarming",
-			"fr": "Chauffage Mill",
-			"it": "Riscaldatore Mill",
-			"es": "Calefactor Mill",
-			"pl": "Grzejnik Mill",
-			"uk": "Обігрівач Mill",
-			"zh-cn": "Mill 暖风设备"
-		},
-		"desc": {
-			"en": "Integrate Mill heating via the local API",
-			"de": "Mill Heizung über die lokale API integrieren",
-			"ru": "Интеграция отопительных приборов Mill через локальный API",
-			"pt": "Integrar aquecedores Mill através da API local",
-			"nl": "Mill-verwarming integreren via de lokale API",
-			"fr": "Intégrer le chauffage Mill via l’API locale",
-			"it": "Integrare il riscaldamento Mill tramite l’API locale",
-			"es": "Integrar la calefacción Mill mediante la API local",
-			"pl": "Integracja ogrzewania Mill za pomocą lokalnego API",
-			"uk": "Інтеграція обігрівачів Mill через локальний API",
-			"zh-cn": "通过本地 API 集成 Mill 暖气设备"
-		},
-		"authors": [
-			"webbummler <moin@webbummler.de>"
-		],
-		"keywords": [
-			"automation",
-			"IoT",
-			"integration"
-		],
-		"licenseInformation": {
-			"type": "free",
-			"license": "MIT"
-		},
-		"platform": "Javascript/Node.js",
-		"icon": "millheater.png",
-		"enabled": true,
-		"extIcon": "https://raw.githubusercontent.com/webbummler/ioBroker.millheater/main/admin/millheater.png",
-		"readme": "https://github.com/webbummler/ioBroker.millheater/blob/main/README.md",
-		"loglevel": "info",
-		"tier": 3,
-		"mode": "daemon",
-		"type": "climate-control",
-		"compact": true,
-		"connectionType": "local",
-		"dataSource": "poll",
-		"adminUI": {
-			"config": "json"
-		},
-		"dependencies": [
-			{
-				"js-controller": ">=6.0.11"
-			}
-		],
-		"globalDependencies": [
-			{
-				"admin": ">=7.6.20"
-			}
-		]
-	},
-	"native": {
-		"devices": [],
-		"apiTimeout": 5,
-		"pollInterval1": 30,
-		"pollInterval2": 86400
-	},
-	"objects": [],
-	"instanceObjects": [
-		{
-			"_id": "info",
-			"type": "channel",
-			"common": {
-				"name": "Information"
-			},
-			"native": {}
-		},
-		{
-			"_id": "info.connection",
-			"type": "state",
-			"common": {
-				"name": {
-					"en": "Devices connected",
-					"de": "Geräte verbunden",
-					"ru": "Приборы подключены",
-					"pt": "Dispositivos conectados",
-					"nl": "Apparaten verbonden",
-					"fr": "Appareils connectés",
-					"it": "Dispositivi connessi",
-					"es": "Dispositivos conectados",
-					"pl": "Urządzenia połączone",
-					"uk": "Пристрої підключені",
-					"zh-cn": "设备已连接"
-				},
-				"type": "boolean",
-				"role": "indicator.connected",
-				"read": true,
-				"write": false,
-				"def": false
-			},
-			"native": {}
-		}
-	]
+  "common": {
+    "name": "millheater",
+    "version": "0.2.5",
+    "news": {
+      "0.2.5": {
+        "en": "Add new device controls, heating features and temperature presets.\nExpand device information and status data.\nImprove device management, communication and data cleanup.\nUpdate project dependencies.",
+        "de": "Neue Gerätesteuerungen, Heizfunktionen und Temperaturprofile hinzufügen.\nGeräteinformationen und Statusdaten erweitern.\nGeräteverwaltung, Kommunikation und Datenbereinigung verbessern.\nProjektabhängigkeiten aktualisieren.",
+        "ru": "Добавлены новые функции управления устройствами, отоплением и температурные профили.\nРасширена информация об устройствах и данные об их состоянии.\nУлучшены управление устройствами, связь и очистка данных.\nОбновлены зависимости проекта.",
+        "pt": "Adicionados novos controles de dispositivos, funções de aquecimento e predefinições de temperatura.\nAmpliadas as informações e os dados de estado dos dispositivos.\nMelhorados o gerenciamento de dispositivos, a comunicação e a limpeza de dados.\nAtualizadas as dependências do projeto.",
+        "nl": "Nieuwe apparaatbedieningen, verwarmingsfuncties en temperatuurinstellingen toegevoegd.\nApparaatinformatie en statusgegevens uitgebreid.\nApparaatbeheer, communicatie en gegevensopschoning verbeterd.\nProjectafhankelijkheden bijgewerkt.",
+        "fr": "Ajout de nouvelles commandes, fonctions de chauffage et préréglages de température.\nExtension des informations et des données d'état des appareils.\nAmélioration de la gestion des appareils, des communications et du nettoyage des données.\nMise à jour des dépendances du projet.",
+        "it": "Aggiunti nuovi controlli dei dispositivi, funzioni di riscaldamento e profili di temperatura.\nAmpliate le informazioni e i dati di stato dei dispositivi.\nMigliorate la gestione dei dispositivi, la comunicazione e la pulizia dei dati.\nAggiornate le dipendenze del progetto.",
+        "es": "Añadidos nuevos controles de dispositivos, funciones de calefacción y perfiles de temperatura.\nAmpliada la información y los datos de estado de los dispositivos.\nMejoradas la gestión de dispositivos, la comunicación y la limpieza de datos.\nActualizadas las dependencias del proyecto.",
+        "pl": "Dodano nowe funkcje sterowania urządzeniami, ogrzewaniem i profile temperatury.\nRozszerzono informacje o urządzeniach i dane dotyczące ich stanu.\nUlepszono zarządzanie urządzeniami, komunikację i czyszczenie danych.\nZaktualizowano zależności projektu.",
+        "uk": "Додано нові функції керування пристроями, опаленням і температурні профілі.\nРозширено інформацію про пристрої та дані про їхній стан.\nПокращено керування пристроями, зв'язок та очищення даних.\nОновлено залежності проєкту.",
+        "zh-cn": "新增设备控制、供暖功能和温度预设。\n扩展设备信息和状态数据。\n改进设备管理、通信和数据清理。\n更新项目依赖项。"
+      },
+      "0.2.4": {
+        "en": "Devices can now be renamed directly from ioBroker.",
+        "de": "Geräte können jetzt direkt über ioBroker umbenannt werden.",
+        "ru": "Теперь устройства можно переименовывать непосредственно через ioBroker.",
+        "pt": "Agora é possível renomear os dispositivos diretamente através do ioBroker.",
+        "nl": "Apparaten kunnen nu rechtstreeks via ioBroker worden hernoemd.",
+        "fr": "Les appareils peuvent désormais être renommés directement depuis ioBroker.",
+        "it": "Ora è possibile rinominare i dispositivi direttamente da ioBroker.",
+        "es": "Ahora es posible cambiar el nombre de los dispositivos directamente desde ioBroker.",
+        "pl": "Urządzenia można teraz przemianowywać bezpośrednio w ioBrokerze.",
+        "uk": "Тепер пристрої можна перейменовувати безпосередньо через ioBroker.",
+        "zh-cn": "现在可以直接通过 ioBroker 重命名设备。"
+      },
+      "0.2.3": {
+        "en": "Security and reliability improvements, along with more robust device management.",
+        "de": "Verbesserungen bei Sicherheit und Zuverlässigkeit sowie eine robustere Geräteverwaltung.",
+        "ru": "Улучшения безопасности и надежности, а также более надежное управление устройствами.",
+        "pt": "Melhorias de segurança e fiabilidade, além de uma gestão de dispositivos mais robusta.",
+        "nl": "Verbeteringen op het gebied van beveiliging en betrouwbaarheid, en robuuster apparaatbeheer.",
+        "fr": "Améliorations de la sécurité et de la fiabilité, ainsi qu’une gestion des appareils plus robuste.",
+        "it": "Miglioramenti alla sicurezza e all’affidabilità, con una gestione dei dispositivi più robusta.",
+        "es": "Mejoras de seguridad y fiabilidad, además de una gestión de dispositivos más robusta.",
+        "pl": "Ulepszenia bezpieczeństwa i niezawodności oraz bardziej niezawodne zarządzanie urządzeniami.",
+        "uk": "Покращення безпеки та надійності, а також удосконалене керування пристроями.",
+        "zh-cn": "提升了安全性和可靠性，并改进了设备管理。"
+      },
+      "0.2.2": {
+        "en": "Security and reliability improvements",
+        "de": "Verbesserungen bei Sicherheit und Zuverlässigkeit",
+        "ru": "Улучшения безопасности и надёжности",
+        "pt": "Melhorias de segurança e fiabilidade",
+        "nl": "Verbeteringen op het gebied van beveiliging en betrouwbaarheid",
+        "fr": "Améliorations de la sécurité et de la fiabilité",
+        "it": "Miglioramenti alla sicurezza e all'affidabilità",
+        "es": "Mejoras de seguridad y fiabilidad",
+        "pl": "Ulepszenia bezpieczeństwa i niezawodności",
+        "uk": "Покращення безпеки та надійності",
+        "zh-cn": "安全性和可靠性改进"
+      },
+      "0.2.1": {
+        "en": "Dependencies have been updated.",
+        "de": "Abhängigkeiten wurden aktualisiert.",
+        "ru": "Зависимости обновлены.",
+        "pt": "As dependências foram atualizadas.",
+        "nl": "Afhankelijkheden zijn bijgewerkt.",
+        "fr": "Les dépendances ont été mises à jour.",
+        "it": "Le dipendenze sono state aggiornate.",
+        "es": "Se han actualizado las dependencias.",
+        "pl": "Zaktualizowano zależności.",
+        "uk": "Залежності оновлено.",
+        "zh-cn": "依赖项已更新。"
+      },
+      "0.2.0": {
+        "en": "BREAKING: Multi-device support replaces the single-device configuration with a device list and moves device-specific state IDs under device objects identified by MAC address. Existing configurations and state references must be migrated manually. See the README for details.",
+        "de": "INKOMPATIBLE ÄNDERUNG: Die Unterstützung mehrerer Geräte ersetzt die Einzelgeräte-Konfiguration durch eine Geräteliste und verschiebt die IDs gerätespezifischer Datenpunkte unter Geräteobjekte, die anhand der MAC-Adresse identifiziert werden. Bestehende Konfigurationen und Datenpunkt-Referenzen müssen manuell angepasst werden. Weitere Informationen stehen in der README.",
+        "ru": "НЕСОВМЕСТИМОЕ ИЗМЕНЕНИЕ: Поддержка нескольких устройств заменяет конфигурацию одного устройства списком устройств и переносит идентификаторы состояний отдельных устройств в объекты, идентифицируемые по MAC-адресу. Существующие конфигурации и ссылки на состояния необходимо перенести вручную. Подробности см. в README.",
+        "pt": "ALTERAÇÃO INCOMPATÍVEL: O suporte a vários dispositivos substitui a configuração de um único dispositivo por uma lista de dispositivos e coloca os IDs dos estados específicos de cada dispositivo em objetos identificados pelo endereço MAC. As configurações existentes e as referências aos estados têm de ser migradas manualmente. Consulte o README para obter mais informações.",
+        "nl": "NIET-COMPATIBELE WIJZIGING: Ondersteuning voor meerdere apparaten vervangt de configuratie voor één apparaat door een apparatenlijst en verplaatst de ID's van apparaatspecifieke statussen naar apparaatobjecten die aan de hand van het MAC-adres worden geïdentificeerd. Bestaande configuraties en verwijzingen naar statussen moeten handmatig worden aangepast. Raadpleeg de README voor meer informatie.",
+        "fr": "MODIFICATION INCOMPATIBLE : La prise en charge de plusieurs appareils remplace la configuration d'un appareil unique par une liste d'appareils et déplace les identifiants des états propres à chaque appareil dans des objets identifiés par leur adresse MAC. Les configurations existantes et les références aux états doivent être migrées manuellement. Consultez le README pour plus d'informations.",
+        "it": "MODIFICA INCOMPATIBILE: Il supporto per più dispositivi sostituisce la configurazione del singolo dispositivo con un elenco di dispositivi e sposta gli ID degli stati specifici di ciascun dispositivo all'interno di oggetti identificati tramite l'indirizzo MAC. Le configurazioni esistenti e i riferimenti agli stati devono essere aggiornati manualmente. Per ulteriori informazioni, consulta il README.",
+        "es": "CAMBIO INCOMPATIBLE: La compatibilidad con varios dispositivos sustituye la configuración de un único dispositivo por una lista de dispositivos y traslada los ID de los estados específicos de cada dispositivo a objetos identificados por la dirección MAC. Las configuraciones existentes y las referencias a los estados deben actualizarse manualmente. Consulta el README para obtener más información.",
+        "pl": "NIEKOMPATYBILNA ZMIANA: Obsługa wielu urządzeń zastępuje konfigurację pojedynczego urządzenia listą urządzeń i przenosi identyfikatory stanów przypisanych do poszczególnych urządzeń do obiektów identyfikowanych na podstawie adresu MAC. Istniejące konfiguracje i odwołania do stanów należy zaktualizować ręcznie. Więcej informacji znajduje się w README.",
+        "uk": "НЕСУМІСНА ЗМІНА: Підтримка кількох пристроїв замінює конфігурацію одного пристрою списком пристроїв і переносить ідентифікатори станів окремих пристроїв до об’єктів, ідентифікованих за MAC-адресою. Наявні конфігурації та посилання на стани потрібно оновити вручну. Докладніше див. у README.",
+        "zh-cn": "不兼容变更：多设备支持将单设备配置替换为设备列表，并将各设备专属状态的 ID 移至通过 MAC 地址标识的设备对象下。现有配置和状态引用必须手动迁移。更多信息请参阅 README。"
+      }
+    },
+    "messages": [
+      {
+        "condition": {
+          "operand": "and",
+          "rules": [
+            "oldVersion<0.2.0",
+            "newVersion>=0.2.0"
+          ]
+        },
+        "title": {
+          "en": "Important: Breaking configuration change",
+          "de": "Wichtig: Inkompatible Konfigurationsänderung",
+          "ru": "Важно: несовместимое изменение конфигурации",
+          "pt": "Importante: alteração incompatível na configuração",
+          "nl": "Belangrijk: niet-compatibele configuratiewijziging",
+          "fr": "Important : modification incompatible de la configuration",
+          "it": "Importante: modifica incompatibile della configurazione",
+          "es": "Importante: cambio incompatible en la configuración",
+          "pl": "Ważne: niekompatybilna zmiana konfiguracji",
+          "uk": "Увага: несумісна зміна конфігурації",
+          "zh-cn": "重要：不兼容的配置变更"
+        },
+        "text": {
+          "en": "Version 0.2.0 replaces the single-device configuration with a device list. The previous configuration is not migrated automatically. Configure your Mill devices using configuredName and host (IP address or hostname). Device-specific states are now stored below separate device objects identified by their MAC addresses. Existing scripts, VIS widgets, Node-RED flows and other references to old state IDs must be updated.",
+          "de": "Version 0.2.0 ersetzt die Einzelgeräte-Konfiguration durch eine Geräteliste. Die bisherige Konfiguration wird nicht automatisch übernommen. Konfiguriere deine Mill-Geräte mit configuredName und host (IP-Adresse oder Hostname). Gerätespezifische Datenpunkte liegen jetzt unter separaten Geräteobjekten, deren IDs auf den MAC-Adressen basieren. Bestehende Skripte, VIS-Widgets, Node-RED-Flows und andere Verweise auf alte Datenpunkt-IDs müssen angepasst werden.",
+          "ru": "Версия 0.2.0 заменяет конфигурацию одного устройства списком устройств. Предыдущая конфигурация не переносится автоматически. Настройте устройства Mill с помощью configuredName и host (IP-адрес или имя хоста). Данные каждого устройства теперь находятся под отдельным объектом, идентифицируемым MAC-адресом. Необходимо обновить существующие скрипты, виджеты VIS, потоки Node-RED и другие ссылки на старые идентификаторы состояний.",
+          "pt": "A versão 0.2.0 substitui a configuração de um único dispositivo por uma lista de dispositivos. A configuração anterior não é migrada automaticamente. Configure os dispositivos Mill utilizando configuredName e host (endereço IP ou nome do host). Os estados específicos de cada dispositivo passam a estar organizados sob objetos separados identificados pelo endereço MAC. É necessário atualizar os scripts, widgets VIS, fluxos Node-RED e outras referências aos antigos IDs de estado.",
+          "nl": "Versie 0.2.0 vervangt de configuratie voor één apparaat door een apparatenlijst. De bestaande configuratie wordt niet automatisch overgezet. Configureer je Mill-apparaten met configuredName en host (IP-adres of hostnaam). Apparaatspecifieke statussen staan nu onder afzonderlijke apparaatobjecten die worden geïdentificeerd door het MAC-adres. Bestaande scripts, VIS-widgets, Node-RED-flows en andere verwijzingen naar oude status-ID's moeten worden bijgewerkt.",
+          "fr": "La version 0.2.0 remplace la configuration d’un appareil unique par une liste d’appareils. L’ancienne configuration n’est pas migrée automatiquement. Configurez vos appareils Mill à l’aide de configuredName et host (adresse IP ou nom d’hôte). Les états propres à chaque appareil sont désormais organisés sous des objets distincts identifiés par leur adresse MAC. Les scripts, widgets VIS, flux Node-RED et autres références aux anciens identifiants d’état doivent être mis à jour.",
+          "it": "La versione 0.2.0 sostituisce la configurazione del singolo dispositivo con un elenco di dispositivi. La configurazione precedente non viene migrata automaticamente. Configura i dispositivi Mill utilizzando configuredName e host (indirizzo IP o nome host). Gli stati specifici di ciascun dispositivo sono ora organizzati sotto oggetti separati identificati tramite indirizzo MAC. Gli script, i widget VIS, i flussi Node-RED e gli altri riferimenti ai vecchi ID degli stati devono essere aggiornati.",
+          "es": "La versión 0.2.0 sustituye la configuración de un único dispositivo por una lista de dispositivos. La configuración anterior no se migra automáticamente. Configura tus dispositivos Mill utilizando configuredName y host (dirección IP o nombre de host). Los estados específicos de cada dispositivo ahora se encuentran bajo objetos separados identificados por su dirección MAC. Es necesario actualizar los scripts, widgets VIS, flujos de Node-RED y otras referencias a los antiguos ID de estado.",
+          "pl": "Wersja 0.2.0 zastępuje konfigurację pojedynczego urządzenia listą urządzeń. Dotychczasowa konfiguracja nie jest migrowana automatycznie. Skonfiguruj urządzenia Mill, podając configuredName oraz host (adres IP lub nazwę hosta). Dane dotyczące poszczególnych urządzeń znajdują się teraz pod osobnymi obiektami identyfikowanymi adresem MAC. Należy zaktualizować istniejące skrypty, widżety VIS, przepływy Node-RED i inne odwołania do starych identyfikatorów stanów.",
+          "uk": "Версія 0.2.0 замінює конфігурацію одного пристрою списком пристроїв. Попередня конфігурація не переноситься автоматично. Налаштуйте пристрої Mill, вказавши configuredName та host (IP-адресу або ім’я хоста). Стани кожного пристрою тепер знаходяться під окремими об’єктами, ідентифікованими MAC-адресою. Необхідно оновити наявні скрипти, віджети VIS, потоки Node-RED та інші посилання на старі ідентифікатори станів.",
+          "zh-cn": "0.2.0 版本将单设备配置替换为设备列表。原有配置不会自动迁移。请使用 configuredName 和 host（IP 地址或主机名）配置 Mill 设备。每个设备的数据点现在位于以其 MAC 地址标识的独立设备对象下。现有脚本、VIS 小部件、Node-RED 流程以及其他对旧状态 ID 的引用都需要更新。"
+        },
+        "buttons": [
+          "agree",
+          "cancel"
+        ],
+        "level": "warn"
+      }
+    ],
+    "titleLang": {
+      "en": "Mill Heater",
+      "de": "Mill Heizungen",
+      "ru": "Обогреватель Mill",
+      "pt": "Aquecedor Mill",
+      "nl": "Mill-verwarming",
+      "fr": "Chauffage Mill",
+      "it": "Riscaldatore Mill",
+      "es": "Calefactor Mill",
+      "pl": "Grzejnik Mill",
+      "uk": "Обігрівач Mill",
+      "zh-cn": "Mill 暖风设备"
+    },
+    "desc": {
+      "en": "Integrate Mill heating via the local API",
+      "de": "Mill Heizung über die lokale API integrieren",
+      "ru": "Интеграция отопительных приборов Mill через локальный API",
+      "pt": "Integrar aquecedores Mill através da API local",
+      "nl": "Mill-verwarming integreren via de lokale API",
+      "fr": "Intégrer le chauffage Mill via l’API locale",
+      "it": "Integrare il riscaldamento Mill tramite l’API locale",
+      "es": "Integrar la calefacción Mill mediante la API local",
+      "pl": "Integracja ogrzewania Mill za pomocą lokalnego API",
+      "uk": "Інтеграція обігрівачів Mill через локальний API",
+      "zh-cn": "通过本地 API 集成 Mill 暖气设备"
+    },
+    "authors": [
+      "webbummler <moin@webbummler.de>"
+    ],
+    "keywords": [
+      "automation",
+      "IoT",
+      "integration"
+    ],
+    "licenseInformation": {
+      "type": "free",
+      "license": "MIT"
+    },
+    "platform": "Javascript/Node.js",
+    "icon": "millheater.png",
+    "enabled": true,
+    "extIcon": "https://raw.githubusercontent.com/webbummler/ioBroker.millheater/main/admin/millheater.png",
+    "readme": "https://github.com/webbummler/ioBroker.millheater/blob/main/README.md",
+    "loglevel": "info",
+    "tier": 3,
+    "mode": "daemon",
+    "type": "climate-control",
+    "compact": true,
+    "connectionType": "local",
+    "dataSource": "poll",
+    "adminUI": {
+      "config": "json"
+    },
+    "dependencies": [
+      {
+        "js-controller": ">=6.0.11"
+      }
+    ],
+    "globalDependencies": [
+      {
+        "admin": ">=7.6.20"
+      }
+    ]
+  },
+  "native": {
+    "devices": [],
+    "apiTimeout": 5,
+    "pollInterval1": 30,
+    "pollInterval2": 86400
+  },
+  "objects": [],
+  "instanceObjects": [
+    {
+      "_id": "info",
+      "type": "channel",
+      "common": {
+        "name": "Information"
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.connection",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Devices connected",
+          "de": "Geräte verbunden",
+          "ru": "Приборы подключены",
+          "pt": "Dispositivos conectados",
+          "nl": "Apparaten verbonden",
+          "fr": "Appareils connectés",
+          "it": "Dispositivi connessi",
+          "es": "Dispositivos conectados",
+          "pl": "Urządzenia połączone",
+          "uk": "Пристрої підключені",
+          "zh-cn": "设备已连接"
+        },
+        "type": "boolean",
+        "role": "indicator.connected",
+        "read": true,
+        "write": false,
+        "def": false
+      },
+      "native": {}
+    }
+  ]
 }

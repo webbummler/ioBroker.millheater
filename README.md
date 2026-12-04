@@ -376,8 +376,7 @@ The adapter communicates directly with Mill devices through their local HTTP API
 The availability of individual functions depends on the heater type and firmware.
 
 ## Changelog
-
-### **WORK IN PROGRESS**
+### 0.2.5
 
 - Add child-lock, commercial-lock and cloud-communication controls.
 - Add open-window detection and predictive heating configuration.
@@ -407,16 +406,6 @@ The availability of individual functions depends on the heater type and firmware
 ### 0.2.1
 
 - Update dependencies.
-
-### 0.2.0
-
-- **BREAKING:** The adapter now supports multiple Mill devices within a single instance. The configuration and device data point structure have changed. Existing scripts and visualizations may need to be adapted.
-- Introduce per-device handling for status, polling and control.
-- Identify physical devices by MAC address, including recognition after an IP address change.
-- Handle device replacement and previously known devices.
-- Add the `pollWhenOff` option to control polling while a heater is switched off.
-- Improve device-specific state handling and write operations.
-- Improve configuration validation and polling behaviour.
 
 [Older changelogs can be found in CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 
