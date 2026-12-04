@@ -377,14 +377,16 @@ The availability of individual functions depends on the heater type and firmware
 
 ## Changelog
 
-### Unreleased
+### **WORK IN PROGRESS**
 
 - Add child-lock, commercial-lock and cloud-communication controls.
-- Add open-window detection settings and predictive heating configuration.
+- Add open-window detection and predictive heating configuration.
 - Add Comfort, Sleep and Away temperature presets.
 - Add PID controller settings for panel heaters.
 - Add time-zone offset and vacation-period settings.
 - Extend device information and status data points.
+- Improve device management, communication reliability and data cleanup.
+- Update project dependencies.
 
 ### 0.2.4
 
