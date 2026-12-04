@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "millheater",
-    "version": "0.2.5",
+    "version": "0.3.0",
     "news": {
+      "0.3.0": {
+        "en": "Add device manager cards for daily operation: status, on/off, heating indicator, operating mode, target temperature and heating power.",
+        "de": "Gerätemanagerkarten für den täglichen Betrieb hinzufügen: Status, Ein/Aus, Heizanzeige, Betriebsart, Solltemperatur und Heizleistung.",
+        "ru": "Добавьте карты управления устройствами для ежедневной работы: состояние, включение/выключение, индикатор нагрева, режим работы, целевая температура и мощность нагрева.",
+        "pt": "Adicione cartões do gerenciador de dispositivos para uso diário: status, ligar/desligar, indicador de aquecimento, modo de operação, temperatura desejada e potência de aquecimento.",
+        "nl": "Voeg apparaatbeheerkaarten toe voor dagelijks gebruik: status, aan/uit, verwarmingsindicator, bedrijfsmodus, doeltemperatuur en verwarmingsvermogen.",
+        "fr": "Ajoutez des cartes Device Manager pour le fonctionnement quotidien : état, marche/arrêt, voyant de chauffage, mode de fonctionnement, température cible et puissance de chauffe.",
+        "it": "Aggiungere schede Device Manager per l'uso quotidiano: stato, accensione/spegnimento, indicatore di riscaldamento, modalità di funzionamento, temperatura impostata e potenza di riscaldamento.",
+        "es": "Añada tarjetas de gestión de dispositivos para el uso diario: estado, encendido/apagado, indicador de calefacción, modo de funcionamiento, temperatura objetivo y potencia de calefacción.",
+        "pl": "Dodaj karty menedżera urządzeń do codziennej pracy: stan, włączanie/wyłączanie, wskaźnik ogrzewania, tryb pracy, docelowa temperatura i moc grzewcza.",
+        "uk": "Додайте картки менеджера пристроїв для щоденного використання: стан, увімкнення/вимкнення, індикатор нагрівання, режим роботи, задана температура та потужність нагрівання.",
+        "zh-cn": "添加用于日常操作的设备管理卡：状态、开/关、加热指示器、操作模式、目标温度和加热功率。"
+      },
       "0.2.5": {
         "en": "Add new device controls, heating features and temperature presets.\nExpand device information and status data.\nImprove device management, communication and data cleanup.\nUpdate project dependencies.",
         "de": "Neue Gerätesteuerungen, Heizfunktionen und Temperaturprofile hinzufügen.\nGeräteinformationen und Statusdaten erweitern.\nGeräteverwaltung, Kommunikation und Datenbereinigung verbessern.\nProjektabhängigkeiten aktualisieren.",

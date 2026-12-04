@@ -388,10 +388,9 @@ The adapter communicates directly with Mill devices through their local HTTP API
 The availability of individual functions depends on the heater type and firmware.
 
 ## Changelog
+### 0.3.0
 
-### **WORK IN PROGRESS**
-
-- Add device manager cards for daily operation: status, on/off, heating indicator, operation mode, target temperature and heating power.
+- Add Device Manager cards for everyday operation: device status, on/off control, heating indicator, operating mode, target temperature and heating power.
 
 ### 0.2.5
 
@@ -419,10 +418,6 @@ The availability of individual functions depends on the heater type and firmware
 ### 0.2.2
 
 - Improve API security and reliability: external response data is sanitized before logging, response sizes and total request durations are limited, and pending state changes are capped at 10 per device.
-
-### 0.2.1
-
-- Update dependencies.
 
 [Older changelogs can be found in CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 
