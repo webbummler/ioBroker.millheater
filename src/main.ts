@@ -282,6 +282,7 @@ class Millheater extends utils.Adapter {
 				await this.extendObject(existingDeviceId, {
 					native: {
 						host: "",
+						ownerHost: normalizedHost,
 						retiredAt: Date.now(),
 					},
 				});
@@ -291,7 +292,7 @@ class Millheater extends utils.Adapter {
 
 			// Only a genuinely new MAC-based device tree requires another slot.
 			if (!deviceIds.includes(normalizedDeviceId)) {
-				await this.cleanupDeviceTreesLocked(deviceIds, 1);
+				await this.cleanupDeviceTreesLocked(deviceIds, 1, normalizedHost);
 
 				const remainingDeviceIds = await this.getDeviceTreeRows();
 				if (remainingDeviceIds.length >= MAX_DEVICE_TREES) {
@@ -311,6 +312,7 @@ class Millheater extends utils.Adapter {
 				},
 				native: {
 					host: device.configuredHost,
+					ownerHost: normalizedHost,
 					retiredAt: 0,
 				},
 			});
@@ -320,6 +322,7 @@ class Millheater extends utils.Adapter {
 				common: { name: device.userDefinedName },
 				native: {
 					host: device.configuredHost,
+					ownerHost: normalizedHost,
 					retiredAt: 0,
 				},
 			});
@@ -361,12 +364,30 @@ class Millheater extends utils.Adapter {
 	 * @param additionalTrees - Number of additional trees that need capacity.
 	 * @returns Number of deleted device trees.
 	 */
-	private async cleanupDeviceTreesLocked(deviceIds: string[], additionalTrees = 0): Promise<number> {
+	/**
+	 * Remove the oldest eligible historical device trees if the configured limit would be exceeded.
+	 *
+	 * Without an owner host, only trees belonging to hosts that are no longer configured are eligible.
+	 * With an owner host, only historical trees belonging to that configured host are eligible.
+	 *
+	 * Must be called while holding deviceTreeCleanupMutex.
+	 *
+	 * @param deviceIds - Existing MAC-based device IDs.
+	 * @param additionalTrees - Number of additional trees that need capacity.
+	 * @param ownerHost - Optional configured host whose own history may be cleaned up.
+	 * @returns Number of deleted device trees.
+	 */
+	private async cleanupDeviceTreesLocked(
+		deviceIds: string[],
+		additionalTrees = 0,
+		ownerHost?: string,
+	): Promise<number> {
 		const excess = deviceIds.length + additionalTrees - MAX_DEVICE_TREES;
 		if (excess <= 0) {
 			return 0;
 		}
 
+		const normalizedOwnerHost = ownerHost?.trim().toLowerCase() || undefined;
 		const candidates: Array<{ id: string; retiredAt: number }> = [];
 
 		for (const deviceId of deviceIds) {
@@ -381,24 +402,45 @@ class Millheater extends utils.Adapter {
 			}
 
 			const native = typeof object.native === "object" ? (object.native as Record<string, unknown>) : {};
+
 			const retiredAt =
 				typeof native.retiredAt === "number" && Number.isFinite(native.retiredAt) ? native.retiredAt : 0;
+
 			const host = typeof native.host === "string" ? native.host.trim().toLowerCase() : "";
+
+			const treeOwnerHost = typeof native.ownerHost === "string" ? native.ownerHost.trim().toLowerCase() : "";
 
 			// Only explicitly retired trees can be deleted.
 			if (retiredAt <= 0) {
 				continue;
 			}
 
-			// A tree belonging to a currently configured host is protected.
+			// Never delete a tree that still has an assigned configured host.
 			if (host && this.configuredDeviceHosts.has(host)) {
 				continue;
+			}
+
+			// Legacy trees without a trustworthy owner cannot be deleted automatically.
+			if (!treeOwnerHost) {
+				continue;
+			}
+
+			if (normalizedOwnerHost) {
+				// During a MAC change, only this device's own history is eligible.
+				if (treeOwnerHost !== normalizedOwnerHost) {
+					continue;
+				}
+			} else {
+				// During startup, only history of removed configurations is eligible.
+				if (this.configuredDeviceHosts.has(treeOwnerHost)) {
+					continue;
+				}
 			}
 
 			candidates.push({ id: deviceId, retiredAt });
 		}
 
-		// Oldest retired trees first.
+		// Oldest eligible trees first.
 		candidates.sort((a, b) => a.retiredAt - b.retiredAt);
 
 		const toDelete = candidates.slice(0, excess);
@@ -445,30 +487,44 @@ class Millheater extends utils.Adapter {
 
 				for (const deviceId of deviceIds) {
 					const object = await this.getObjectAsync(deviceId);
-
 					if (object) {
 						const native =
 							typeof object.native === "object" ? (object.native as Record<string, unknown>) : {};
+
 						const host = typeof native.host === "string" ? native.host.trim().toLowerCase() : "";
+
+						const ownerHost =
+							typeof native.ownerHost === "string" ? native.ownerHost.trim().toLowerCase() : "";
+
 						const currentRetiredAt =
 							typeof native.retiredAt === "number" && Number.isFinite(native.retiredAt)
 								? native.retiredAt
 								: 0;
 
 						if (host && this.configuredDeviceHosts.has(host)) {
-							if (currentRetiredAt !== 0) {
+							// Migrate existing active trees and refresh their ownership.
+							if (currentRetiredAt !== 0 || ownerHost !== host) {
 								await this.extendObject(deviceId, {
-									native: { retiredAt: 0 },
+									native: {
+										ownerHost: host,
+										retiredAt: 0,
+									},
 								});
 							}
 						} else {
-							// Legacy trees without retirement information are treated as oldest.
+							// Preserve the original owner when retiring a device tree.
+							const retainedOwnerHost = ownerHost || host;
 							const retiredAt = currentRetiredAt > 0 ? currentRetiredAt : 1;
 
-							if (host || currentRetiredAt <= 0) {
+							if (
+								host ||
+								currentRetiredAt <= 0 ||
+								(retainedOwnerHost && retainedOwnerHost !== ownerHost)
+							) {
 								await this.extendObject(deviceId, {
 									native: {
 										host: "",
+										...(retainedOwnerHost ? { ownerHost: retainedOwnerHost } : {}),
 										retiredAt,
 									},
 								});
@@ -490,7 +546,7 @@ class Millheater extends utils.Adapter {
 
 				await Promise.all(offlineWrites);
 
-				// Remove excess historical trees, but never active trees.
+				// Remove excess historical trees, but never active or unknown-owner trees.
 				await this.cleanupDeviceTreesLocked(deviceIds);
 			});
 		} catch (error) {
@@ -514,61 +570,137 @@ class Millheater extends utils.Adapter {
 		previousDeviceId: string | undefined,
 	): Promise<boolean> {
 		const normalizedDeviceId = deviceId.toLowerCase();
+		const normalizedOwnerHost = device.configuredHost.trim().toLowerCase();
+		const normalizedPreviousDeviceId = previousDeviceId?.toLowerCase();
 
 		// Stop API requests and wait for any pending requests to finish.
-		if (previousDeviceId && previousDeviceId.toLowerCase() !== normalizedDeviceId) {
+		if (normalizedPreviousDeviceId && normalizedPreviousDeviceId !== normalizedDeviceId) {
 			await device.pauseApiRequests();
 		}
 
-		const currentOwner = this.devicesById.get(normalizedDeviceId);
-		if (currentOwner && currentOwner !== device) {
-			this.log.error(
-				`MAC address ${normalizedDeviceId} is already assigned to ${currentOwner.userDefinedName} (${currentOwner.configuredHost}); refusing duplicate device ${device.userDefinedName} (${device.configuredHost}).`,
-			);
-			// If this device had a previous identity, it is no longer active either.
-			if (previousDeviceId && previousDeviceId.toLowerCase() !== normalizedDeviceId) {
-				// Use setState because its Promise can be awaited to ensure the old device is marked offline
-				// before the MAC mapping is changed. setStateChanged does not provide an awaitable Promise here.
-				await this.setState(`${previousDeviceId}.info.connection`, false, true);
-				await this.extendObject(previousDeviceId, {
+		return this.deviceTreeCleanupMutex.runExclusive(async () => {
+			/**
+			 * Retires the previous device identity if the new identity cannot be accepted.
+			 */
+			const retirePreviousDeviceTree = async (): Promise<void> => {
+				if (!normalizedPreviousDeviceId || normalizedPreviousDeviceId === normalizedDeviceId) {
+					return;
+				}
+
+				await this.setState(`${normalizedPreviousDeviceId}.info.connection`, false, true);
+
+				await this.extendObject(normalizedPreviousDeviceId, {
 					native: {
 						host: "",
+						ownerHost: normalizedOwnerHost,
 						retiredAt: Date.now(),
 					},
 				});
-				if (this.devicesById.get(previousDeviceId.toLowerCase()) === device) {
-					this.devicesById.delete(previousDeviceId.toLowerCase());
+
+				if (this.devicesById.get(normalizedPreviousDeviceId) === device) {
+					this.devicesById.delete(normalizedPreviousDeviceId);
+				}
+			};
+
+			// Check whether another running device already owns this MAC address.
+			const currentOwner = this.devicesById.get(normalizedDeviceId);
+
+			if (currentOwner && currentOwner !== device) {
+				this.log.error(
+					`MAC address ${normalizedDeviceId} is already assigned to ${currentOwner.userDefinedName} (${currentOwner.configuredHost}); refusing duplicate device ${device.userDefinedName} (${device.configuredHost}).`,
+				);
+
+				await retirePreviousDeviceTree();
+				return false;
+			}
+
+			// Check the persistent ownership information of an existing device tree.
+			const existingTree = await this.getObjectAsync(normalizedDeviceId);
+
+			if (existingTree) {
+				const native =
+					typeof existingTree.native === "object" ? (existingTree.native as Record<string, unknown>) : {};
+
+				const ownerHost = typeof native.ownerHost === "string" ? native.ownerHost.trim().toLowerCase() : "";
+
+				const storedHost = typeof native.host === "string" ? native.host.trim().toLowerCase() : "";
+
+				// Consider both the permanent owner and the currently assigned host.
+				const recordedHosts: string[] = [];
+
+				if (ownerHost) {
+					recordedHosts.push(ownerHost);
+				}
+
+				if (storedHost && !recordedHosts.includes(storedHost)) {
+					recordedHosts.push(storedHost);
+				}
+
+				// An existing tree without any trustworthy ownership information
+				// must not be claimed automatically.
+				if (recordedHosts.length === 0) {
+					this.log.error(
+						`MAC address ${normalizedDeviceId} belongs to an existing device tree without a recorded owner; refusing claim by ${device.userDefinedName} (${device.configuredHost}).`,
+					);
+
+					await retirePreviousDeviceTree();
+					return false;
+				}
+
+				// A different owner that is still configured retains exclusive ownership.
+				const conflictingOwner = recordedHosts.find(
+					host => host !== normalizedOwnerHost && this.configuredDeviceHosts.has(host),
+				);
+
+				if (conflictingOwner) {
+					this.log.error(
+						`MAC address ${normalizedDeviceId} is already assigned to configured host ${conflictingOwner}; refusing claim by ${device.userDefinedName} (${device.configuredHost}).`,
+					);
+
+					await retirePreviousDeviceTree();
+					return false;
 				}
 			}
-			return false;
-		}
-
-		// Keep the old tree and its values, mark it offline and remove its write routing.
-		if (previousDeviceId && previousDeviceId.toLowerCase() !== normalizedDeviceId) {
-			const oldConnectionStateId = `${previousDeviceId}.info.connection`;
-			this.log.debug(`MAC change: setting ${oldConnectionStateId} to false.`);
-
-			// Keep the old tree and all its values, but mark it offline and stop routing writes to it.
-			// Use setState because its Promise can be awaited to ensure the old device is marked offline
-			// before the MAC mapping is changed. setStateChanged does not provide an awaitable Promise here.
-			await this.setState(oldConnectionStateId, false, true);
-			this.log.debug(`MAC change: setState completed for ${oldConnectionStateId}.`);
-
-			// Remove the old host mapping to prevent restoring the obsolete MAC on the next start.
-			await this.extendObject(previousDeviceId, {
-				native: {
-					host: "",
-					retiredAt: Date.now(),
-				},
-			});
-			this.log.debug(`MAC change: extendObject completed for ${previousDeviceId}.`);
-			if (this.devicesById.get(previousDeviceId.toLowerCase()) === device) {
-				this.devicesById.delete(previousDeviceId.toLowerCase());
+			// Persist the accepted ownership before registering the device.
+			if (existingTree) {
+				await this.extendObject(normalizedDeviceId, {
+					native: {
+						host: device.configuredHost,
+						ownerHost: normalizedOwnerHost,
+						retiredAt: 0,
+					},
+				});
 			}
-		}
+			// Keep the old tree and its values, mark it offline and remove its write routing.
+			if (normalizedPreviousDeviceId && normalizedPreviousDeviceId !== normalizedDeviceId) {
+				const oldConnectionStateId = `${normalizedPreviousDeviceId}.info.connection`;
 
-		this.devicesById.set(normalizedDeviceId, device);
-		return true;
+				this.log.debug(`MAC change: setting ${oldConnectionStateId} to false.`);
+
+				await this.setState(oldConnectionStateId, false, true);
+
+				this.log.debug(`MAC change: setState completed for ${oldConnectionStateId}.`);
+
+				await this.extendObject(normalizedPreviousDeviceId, {
+					native: {
+						host: "",
+						ownerHost: normalizedOwnerHost,
+						retiredAt: Date.now(),
+					},
+				});
+
+				this.log.debug(`MAC change: extendObject completed for ${normalizedPreviousDeviceId}.`);
+
+				if (this.devicesById.get(normalizedPreviousDeviceId) === device) {
+					this.devicesById.delete(normalizedPreviousDeviceId);
+				}
+			}
+
+			// Claim the MAC only after all ownership checks have succeeded.
+			this.devicesById.set(normalizedDeviceId, device);
+
+			return true;
+		});
 	}
 
 	/** Update adapter-level connection state: true when at least one configured device is connected. */
