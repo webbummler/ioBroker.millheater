@@ -10,6 +10,7 @@ import { Mutex } from "async-mutex";
 import * as utils from "@iobroker/adapter-core";
 import { MillHeaterDevice, type MillHeaterDeviceCallbacks, type MillHeaterDeviceConfig } from "./lib/millHeaterDevice";
 import { DEVICE_CHANNELS, DEVICE_STATES } from "./lib/deviceStates";
+import { MillDeviceManagement } from "./lib/deviceManagement";
 
 // Maximum number of MAC-based device trees and configured devices.
 const MAX_DEVICE_TREES = 2 * 42;
@@ -22,6 +23,8 @@ class Millheater extends utils.Adapter {
 	private readonly devices: MillHeaterDevice[] = [];
 	private readonly devicesById = new Map<string, MillHeaterDevice>();
 	private readonly deviceTreeCleanupMutex = new Mutex();
+	// Device manager cards in the admin; registers its own message handler for dm:* commands.
+	private readonly deviceManagement: MillDeviceManagement;
 
 	private isUnloading = false;
 	private configuredDeviceHosts = new Set<string>();
@@ -56,6 +59,8 @@ class Millheater extends utils.Adapter {
 		this.on("unload", callback => {
 			this.onUnload(callback);
 		});
+
+		this.deviceManagement = new MillDeviceManagement(this, () => this.devices);
 	}
 
 	/** Adapter startup. */

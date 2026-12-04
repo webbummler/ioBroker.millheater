@@ -25,11 +25,14 @@ var import_async_mutex = require("async-mutex");
 var utils = __toESM(require("@iobroker/adapter-core"));
 var import_millHeaterDevice = require("./lib/millHeaterDevice");
 var import_deviceStates = require("./lib/deviceStates");
+var import_deviceManagement = require("./lib/deviceManagement");
 const MAX_DEVICE_TREES = 2 * 42;
 class Millheater extends utils.Adapter {
   devices = [];
   devicesById = /* @__PURE__ */ new Map();
   deviceTreeCleanupMutex = new import_async_mutex.Mutex();
+  // Device manager cards in the admin; registers its own message handler for dm:* commands.
+  deviceManagement;
   isUnloading = false;
   configuredDeviceHosts = /* @__PURE__ */ new Set();
   // Must match the limits in admin/jsonConfig.json
@@ -55,6 +58,7 @@ class Millheater extends utils.Adapter {
     this.on("unload", (callback) => {
       this.onUnload(callback);
     });
+    this.deviceManagement = new import_deviceManagement.MillDeviceManagement(this, () => this.devices);
   }
   /** Adapter startup. */
   async onReady() {

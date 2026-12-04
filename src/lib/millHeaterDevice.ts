@@ -7,6 +7,7 @@
 import * as http from "node:http";
 import { E_ALREADY_LOCKED, E_CANCELED, Mutex, tryAcquire } from "async-mutex";
 import { sanitizeLogMessage, formatTimestamp, parseLocalDateTime } from "./utils";
+import { isThermostatMode } from "./deviceManagement";
 
 /**
  * Configuration settings for a Mill heater device.
@@ -167,6 +168,9 @@ export class MillHeaterDevice {
 	private deviceId: string | undefined;
 	private isUnloading = false;
 	private isDisabled = false;
+	private lastThermostatModeValue: string | undefined;
+	/** Value of native.lastThermostatMode in the device object, to write it only when it changes. */
+	private storedThermostatMode: string | undefined;
 	private isInitialized = false;
 	private isObjectsCreated = false;
 	private modelName = "";
@@ -222,6 +226,14 @@ export class MillHeaterDevice {
 	/** Configured host, either an IP address or a hostname. */
 	public get configuredHost(): string {
 		return this.host;
+	}
+
+	/**
+	 * Last thermostat mode that was reported by or written to the device.
+	 * Stored in native.lastThermostatMode of the device object, so it survives an adapter restart.
+	 */
+	public get lastThermostatMode(): string | undefined {
+		return this.lastThermostatModeValue;
 	}
 
 	/** User defined display name. */
@@ -571,6 +583,7 @@ export class MillHeaterDevice {
 		this.isObjectsCreated = false;
 		await this.callbacks.createObjects(this);
 		this.isObjectsCreated = true;
+		await this.loadThermostatMode();
 
 		// Resume API requests after the device identity and object tree are ready.
 		this.resumeApiRequests();
@@ -1153,6 +1166,7 @@ export class MillHeaterDevice {
 		}
 
 		if (operationMode !== undefined) {
+			this.rememberThermostatMode(operationMode);
 			this.handleOperationModeForPolling(operationMode);
 		}
 
@@ -1746,7 +1760,55 @@ export class MillHeaterDevice {
 			return;
 		}
 		this.setStateChanged("control-status.operation_mode", value);
+		this.rememberThermostatMode(value);
 		await this.updateFastData();
+	}
+
+	/**
+	 * Remembers the last thermostat mode, so switching on from "Off" can restore it.
+	 *
+	 * @param mode - Operation mode reported by or written to the device.
+	 */
+	private rememberThermostatMode(mode: string): void {
+		if (!isThermostatMode(mode)) {
+			return;
+		}
+		this.lastThermostatModeValue = mode;
+
+		// Write only on a change to keep the object database load low.
+		if (mode === this.storedThermostatMode || !this.deviceId || this.isUnloading) {
+			return;
+		}
+		const deviceId = this.deviceId;
+		this.storedThermostatMode = mode;
+		this.adapter.extendObject(deviceId, { native: { lastThermostatMode: mode } }).catch((error: unknown) => {
+			// Retry with the next status update.
+			if (this.deviceId === deviceId && this.storedThermostatMode === mode) {
+				this.storedThermostatMode = undefined;
+			}
+			this.adapter.log.warn(
+				`Failed to store the thermostat mode for ${this.userDefinedName}: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		});
+	}
+
+	/** Reads the last thermostat mode stored in the device object, before the first status update needs it. */
+	private async loadThermostatMode(): Promise<void> {
+		if (!this.deviceId) {
+			return;
+		}
+		let stored: unknown;
+		try {
+			const object = await this.adapter.getObjectAsync(this.deviceId);
+			stored = (object?.native as Record<string, unknown> | undefined)?.lastThermostatMode;
+		} catch (error) {
+			this.adapter.log.debug(
+				`Stored thermostat mode not readable for ${this.userDefinedName}: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
+		// A changed MAC address starts from the value of its own device tree.
+		this.storedThermostatMode = isThermostatMode(stored) ? stored : undefined;
+		this.lastThermostatModeValue = this.storedThermostatMode;
 	}
 
 	private async setTemperature(value: number): Promise<void> {
