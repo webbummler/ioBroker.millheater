@@ -435,48 +435,94 @@ class Millheater extends utils.Adapter {
   async onDeviceIdentified(device, deviceId, previousDeviceId) {
     const normalizedDeviceId = deviceId.toLowerCase();
     const normalizedOwnerHost = device.configuredHost.trim().toLowerCase();
-    if (previousDeviceId && previousDeviceId.toLowerCase() !== normalizedDeviceId) {
+    const normalizedPreviousDeviceId = previousDeviceId == null ? void 0 : previousDeviceId.toLowerCase();
+    if (normalizedPreviousDeviceId && normalizedPreviousDeviceId !== normalizedDeviceId) {
       await device.pauseApiRequests();
     }
-    const currentOwner = this.devicesById.get(normalizedDeviceId);
-    if (currentOwner && currentOwner !== device) {
-      this.log.error(
-        `MAC address ${normalizedDeviceId} is already assigned to ${currentOwner.userDefinedName} (${currentOwner.configuredHost}); refusing duplicate device ${device.userDefinedName} (${device.configuredHost}).`
-      );
-      if (previousDeviceId && previousDeviceId.toLowerCase() !== normalizedDeviceId) {
-        await this.setState(`${previousDeviceId}.info.connection`, false, true);
-        await this.extendObject(previousDeviceId, {
+    return this.deviceTreeCleanupMutex.runExclusive(async () => {
+      const retirePreviousDeviceTree = async () => {
+        if (!normalizedPreviousDeviceId || normalizedPreviousDeviceId === normalizedDeviceId) {
+          return;
+        }
+        await this.setState(`${normalizedPreviousDeviceId}.info.connection`, false, true);
+        await this.extendObject(normalizedPreviousDeviceId, {
           native: {
             host: "",
             ownerHost: normalizedOwnerHost,
             retiredAt: Date.now()
           }
         });
-        if (this.devicesById.get(previousDeviceId.toLowerCase()) === device) {
-          this.devicesById.delete(previousDeviceId.toLowerCase());
+        if (this.devicesById.get(normalizedPreviousDeviceId) === device) {
+          this.devicesById.delete(normalizedPreviousDeviceId);
+        }
+      };
+      const currentOwner = this.devicesById.get(normalizedDeviceId);
+      if (currentOwner && currentOwner !== device) {
+        this.log.error(
+          `MAC address ${normalizedDeviceId} is already assigned to ${currentOwner.userDefinedName} (${currentOwner.configuredHost}); refusing duplicate device ${device.userDefinedName} (${device.configuredHost}).`
+        );
+        await retirePreviousDeviceTree();
+        return false;
+      }
+      const existingTree = await this.getObjectAsync(normalizedDeviceId);
+      if (existingTree) {
+        const native = typeof existingTree.native === "object" ? existingTree.native : {};
+        const ownerHost = typeof native.ownerHost === "string" ? native.ownerHost.trim().toLowerCase() : "";
+        const storedHost = typeof native.host === "string" ? native.host.trim().toLowerCase() : "";
+        const recordedHosts = [];
+        if (ownerHost) {
+          recordedHosts.push(ownerHost);
+        }
+        if (storedHost && !recordedHosts.includes(storedHost)) {
+          recordedHosts.push(storedHost);
+        }
+        if (recordedHosts.length === 0) {
+          this.log.error(
+            `MAC address ${normalizedDeviceId} belongs to an existing device tree without a recorded owner; refusing claim by ${device.userDefinedName} (${device.configuredHost}).`
+          );
+          await retirePreviousDeviceTree();
+          return false;
+        }
+        const conflictingOwner = recordedHosts.find(
+          (host) => host !== normalizedOwnerHost && this.configuredDeviceHosts.has(host)
+        );
+        if (conflictingOwner) {
+          this.log.error(
+            `MAC address ${normalizedDeviceId} is already assigned to configured host ${conflictingOwner}; refusing claim by ${device.userDefinedName} (${device.configuredHost}).`
+          );
+          await retirePreviousDeviceTree();
+          return false;
         }
       }
-      return false;
-    }
-    if (previousDeviceId && previousDeviceId.toLowerCase() !== normalizedDeviceId) {
-      const oldConnectionStateId = `${previousDeviceId}.info.connection`;
-      this.log.debug(`MAC change: setting ${oldConnectionStateId} to false.`);
-      await this.setState(oldConnectionStateId, false, true);
-      this.log.debug(`MAC change: setState completed for ${oldConnectionStateId}.`);
-      await this.extendObject(previousDeviceId, {
-        native: {
-          host: "",
-          ownerHost: normalizedOwnerHost,
-          retiredAt: Date.now()
-        }
-      });
-      this.log.debug(`MAC change: extendObject completed for ${previousDeviceId}.`);
-      if (this.devicesById.get(previousDeviceId.toLowerCase()) === device) {
-        this.devicesById.delete(previousDeviceId.toLowerCase());
+      if (existingTree) {
+        await this.extendObject(normalizedDeviceId, {
+          native: {
+            host: device.configuredHost,
+            ownerHost: normalizedOwnerHost,
+            retiredAt: 0
+          }
+        });
       }
-    }
-    this.devicesById.set(normalizedDeviceId, device);
-    return true;
+      if (normalizedPreviousDeviceId && normalizedPreviousDeviceId !== normalizedDeviceId) {
+        const oldConnectionStateId = `${normalizedPreviousDeviceId}.info.connection`;
+        this.log.debug(`MAC change: setting ${oldConnectionStateId} to false.`);
+        await this.setState(oldConnectionStateId, false, true);
+        this.log.debug(`MAC change: setState completed for ${oldConnectionStateId}.`);
+        await this.extendObject(normalizedPreviousDeviceId, {
+          native: {
+            host: "",
+            ownerHost: normalizedOwnerHost,
+            retiredAt: Date.now()
+          }
+        });
+        this.log.debug(`MAC change: extendObject completed for ${normalizedPreviousDeviceId}.`);
+        if (this.devicesById.get(normalizedPreviousDeviceId) === device) {
+          this.devicesById.delete(normalizedPreviousDeviceId);
+        }
+      }
+      this.devicesById.set(normalizedDeviceId, device);
+      return true;
+    });
   }
   /** Update adapter-level connection state: true when at least one configured device is connected. */
   updateInstanceConnectionState() {

@@ -85,11 +85,12 @@ interface DeviceMockOptions extends StatusResponseOptions {
 		sleep?: number;
 		away?: number;
 	};
+	statusDelayMs?: number;
+	timezoneOffset?: number;
 	vacationMode?: {
 		startTimestamp: number;
 		endTimestamp: number;
 	};
-	timezoneOffset?: number;
 }
 
 interface TimingOptions {
@@ -538,8 +539,10 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 	return createTrackedServer(request => {
 		const body = isRecord(request.body) ? request.body : {};
 		switch (request.path) {
-			case "/status":
-				return createStatusResponse({ ...options, customName });
+			case "/status": {
+				const response = createStatusResponse({ ...options, customName });
+				return options.statusDelayMs !== undefined ? { ...response, delayMs: options.statusDelayMs } : response;
+			}
 			case "/control-status":
 				return createControlStatusResponse({
 					set_temperature: setTemperature,
@@ -4346,6 +4349,150 @@ tests.integration(path.join(__dirname, ".."), {
 					mock.countRequests("POST", endpoint),
 					postsBefore,
 					"Invalid vacation periods must never be sent to the Mill API.",
+				);
+			});
+		});
+
+		suite("32 - Persistent MAC ownership", getHarness => {
+			let serverA: http.Server | undefined;
+			let serverB: http.Server | undefined;
+			let mockA: TrackedServer;
+			let mockB: TrackedServer;
+			let ownerHost: string;
+
+			before(async function (this: Mocha.Context) {
+				this.timeout(20000);
+				logSuiteStart("32 - Persistent MAC ownership");
+
+				const harness = getTestHarness(getHarness);
+
+				// The genuine device responds slowly.
+				mockA = createDeviceMock({
+					macAddress: MAC_A,
+					modelName: "generic",
+					customName: "Genuine heater",
+					statusDelayMs: 500,
+				});
+
+				// The spoofed device responds immediately with the same MAC.
+				mockB = createDeviceMock({
+					macAddress: MAC_A,
+					modelName: "generic",
+					customName: "Spoofed heater",
+				});
+
+				serverA = mockA.server;
+				serverB = mockB.server;
+
+				const [portA, portB] = await Promise.all([startTestServer(serverA), startTestServer(serverB)]);
+
+				ownerHost = `127.0.0.1:${portA}`;
+
+				// Seed a previously known MAC tree assigned to the genuine device.
+				await seedDeviceTree(harness, MAC_A, {
+					host: "",
+					ownerHost,
+					retiredAt: 1,
+					connected: false,
+					operationKey: "genuine-device-history",
+				});
+
+				// Start the spoofed endpoint first.
+				await configureHarness(
+					harness,
+					[deviceConfig("Spoofed device", portB), deviceConfig("Genuine device", portA)],
+					{
+						apiTimeout: 1,
+						pollInterval1: 2,
+						pollInterval2: 4,
+					},
+				);
+
+				await harness.startAdapterAndWait();
+
+				await mockB.waitForRequest("GET", "/status", 0);
+				await mockA.waitForRequest("GET", "/status", 0);
+
+				// Wait until the genuine device has successfully initialized.
+				await waitForState(
+					harness,
+					deviceState(MAC_A, "status.custom_name"),
+					state => state.val === "Genuine heater",
+				);
+
+				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === true);
+			});
+
+			after(async () => {
+				await Promise.all([closeTestServer(serverA), closeTestServer(serverB)]);
+			});
+
+			it("preserves the original owner when another configured host reports its MAC first", async () => {
+				const harness = getTestHarness(getHarness);
+
+				const root = await harness.objects.getObjectAsync(deviceRoot(MAC_A));
+
+				assert.ok(root, "The existing MAC tree must remain.");
+
+				assert.strictEqual(
+					root.native.ownerHost,
+					ownerHost,
+					"The original owner must remain assigned to the genuine host.",
+				);
+
+				assert.strictEqual(root.native.host, ownerHost, "The active MAC tree must point to the genuine host.");
+
+				assert.strictEqual(
+					root.common.name,
+					"Genuine device",
+					"The spoofed device must not overwrite the original device name.",
+				);
+
+				assert.strictEqual(
+					(await harness.states.getStateAsync(deviceState(MAC_A, "status.custom_name"))).val,
+					"Genuine heater",
+					"The spoofed status response must not overwrite the genuine device data.",
+				);
+
+				assert.ok(
+					mockB.countRequests("GET", "/status") > 0,
+					"The spoofed device must have attempted identification.",
+				);
+
+				assert.ok(
+					mockA.countRequests("GET", "/control-status") > 0,
+					"The genuine device must continue polling.",
+				);
+
+				assert.strictEqual(
+					mockB.countRequests("GET", "/control-status"),
+					0,
+					"The spoofed device must not continue polling.",
+				);
+
+				assert.ok(
+					harness.hasLog(/already assigned to configured host/, "error"),
+					"The rejected ownership claim must be logged.",
+				);
+
+				// Commands must continue to be routed to the genuine device.
+				const writePromise = mockA.waitForRequest("POST", "/set-temperature", mockA.requests.length);
+
+				await harness.states.setStateAsync(deviceState(MAC_A, "control-status.set_temperature"), {
+					val: 23,
+					ack: false,
+				});
+
+				assert.deepStrictEqual(
+					(await writePromise).body,
+					{ type: "Normal", value: 23 },
+					"The command must reach the genuine device.",
+				);
+
+				assert.strictEqual(
+					mockB.countRequests("POST", "/set-temperature"),
+					0,
+					"The spoofed device must never receive commands.",
 				);
 			});
 		});
