@@ -1,11 +1,30 @@
 import * as assert from "node:assert/strict";
-import { MillHeaterDevice, type MillHeaterDeviceCallbacks } from "./millHeaterDevice";
+import * as http from "node:http";
+import type { AddressInfo } from "node:net";
+import {
+	classifyTimezoneOffset,
+	MillHeaterDevice,
+	readHeatingLevelPercentage,
+	TIMEZONE_OFFSET_NOT_SET,
+	TimezoneOffsetSupport,
+	type MillHeaterDeviceCallbacks,
+} from "./millHeaterDevice";
 
 /** Private members used by the tests. */
 interface DeviceInternals {
 	deviceId: string | undefined;
 	loadThermostatMode: () => Promise<void>;
 	rememberThermostatMode: (mode: string) => void;
+}
+
+/** Private members used by the time-zone tests. */
+interface TimezoneInternals {
+	deviceId: string | undefined;
+	isObjectsCreated: boolean;
+	timezoneOffsetSupport: TimezoneOffsetSupport;
+	updateFirmwareVersion: (version: string | undefined) => void;
+	getTimezoneOffset: () => Promise<void>;
+	setTimezoneOffset: (value: number) => Promise<void>;
 }
 
 /**
@@ -67,5 +86,180 @@ describe("MillHeaterDevice last thermostat mode", () => {
 		await Promise.resolve();
 		assert.deepEqual(writes, [{ lastThermostatMode: "Independent device" }]);
 		assert.equal(device.lastThermostatMode, "Independent device");
+	});
+});
+
+describe("MillHeaterDevice timezone offset", () => {
+	it("classifies the answers of GET /timezone-offset", () => {
+		assert.equal(
+			classifyTimezoneOffset({ status: "ok", timezone_offset: 60 }, {}),
+			TimezoneOffsetSupport.Supported,
+		);
+		assert.equal(
+			classifyTimezoneOffset({ status: "ok", timezone_offset: TIMEZONE_OFFSET_NOT_SET }, {}),
+			TimezoneOffsetSupport.Supported,
+		);
+		assert.equal(classifyTimezoneOffset({ status: "ok", timezone_offset: 900 }, {}), TimezoneOffsetSupport.Unknown);
+		assert.equal(classifyTimezoneOffset(undefined, { httpStatus: 404 }), TimezoneOffsetSupport.Missing);
+		assert.equal(
+			classifyTimezoneOffset(undefined, { httpStatus: 503, apiStatus: "Failed to create response body" }),
+			TimezoneOffsetSupport.Broken,
+		);
+		assert.equal(
+			classifyTimezoneOffset(undefined, { apiStatus: "Failed to create response body" }),
+			TimezoneOffsetSupport.Broken,
+		);
+		assert.equal(classifyTimezoneOffset(undefined, { httpStatus: 500 }), TimezoneOffsetSupport.Broken);
+		assert.equal(classifyTimezoneOffset(undefined, { networkError: "timeout" }), TimezoneOffsetSupport.Unknown);
+		assert.equal(classifyTimezoneOffset(undefined, {}), TimezoneOffsetSupport.Unknown);
+	});
+
+	/** Answer of the test server for /timezone-offset. */
+	interface Answer {
+		code: number;
+		body: string;
+	}
+
+	/**
+	 * Starts a local HTTP server that plays a Mill device and a device that talks to it.
+	 *
+	 * @param answer - Answer for GET /timezone-offset, can be changed during the test
+	 * @returns Device internals, recorded requests, logs and state writes, and a function to stop the server
+	 */
+	async function startDevice(answer: Answer): Promise<{
+		internals: TimezoneInternals;
+		requests: string[];
+		logs: Record<"debug" | "info" | "warn" | "error", string[]>;
+		states: Array<[string, ioBroker.StateValue]>;
+		close: () => Promise<void>;
+	}> {
+		const requests: string[] = [];
+		const server = http.createServer((req, res) => {
+			requests.push(`${req.method} ${req.url}`);
+			if (req.method === "POST") {
+				res.writeHead(200, { "Content-Type": "application/json" });
+				res.end('{"status":"ok"}');
+				return;
+			}
+			res.writeHead(answer.code, { "Content-Type": "application/json" });
+			res.end(answer.body);
+		});
+		await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+		const port = (server.address() as AddressInfo).port;
+
+		const logs = { debug: [] as string[], info: [] as string[], warn: [] as string[], error: [] as string[] };
+		const states: Array<[string, ioBroker.StateValue]> = [];
+		const adapter = {
+			log: {
+				debug: (m: string) => logs.debug.push(m),
+				info: (m: string) => logs.info.push(m),
+				warn: (m: string) => logs.warn.push(m),
+				error: (m: string) => logs.error.push(m),
+			},
+			setTimeout: (cb: () => void, ms: number) => setTimeout(cb, ms),
+			clearTimeout: (t: NodeJS.Timeout) => clearTimeout(t),
+			setStateChanged: async (id: string, val: ioBroker.StateValue) => {
+				states.push([id, val]);
+				return Promise.resolve({ id, notChanged: false });
+			},
+		} as unknown as ioBroker.Adapter;
+		const callbacks = { onConnectionChanged: () => undefined } as unknown as MillHeaterDeviceCallbacks;
+		const device = new MillHeaterDevice(
+			adapter,
+			{ host: `127.0.0.1:${port}`, pollWhenOff: true },
+			callbacks,
+			5,
+			10,
+			60,
+		);
+		const internals = device as unknown as TimezoneInternals;
+		internals.deviceId = "aabbccddeeff";
+		internals.isObjectsCreated = true;
+		internals.updateFirmwareVersion("0x260422");
+		return {
+			internals,
+			requests,
+			logs,
+			states,
+			close: () => new Promise<void>(resolve => server.close(() => resolve())),
+		};
+	}
+
+	it("stops polling a broken endpoint, keeps the device online and checks again after a firmware change", async () => {
+		const answer = { code: 503, body: '{"status":"Failed to create response body"}' };
+		const { internals, requests, logs, states, close } = await startDevice(answer);
+		try {
+			await internals.getTimezoneOffset();
+			await internals.getTimezoneOffset();
+			assert.deepEqual(requests, ["GET /timezone-offset"]);
+			assert.equal(internals.timezoneOffsetSupport, TimezoneOffsetSupport.Broken);
+			const timezoneLogs = logs.info.filter(m => m.startsWith("Time-zone offset"));
+			assert.equal(timezoneLogs.length, 1);
+			assert.match(timezoneLogs[0], /firmware 0x260422 \(HTTP 503, status=Failed to create response body\)/);
+			assert.deepEqual(logs.error, []);
+			// an HTTP answer means the device is reachable: never offline because of this endpoint
+			assert.ok(!states.some(([id, val]) => id.endsWith("info.connection") && val === false));
+
+			// setting is refused without a valid read
+			await internals.setTimezoneOffset(60);
+			assert.deepEqual(requests, ["GET /timezone-offset"]);
+			assert.equal(logs.warn.length, 1);
+
+			// new firmware: check again, now with a working endpoint
+			answer.code = 200;
+			answer.body = '{"status":"ok","timezone_offset":1440}';
+			internals.updateFirmwareVersion("0x260601");
+			await internals.getTimezoneOffset();
+			assert.equal(internals.timezoneOffsetSupport, TimezoneOffsetSupport.Supported);
+			assert.ok(!states.some(([id]) => id.endsWith("system.timezone_offset")));
+
+			await internals.setTimezoneOffset(60);
+			assert.ok(requests.includes("POST /timezone-offset"));
+		} finally {
+			await close();
+		}
+	});
+
+	it("treats a 4xx answer as missing endpoint", async () => {
+		const { internals, requests, logs, close } = await startDevice({
+			code: 404,
+			body: "Nothing matches the given URI",
+		});
+		try {
+			await internals.getTimezoneOffset();
+			await internals.getTimezoneOffset();
+			assert.equal(internals.timezoneOffsetSupport, TimezoneOffsetSupport.Missing);
+			assert.equal(requests.length, 1);
+			assert.equal(logs.info.filter(m => m.startsWith("Time-zone offset")).length, 1);
+			assert.deepEqual(logs.error, []);
+		} finally {
+			await close();
+		}
+	});
+
+	it("writes a valid offset to its state", async () => {
+		const { internals, states, close } = await startDevice({
+			code: 200,
+			body: '{"status":"ok","timezone_offset":60}',
+		});
+		try {
+			await internals.getTimezoneOffset();
+			assert.equal(internals.timezoneOffsetSupport, TimezoneOffsetSupport.Supported);
+			assert.deepEqual(
+				states.filter(([id]) => id.endsWith("system.timezone_offset")),
+				[["aabbccddeeff.system.timezone_offset", 60]],
+			);
+		} finally {
+			await close();
+		}
+	});
+});
+
+describe("readHeatingLevelPercentage", () => {
+	it("accepts value and heating_level_percentage", () => {
+		assert.equal(readHeatingLevelPercentage({ status: "ok", value: 60 }), 60);
+		assert.equal(readHeatingLevelPercentage({ status: "ok", heating_level_percentage: 40 }), 40);
+		assert.equal(readHeatingLevelPercentage({ status: "ok" }), undefined);
+		assert.equal(readHeatingLevelPercentage({ status: "ok", value: "100" }), undefined);
 	});
 });

@@ -73,6 +73,7 @@ const DECIMAL_COMMA = ["de", "ru", "pt", "nl", "fr", "it", "es", "pl", "uk"];
 const S = {
 	connection: "info.connection",
 	deviceType: "info.deviceType",
+	modelName: "status.name",
 	operationKey: "status.operation_key",
 	ambientTemperature: "control-status.ambient_temperature",
 	controlSignal: "control-status.control_signal",
@@ -80,7 +81,57 @@ const S = {
 	openWindow: "control-status.open_window_active_now",
 	operationMode: "control-status.operation_mode",
 	setTemperature: "control-status.set_temperature",
+	heatingLevel: "settings.heating_level_percentage",
 } as const;
+
+/**
+ * Source of the heating indicator on the card.
+ *
+ * - controlSignal: control signal of the PID controller (panel and storage heaters)
+ * - controlSignalOrPower: control signal if the device reports one, otherwise current_power > 0
+ *   (Wi-Fi sockets and convection heaters, which run a hysteresis controller)
+ * - power: current_power > 0 only (oil heaters: their control signal stays at 100 %, so it says nothing)
+ *
+ * The Mill documentation describes control_signal as the PID output; according to the controller-type
+ * section only panel and storage heaters run a PID controller.
+ */
+export type HeatingSource = "controlSignal" | "controlSignalOrPower" | "power";
+
+/** Keywords in the model name (status.name) per heating source; the first match wins. */
+const MODEL_KEYWORDS: ReadonlyArray<[string, HeatingSource]> = [
+	["socket", "controlSignalOrPower"],
+	["oil", "power"],
+	["panel", "controlSignal"],
+	["storage", "controlSignal"],
+	["convect", "controlSignalOrPower"],
+];
+
+/** Heating source per device type as detected by the adapter (info.deviceType). */
+const DEVICE_TYPE_SOURCES: Partial<Record<string, HeatingSource>> = {
+	Oil: "power",
+	Panel: "controlSignal",
+	"Wi-Fi Socket": "controlSignalOrPower",
+	Convection: "controlSignalOrPower",
+};
+
+/**
+ * Source of the heating indicator. Pure, for tests.
+ *
+ * The model name decides first, e.g. "Mill HeaterGen3Socket" or "Mill HeaterGen3Panel"; otherwise the device
+ * type of the adapter. Unknown devices keep the control signal.
+ *
+ * @param modelName - Model name reported by the device (status.name)
+ * @param deviceType - Device type as reported in info.deviceType
+ * @returns Source of the heating indicator
+ */
+export function heatingSource(modelName: string | undefined, deviceType: string | undefined): HeatingSource {
+	const name = modelName?.toLowerCase() ?? "";
+	const match = MODEL_KEYWORDS.find(([keyword]) => name.includes(keyword));
+	if (match) {
+		return match[1];
+	}
+	return (deviceType && DEVICE_TYPE_SOURCES[deviceType]) || "controlSignal";
+}
 
 /**
  * @param body - SVG elements
@@ -201,6 +252,10 @@ export interface CardParameters {
 	fallbackName: string;
 	/** Device type as reported in info.deviceType */
 	deviceType?: string;
+	/** Model name as reported in status.name */
+	modelName?: string;
+	/** Current value of control-status.control_signal, if known */
+	controlSignal?: ioBroker.StateValue;
 	/** Existing states of the device: relative ID -> object */
 	objects: Record<string, ioBroker.Object | undefined>;
 	/** Handler of the on/off toggle */
@@ -263,7 +318,15 @@ export function buildCard(p: CardParameters): DeviceInfo<string> {
 		}
 		indicators.push(toggle);
 	}
-	if (has(S.controlSignal)) {
+	const source = heatingSource(p.modelName, p.deviceType);
+	// Without a numeric control signal a socket or convection heater falls back to current_power.
+	const controlSignalMissing =
+		!has(S.controlSignal) ||
+		(p.controlSignal !== undefined && !(typeof p.controlSignal === "number" && isFinite(p.controlSignal)));
+	const useControlSignal =
+		has(S.controlSignal) &&
+		(source === "controlSignal" || (source === "controlSignalOrPower" && !controlSignalMissing));
+	if (useControlSignal) {
 		// The relay state is not reported reliably (switched_on is false for a Wi-Fi socket in thermostat mode),
 		// so "heating" is derived from the control signal of the controller.
 		indicators.push({
@@ -274,6 +337,21 @@ export function buildCard(p: CardParameters): DeviceInfo<string> {
 			unit: "%",
 			hideIfEmpty: false,
 			// The icons carry their colour (data URLs), so every level brings its own icon.
+			levels: [
+				{ max: 0, icon: ICON_FIRE_OFF, color: "inactive", tooltip: DM_TEXTS["Not heating"] },
+				{ icon: ICON_FIRE, color: ORANGE, tooltip: DM_TEXTS.Heating },
+			],
+			tooltip: DM_TEXTS.Heating,
+			label: DM_TEXTS.Heating,
+			order: 20,
+		});
+	} else if (source !== "controlSignal" && has(S.currentPower)) {
+		// current_power is 0 or the rated power of the device, never a measured value: on/off only.
+		indicators.push({
+			id: "heating",
+			value: { stateId: full(S.currentPower) },
+			icon: ICON_FIRE,
+			hideIfEmpty: false,
 			levels: [
 				{ max: 0, icon: ICON_FIRE_OFF, color: "inactive", tooltip: DM_TEXTS["Not heating"] },
 				{ icon: ICON_FIRE, color: ORANGE, tooltip: DM_TEXTS.Heating },
@@ -370,6 +448,10 @@ export function buildCard(p: CardParameters): DeviceInfo<string> {
 		};
 	}
 	numberLine("power", S.currentPower, DM_TEXTS["Heating power"], "W", 0);
+	if (source === "power") {
+		// Oil heaters: the set heating level (40/60/100 % of the rated power), a setting, not a live value
+		numberLine("heatingLevel", S.heatingLevel, DM_TEXTS["Heating level"], "%", 0);
+	}
 
 	return {
 		id: p.deviceId,
@@ -413,6 +495,8 @@ export class MillDeviceManagement extends DeviceManagement {
 			const objectId = device.id;
 			const objects: Record<string, ioBroker.Object> = {};
 			let deviceType: string | undefined;
+			let modelName: string | undefined;
+			let controlSignal: ioBroker.StateValue | undefined;
 			if (objectId) {
 				const prefix = `${ns}.${objectId}.`;
 				const own = await this.adapter.getForeignObjectsAsync(`${prefix}*`, "state");
@@ -421,6 +505,10 @@ export class MillDeviceManagement extends DeviceManagement {
 				}
 				const typeState = await this.adapter.getForeignStateAsync(`${prefix}${S.deviceType}`);
 				deviceType = typeof typeState?.val === "string" ? typeState.val : undefined;
+				const nameState = await this.adapter.getForeignStateAsync(`${prefix}${S.modelName}`);
+				modelName = typeof nameState?.val === "string" ? nameState.val : undefined;
+				const signalState = await this.adapter.getForeignStateAsync(`${prefix}${S.controlSignal}`);
+				controlSignal = signalState?.val ?? null;
 			}
 			const exists = Object.keys(objects).length > 0;
 			context.addDevice(
@@ -430,6 +518,8 @@ export class MillDeviceManagement extends DeviceManagement {
 					objectId: exists ? objectId : undefined,
 					fallbackName: device.userDefinedName,
 					deviceType,
+					modelName,
+					controlSignal,
 					objects,
 					toggle: ctx => this.togglePower(device, ctx),
 				}),
