@@ -1,5 +1,5 @@
 import * as assert from "node:assert/strict";
-import { MillHeaterDevice, type MillHeaterDeviceCallbacks } from "./millHeaterDevice";
+import { MillHeaterDevice, readHeatingLevelPercentage, type MillHeaterDeviceCallbacks } from "./millHeaterDevice";
 
 /** Private members used by the tests. */
 interface DeviceInternals {
@@ -67,5 +67,14 @@ describe("MillHeaterDevice last thermostat mode", () => {
 		await Promise.resolve();
 		assert.deepEqual(writes, [{ lastThermostatMode: "Independent device" }]);
 		assert.equal(device.lastThermostatMode, "Independent device");
+	});
+});
+
+describe("readHeatingLevelPercentage", () => {
+	it("accepts value and heating_level_percentage", () => {
+		assert.equal(readHeatingLevelPercentage({ status: "ok", value: 60 }), 60);
+		assert.equal(readHeatingLevelPercentage({ status: "ok", heating_level_percentage: 40 }), 40);
+		assert.equal(readHeatingLevelPercentage({ status: "ok" }), undefined);
+		assert.equal(readHeatingLevelPercentage({ status: "ok", value: "100" }), undefined);
 	});
 });

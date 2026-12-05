@@ -388,6 +388,12 @@ The adapter communicates directly with Mill devices through their local HTTP API
 The availability of individual functions depends on the heater type and firmware.
 
 ## Changelog
+### **WORK IN PROGRESS**
+
+- (@SmarthomeElektroniker) Device Manager: derive the heating indicator per device type. Oil heaters show heating (current power > 0) and the set heating level instead of the control signal, which stays at 100 % there.
+- (@SmarthomeElektroniker) Accept both `value` and `heating_level_percentage` when reading the oil heater power level.
+- (@SmarthomeElektroniker) Fix an additional error log entry for every failed API request.
+
 ### 0.3.0
 
 - (@SmarthomeElektroniker) Add Device Manager cards for everyday operation: device status, on/off control, heating indicator, operating mode, target temperature and heating power.

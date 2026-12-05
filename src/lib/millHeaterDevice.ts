@@ -131,6 +131,23 @@ export function detectDeviceType(modelName: string | undefined): MillDeviceType 
 }
 
 /**
+ * Reads the heating level of an oil heater from GET /oil-heater-power.
+ * The devices answer with "value" (as in the response example of the Mill documentation), the table of the
+ * documentation names the field "heating_level_percentage"; both are accepted.
+ *
+ * @param data - Parsed response
+ * @returns Heating level in percent, undefined if the response contains none
+ */
+export function readHeatingLevelPercentage(data: Record<string, unknown>): number | undefined {
+	for (const value of [data.value, data.heating_level_percentage]) {
+		if (typeof value === "number" && Number.isFinite(value)) {
+			return value;
+		}
+	}
+	return undefined;
+}
+
+/**
  * Represents a single Mill heater device and manages its API communication,
  * polling intervals and state updates.
  */
@@ -1427,8 +1444,9 @@ export class MillHeaterDevice {
 		if (!data) {
 			return;
 		}
-		if (typeof data.value === "number") {
-			this.setStateChanged("settings.heating_level_percentage", data.value);
+		const level = readHeatingLevelPercentage(data);
+		if (level !== undefined) {
+			this.setStateChanged("settings.heating_level_percentage", level);
 		} else {
 			this.adapter.log.debug(`Oil heater power not updated for ${this.host}: invalid or missing API value.`);
 		}

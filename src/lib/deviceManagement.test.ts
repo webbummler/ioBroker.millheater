@@ -2,12 +2,14 @@ import * as assert from "node:assert/strict";
 import {
 	buildCard,
 	DEFAULT_ON_MODE,
+	heatingSource,
 	isThermostatMode,
 	MODE_OPTIONS,
 	numberLineHtml,
 	POWER_TOGGLE,
 	toggleTarget,
 } from "./deviceManagement";
+import type { StatusIndicator } from "@iobroker/dm-utils";
 import { DM_TEXTS } from "./dmTexts";
 
 const LANGUAGES = ["en", "de", "ru", "pt", "nl", "fr", "it", "es", "pl", "uk", "zh-cn"];
@@ -36,6 +38,7 @@ const ALL_OBJECTS: Record<string, ioBroker.Object> = {
 	"control-status.open_window_active_now": stateObject(false),
 	"control-status.operation_mode": stateObject(true),
 	"control-status.set_temperature": stateObject(true, { min: 5, max: 35 }),
+	"settings.heating_level_percentage": stateObject(true, { unit: "%" }),
 };
 
 /** Items of the customInfo panel of a card. */
@@ -164,6 +167,68 @@ describe("device manager", () => {
 			const items = (card.customInfo?.schema as unknown as { items: Items }).items;
 			assert.equal(items.targetSlider, undefined);
 			assert.equal(items.operationMode.readOnly, true);
+		});
+	});
+
+	describe("heatingSource", () => {
+		it("takes the type from the model name first", () => {
+			assert.equal(heatingSource("Mill HeaterGen3Panel", undefined), "controlSignal");
+			assert.equal(heatingSource("Mill HeaterGen3Socket", "Unknown"), "controlSignalOrPower");
+			assert.equal(heatingSource("Mill HeaterGen3Convector", "Unknown"), "controlSignalOrPower");
+			assert.equal(heatingSource("Mill Storage heater", undefined), "controlSignal");
+			assert.equal(heatingSource("Mill OIL heater", "Panel"), "power");
+		});
+
+		it("falls back to the device type of the adapter, then to the control signal", () => {
+			assert.equal(heatingSource("Mill heater", "Oil"), "power");
+			assert.equal(heatingSource(undefined, "Wi-Fi Socket"), "controlSignalOrPower");
+			assert.equal(heatingSource(undefined, "Convection"), "controlSignalOrPower");
+			assert.equal(heatingSource(undefined, "Panel"), "controlSignal");
+			assert.equal(heatingSource(undefined, "Unknown"), "controlSignal");
+			assert.equal(heatingSource(undefined, undefined), "controlSignal");
+		});
+	});
+
+	describe("buildCard heating indicator", () => {
+		const base = "millheater.0.aabbccddeeff";
+		type Card = ReturnType<typeof buildCard>;
+		const card = (extra: { deviceType?: string; modelName?: string; controlSignal?: ioBroker.StateValue }): Card =>
+			buildCard({
+				namespace: "millheater.0",
+				deviceId: "aabbccddeeff",
+				objectId: "aabbccddeeff",
+				fallbackName: "",
+				objects: ALL_OBJECTS,
+				...extra,
+			});
+		const heating = (c: Card): StatusIndicator | undefined => (c.indicators ?? []).find(i => i.id === "heating");
+		const items = (c: Card): Items => (c.customInfo?.schema as unknown as { items: Items }).items;
+
+		it("shows heating and the set level of an oil heater instead of its control signal", () => {
+			const oil = card({ deviceType: "Oil", modelName: "Mill HeaterGen3Oil", controlSignal: 100 });
+			assert.deepEqual(heating(oil)?.value, { stateId: `${base}.control-status.current_power` });
+			assert.notEqual(heating(oil)?.showValue, true);
+			assert.deepEqual(heating(oil)?.levels?.[0].max, 0);
+			assert.deepEqual(items(oil).heatingLevel.dependsOnStates, {
+				v: `${base}.settings.heating_level_percentage`,
+			});
+		});
+
+		it("uses the control signal of a socket while it reports one, otherwise current_power", () => {
+			const socket = card({ modelName: "Mill HeaterGen3Socket", controlSignal: 0 });
+			assert.deepEqual(heating(socket)?.value, { stateId: `${base}.control-status.control_signal` });
+			assert.equal(items(socket).heatingLevel, undefined);
+			const withoutSignal = card({ modelName: "Mill HeaterGen3Socket", controlSignal: null });
+			assert.deepEqual(heating(withoutSignal)?.value, { stateId: `${base}.control-status.current_power` });
+		});
+
+		it("keeps the control signal for panels and unknown devices", () => {
+			for (const extra of [
+				{ modelName: "Mill HeaterGen3Panel", controlSignal: null },
+				{ deviceType: "Unknown" },
+			]) {
+				assert.deepEqual(heating(card(extra))?.value, { stateId: `${base}.control-status.control_signal` });
+			}
 		});
 	});
 
