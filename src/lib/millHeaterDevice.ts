@@ -131,6 +131,83 @@ export function detectDeviceType(modelName: string | undefined): MillDeviceType 
 }
 
 /**
+ * Details of a failed API request. Only filled in when the caller passes it to callApi(), which marks the
+ * endpoint as optional: failures are then logged at debug level and left to the caller.
+ */
+export interface ApiFailure {
+	/** HTTP status code of a non-2xx response. */
+	httpStatus?: number;
+	/** Value of the "status" field of the response if it was not "ok". */
+	apiStatus?: string;
+	/** Network or protocol error without a usable HTTP response. */
+	networkError?: string;
+}
+
+/** Response status the Mill API reports when it fails to process a request (comes with HTTP 503). */
+const API_STATUS_RESPONSE_BODY_FAILED = "Failed to create response body";
+
+/** Value the device reports as time-zone offset as long as no offset has been set. */
+export const TIMEZONE_OFFSET_NOT_SET = 1440;
+
+/**
+ * Support of the optional /timezone-offset endpoint.
+ *
+ * The endpoint is broken in newer firmware versions: the openHAB Mill LAN binding
+ * (github.com/Nadahar/Mill-LAN-openHAB-Binding, issue #1, CHANGELOG 1.0.2) reports HTTP 503 for
+ * GET /timezone-offset on panel heaters from firmware 0x260422 on, also after setting the offset again.
+ * Other devices answer with a 4xx because they do not know the endpoint at all.
+ */
+export enum TimezoneOffsetSupport {
+	/** Not checked yet, or the last check gave no clear answer. */
+	Unknown = "unknown",
+	/** The device returned a valid offset or 1440 (not set). */
+	Supported = "supported",
+	/** The device does not know the endpoint (HTTP 4xx). */
+	Missing = "missing",
+	/** The endpoint fails in this firmware (HTTP 5xx or "Failed to create response body"). */
+	Broken = "broken",
+}
+
+/**
+ * Checks whether a value is a time-zone offset the Mill API accepts.
+ *
+ * @param value - Value to check
+ * @returns Whether the value is an integer between -840 and +720 minutes
+ */
+export function isValidTimezoneOffset(value: unknown): value is number {
+	return typeof value === "number" && Number.isInteger(value) && value >= -840 && value <= 720;
+}
+
+/**
+ * Classifies the answer of GET /timezone-offset. Pure, for tests.
+ *
+ * @param data - Parsed response, undefined if the request failed
+ * @param failure - Failure details of the request
+ * @returns Support of the endpoint; Unknown if the answer does not allow a decision
+ */
+export function classifyTimezoneOffset(
+	data: Record<string, unknown> | undefined,
+	failure: ApiFailure,
+): TimezoneOffsetSupport {
+	if (data) {
+		return isValidTimezoneOffset(data.timezone_offset) || data.timezone_offset === TIMEZONE_OFFSET_NOT_SET
+			? TimezoneOffsetSupport.Supported
+			: TimezoneOffsetSupport.Unknown;
+	}
+	if (
+		failure.apiStatus === API_STATUS_RESPONSE_BODY_FAILED ||
+		(failure.httpStatus !== undefined && failure.httpStatus >= 500)
+	) {
+		return TimezoneOffsetSupport.Broken;
+	}
+	if (failure.httpStatus !== undefined && failure.httpStatus >= 400) {
+		return TimezoneOffsetSupport.Missing;
+	}
+	// Network errors, skipped requests and other answers: decide at the next poll.
+	return TimezoneOffsetSupport.Unknown;
+}
+
+/**
  * Reads the heating level of an oil heater from GET /oil-heater-power.
  * The devices answer with "value" (as in the response example of the Mill documentation), the table of the
  * documentation names the field "heating_level_percentage"; both are accepted.
@@ -183,6 +260,8 @@ export class MillHeaterDevice {
 	private apiConnected: boolean | undefined;
 	private apiRequestsPaused = false;
 	private deviceId: string | undefined;
+	/** Firmware version from /status; a change triggers a new check of optional endpoints. */
+	private firmwareVersion: string | undefined;
 	private isUnloading = false;
 	private isDisabled = false;
 	private lastThermostatModeValue: string | undefined;
@@ -195,6 +274,7 @@ export class MillHeaterDevice {
 	private pendingStateChanges = 0;
 	private pidParameters: PidParameters | undefined;
 	private pollingSuspended = false;
+	private timezoneOffsetSupport = TimezoneOffsetSupport.Unknown;
 	private writeQueueOverflowLogged = false;
 
 	private discoveryRetryTimer: ioBroker.Timeout | undefined;
@@ -677,6 +757,25 @@ export class MillHeaterDevice {
 	}
 
 	/**
+	 * Reads the "status" field of a response body, if the body is a JSON object.
+	 *
+	 * @param body - Raw response body
+	 * @returns Status text, undefined if there is none
+	 */
+	private static readApiStatus(body: string): string | undefined {
+		try {
+			const parsed: unknown = JSON.parse(body);
+			if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+				const status = (parsed as Record<string, unknown>).status;
+				return typeof status === "string" ? status : undefined;
+			}
+		} catch {
+			// not JSON, e.g. "Nothing matches the given URI"
+		}
+		return undefined;
+	}
+
+	/**
 	 * normal api request
 	 * uses a Mutex
 	 *
@@ -685,6 +784,8 @@ export class MillHeaterDevice {
 	 * @param method HTTP method.
 	 * @param body JSON request body.
 	 * @param allowEmptyResponse Whether an empty response is considered valid.
+	 * @param failure Marks an optional endpoint: failures are filled in here, logged at debug level only and
+	 *  never change the connection state of the device.
 	 */
 	private async callApi(
 		path: string,
@@ -692,6 +793,7 @@ export class MillHeaterDevice {
 		method: "GET" | "POST" = "GET",
 		body?: unknown,
 		allowEmptyResponse = false,
+		failure?: ApiFailure,
 	): Promise<Record<string, unknown> | undefined> {
 		if (this.isUnloading || this.isDisabled || this.apiRequestsPaused) {
 			return undefined;
@@ -705,7 +807,7 @@ export class MillHeaterDevice {
 				if (this.isUnloading || this.isDisabled || this.apiRequestsPaused) {
 					return Promise.resolve(undefined);
 				}
-				return this.performApiRequest(path, method, body, allowEmptyResponse);
+				return this.performApiRequest(path, method, body, allowEmptyResponse, failure);
 			};
 			const result = skipIfBusy
 				? await tryAcquire(this.apiMutex).runExclusive(executeRequest)
@@ -739,7 +841,16 @@ export class MillHeaterDevice {
 		method: "GET" | "POST" = "GET",
 		body?: unknown,
 		allowEmptyResponse = false,
+		failure?: ApiFailure,
 	): Promise<Record<string, unknown> | undefined> {
+		// Optional endpoints report their failures to the caller instead of logging them as errors.
+		const logFailure = (message: string): void => {
+			if (failure) {
+				this.adapter.log.debug(message);
+			} else {
+				this.adapter.log.error(message);
+			}
+		};
 		const url = `http://${this.host}${path}`;
 		const headers: http.OutgoingHttpHeaders = {};
 		const jsonBody = body !== undefined ? JSON.stringify(body) : undefined;
@@ -775,7 +886,15 @@ export class MillHeaterDevice {
 				if (settled) {
 					return;
 				}
-				this.updateApiConnectionState(false, path, error);
+				if (failure) {
+					// A failing optional endpoint must never mark the device as offline.
+					failure.networkError = error.message;
+					this.adapter.log.debug(
+						`Optional Mill API request ${path} at ${this.host} failed: ${sanitizeLogMessage(error.message)}`,
+					);
+				} else {
+					this.updateApiConnectionState(false, path, error);
+				}
 				finish(undefined);
 			};
 
@@ -823,11 +942,15 @@ export class MillHeaterDevice {
 					}
 
 					if (statusCode === undefined || statusCode < 200 || statusCode >= 300) {
-						this.adapter.log.error(
+						if (failure) {
+							failure.httpStatus = statusCode;
+							failure.apiStatus = MillHeaterDevice.readApiStatus(data);
+						}
+						logFailure(
 							`Mill API request failed for ${path} at ${this.host}: HTTP ${statusCode ?? "unknown"}.`,
 						);
 						if (data.trim()) {
-							this.adapter.log.error(`Mill API response from ${this.host}: ${sanitizeLogMessage(data)}`);
+							logFailure(`Mill API response from ${this.host}: ${sanitizeLogMessage(data)}`);
 						}
 						finish(undefined);
 						return;
@@ -856,7 +979,10 @@ export class MillHeaterDevice {
 
 						const dataRecord = parsed as Record<string, unknown>;
 						if (dataRecord.status !== "ok") {
-							this.adapter.log.error(
+							if (failure) {
+								failure.apiStatus = String(dataRecord.status);
+							}
+							logFailure(
 								`Mill API rejected request to ${path} at ${this.host}: status=${sanitizeLogMessage(String(dataRecord.status))}.`,
 							);
 							finish(undefined);
@@ -940,10 +1066,33 @@ export class MillHeaterDevice {
 		}
 
 		this.writeStatus(status);
+		this.updateFirmwareVersion(status.version);
 		this.updateInfoStates();
 		// The device is now identified, its MAC is uniquely assigned, and its object tree exists.
 		this.updateApiConnectionState(true);
 		return true;
+	}
+
+	/**
+	 * Remembers the firmware version. After a firmware change, optional endpoints that were switched off
+	 * for the previous firmware are checked again.
+	 *
+	 * @param version - Firmware version from /status
+	 */
+	private updateFirmwareVersion(version: string | undefined): void {
+		if (version === undefined || version === this.firmwareVersion) {
+			return;
+		}
+		const previousVersion = this.firmwareVersion;
+		this.firmwareVersion = version;
+		if (previousVersion !== undefined && this.timezoneOffsetSupport !== TimezoneOffsetSupport.Unknown) {
+			if (this.timezoneOffsetSupport !== TimezoneOffsetSupport.Supported) {
+				this.adapter.log.info(
+					`Firmware of ${this.userDefinedName} changed from ${sanitizeLogMessage(previousVersion)} to ${sanitizeLogMessage(version)}; checking the time-zone offset again.`,
+				);
+			}
+			this.timezoneOffsetSupport = TimezoneOffsetSupport.Unknown;
+		}
 	}
 
 	private writeStatus(status: HeaterStatus): void {
@@ -1381,22 +1530,51 @@ export class MillHeaterDevice {
 		}
 	}
 
+	/**
+	 * Reads the time-zone offset. The endpoint is optional: it is missing on some devices (HTTP 4xx) and
+	 * broken from firmware 0x260422 on (HTTP 503, "Failed to create response body"; source: openHAB
+	 * Mill LAN binding, issue #1 and CHANGELOG 1.0.2). In both cases it is no longer polled until the
+	 * firmware version changes, and the device is never marked offline because of it.
+	 *
+	 * @param skipIfBusy - Skip the request if another API request is currently running.
+	 */
 	private async getTimezoneOffset(skipIfBusy = false): Promise<void> {
+		if (
+			this.timezoneOffsetSupport === TimezoneOffsetSupport.Missing ||
+			this.timezoneOffsetSupport === TimezoneOffsetSupport.Broken
+		) {
+			return;
+		}
 		this.adapter.log.debug(`getTimezoneOffset started for ${this.host}.`);
-		const data = await this.callApi("/timezone-offset", skipIfBusy);
-		if (!data) {
+		const failure: ApiFailure = {};
+		const data = await this.callApi("/timezone-offset", skipIfBusy, "GET", undefined, false, failure);
+		const support = classifyTimezoneOffset(data, failure);
+
+		if (support === TimezoneOffsetSupport.Missing || support === TimezoneOffsetSupport.Broken) {
+			this.timezoneOffsetSupport = support;
+			const answer = [
+				failure.httpStatus !== undefined ? `HTTP ${failure.httpStatus}` : undefined,
+				failure.apiStatus !== undefined ? `status=${sanitizeLogMessage(failure.apiStatus)}` : undefined,
+			]
+				.filter(Boolean)
+				.join(", ");
+			this.adapter.log.info(
+				`Time-zone offset of ${this.userDefinedName} is ${support === TimezoneOffsetSupport.Missing ? "not supported" : "not readable"} with firmware ${sanitizeLogMessage(this.firmwareVersion ?? "unknown")} (${answer}); it is no longer polled until the firmware changes.`,
+			);
+			return;
+		}
+		if (support === TimezoneOffsetSupport.Unknown) {
+			if (data) {
+				this.adapter.log.debug(`Timezone offset not updated for ${this.host}: invalid or missing API value.`);
+			}
 			return;
 		}
 
-		if (
-			typeof data.timezone_offset === "number" &&
-			Number.isInteger(data.timezone_offset) &&
-			data.timezone_offset >= -840 &&
-			data.timezone_offset <= 720
-		) {
+		this.timezoneOffsetSupport = TimezoneOffsetSupport.Supported;
+		if (isValidTimezoneOffset(data?.timezone_offset)) {
 			this.setStateChanged("system.timezone_offset", data.timezone_offset);
 		} else {
-			this.adapter.log.debug(`Timezone offset not updated for ${this.host}: invalid or missing API value.`);
+			this.adapter.log.debug(`Timezone offset of ${this.host} has not been set on the device yet.`);
 		}
 	}
 
@@ -1876,6 +2054,17 @@ export class MillHeaterDevice {
 		if (!Number.isInteger(value) || value < -840 || value > 720) {
 			this.adapter.log.warn(
 				`Invalid timezone offset for ${this.userDefinedName}: ${value} minutes (allowed: -840 to +720).`,
+			);
+			return;
+		}
+
+		// Write only to a device that returned a valid answer before (offset or "not set").
+		if (this.timezoneOffsetSupport === TimezoneOffsetSupport.Unknown) {
+			await this.getTimezoneOffset();
+		}
+		if (this.timezoneOffsetSupport !== TimezoneOffsetSupport.Supported) {
+			this.adapter.log.warn(
+				`Timezone offset of ${this.userDefinedName} not set: the device returns no valid time-zone offset (firmware ${sanitizeLogMessage(this.firmwareVersion ?? "unknown")}).`,
 			);
 			return;
 		}
