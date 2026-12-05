@@ -390,18 +390,18 @@ The availability of individual functions depends on the heater type and firmware
 ## Changelog
 ### 0.3.0
 
-- Add Device Manager cards for everyday operation: device status, on/off control, heating indicator, operating mode, target temperature and heating power.
+- (@SmarthomeElektroniker) Add Device Manager cards for everyday operation: device status, on/off control, heating indicator, operating mode, target temperature and heating power.
 
 ### 0.2.5
 
-- Add child-lock, commercial-lock and cloud-communication controls.
-- Add open-window detection and predictive heating configuration.
-- Add Comfort, Sleep and Away temperature presets.
-- Add PID controller settings for panel heaters.
-- Add time-zone offset and vacation-period settings.
-- Extend device information and status data points.
-- Improve device management, communication reliability and data cleanup.
-- Update project dependencies.
+- (@webbummler) Add child-lock, commercial-lock and cloud-communication controls.
+- (@webbummler) Add open-window detection and predictive heating configuration.
+- (@webbummler) Add Comfort, Sleep and Away temperature presets.
+- (@webbummler) Add PID controller settings for panel heaters.
+- (@webbummler) Add time-zone offset and vacation-period settings.
+- (@webbummler) Extend device information and status data points.
+- (@webbummler) Improve device management, communication reliability and data cleanup.
+- (@webbummler) Update project dependencies.
 
 ### 0.2.4
 
