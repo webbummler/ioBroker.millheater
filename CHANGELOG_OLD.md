@@ -1,4 +1,8 @@
 # Older changes
+## 0.2.2
+
+- Improve API security and reliability: external response data is sanitized before logging, response sizes and total request durations are limited, and pending state changes are capped at 10 per device.
+
 ## 0.2.1
 
 - Update dependencies.
