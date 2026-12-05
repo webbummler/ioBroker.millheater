@@ -694,7 +694,7 @@ export class MillHeaterDevice {
 				? await tryAcquire(this.apiMutex).runExclusive(executeRequest)
 				: await this.apiMutex.runExclusive(executeRequest);
 			this.adapter.log.debug(
-				`API response for ${this.host} "${path}": ${sanitizeLogMessage(JSON.stringify(result))}`,
+				`API response for ${this.host} "${path}": ${sanitizeLogMessage(String(JSON.stringify(result)))}`,
 			);
 			return result;
 		} catch (error) {
