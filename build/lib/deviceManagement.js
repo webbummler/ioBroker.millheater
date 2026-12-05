@@ -25,6 +25,7 @@ __export(deviceManagement_exports, {
   POWER_TOGGLE: () => POWER_TOGGLE,
   THERMOSTAT_MODES: () => THERMOSTAT_MODES,
   buildCard: () => buildCard,
+  heatingSource: () => heatingSource,
   isThermostatMode: () => isThermostatMode,
   numberLineHtml: () => numberLineHtml,
   question: () => question,
@@ -46,14 +47,38 @@ const DECIMAL_COMMA = ["de", "ru", "pt", "nl", "fr", "it", "es", "pl", "uk"];
 const S = {
   connection: "info.connection",
   deviceType: "info.deviceType",
+  modelName: "status.name",
   operationKey: "status.operation_key",
   ambientTemperature: "control-status.ambient_temperature",
   controlSignal: "control-status.control_signal",
   currentPower: "control-status.current_power",
   openWindow: "control-status.open_window_active_now",
   operationMode: "control-status.operation_mode",
-  setTemperature: "control-status.set_temperature"
+  setTemperature: "control-status.set_temperature",
+  heatingLevel: "settings.heating_level_percentage"
 };
+const MODEL_KEYWORDS = [
+  ["socket", "controlSignalOrPower"],
+  ["oil", "power"],
+  ["panel", "controlSignal"],
+  ["storage", "controlSignal"],
+  ["convect", "controlSignalOrPower"]
+];
+const DEVICE_TYPE_SOURCES = {
+  Oil: "power",
+  Panel: "controlSignal",
+  "Wi-Fi Socket": "controlSignalOrPower",
+  Convection: "controlSignalOrPower"
+};
+function heatingSource(modelName, deviceType) {
+  var _a;
+  const name = (_a = modelName == null ? void 0 : modelName.toLowerCase()) != null ? _a : "";
+  const match = MODEL_KEYWORDS.find(([keyword]) => name.includes(keyword));
+  if (match) {
+    return match[1];
+  }
+  return deviceType && DEVICE_TYPE_SOURCES[deviceType] || "controlSignal";
+}
 const svgIcon = (body, color) => `data:image/svg+xml;base64,${Buffer.from(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="${color}">${body}</svg>`
 ).toString("base64")}`;
@@ -145,7 +170,10 @@ function buildCard(p) {
     }
     indicators.push(toggle);
   }
-  if (has(S.controlSignal)) {
+  const source = heatingSource(p.modelName, p.deviceType);
+  const controlSignalMissing = !has(S.controlSignal) || p.controlSignal !== void 0 && !(typeof p.controlSignal === "number" && isFinite(p.controlSignal));
+  const useControlSignal = has(S.controlSignal) && (source === "controlSignal" || source === "controlSignalOrPower" && !controlSignalMissing);
+  if (useControlSignal) {
     indicators.push({
       id: "heating",
       value: { stateId: full(S.controlSignal) },
@@ -154,6 +182,20 @@ function buildCard(p) {
       unit: "%",
       hideIfEmpty: false,
       // The icons carry their colour (data URLs), so every level brings its own icon.
+      levels: [
+        { max: 0, icon: ICON_FIRE_OFF, color: "inactive", tooltip: import_dmTexts.DM_TEXTS["Not heating"] },
+        { icon: ICON_FIRE, color: ORANGE, tooltip: import_dmTexts.DM_TEXTS.Heating }
+      ],
+      tooltip: import_dmTexts.DM_TEXTS.Heating,
+      label: import_dmTexts.DM_TEXTS.Heating,
+      order: 20
+    });
+  } else if (source !== "controlSignal" && has(S.currentPower)) {
+    indicators.push({
+      id: "heating",
+      value: { stateId: full(S.currentPower) },
+      icon: ICON_FIRE,
+      hideIfEmpty: false,
       levels: [
         { max: 0, icon: ICON_FIRE_OFF, color: "inactive", tooltip: import_dmTexts.DM_TEXTS["Not heating"] },
         { icon: ICON_FIRE, color: ORANGE, tooltip: import_dmTexts.DM_TEXTS.Heating }
@@ -246,6 +288,9 @@ function buildCard(p) {
     };
   }
   numberLine("power", S.currentPower, import_dmTexts.DM_TEXTS["Heating power"], "W", 0);
+  if (source === "power") {
+    numberLine("heatingLevel", S.heatingLevel, import_dmTexts.DM_TEXTS["Heating level"], "%", 0);
+  }
   return {
     id: p.deviceId,
     name: { objectId: `${p.namespace}.${p.objectId}`, property: "common.name" },
@@ -274,6 +319,7 @@ class MillDeviceManagement extends import_dm_utils.DeviceManagement {
     return { apiVersion: "v3" };
   }
   async loadDevices(context) {
+    var _a;
     const devices = this.getDevices();
     context.setTotalDevices(devices.length);
     const ns = this.adapter.namespace;
@@ -281,6 +327,8 @@ class MillDeviceManagement extends import_dm_utils.DeviceManagement {
       const objectId = device.id;
       const objects = {};
       let deviceType;
+      let modelName;
+      let controlSignal;
       if (objectId) {
         const prefix = `${ns}.${objectId}.`;
         const own = await this.adapter.getForeignObjectsAsync(`${prefix}*`, "state");
@@ -289,6 +337,10 @@ class MillDeviceManagement extends import_dm_utils.DeviceManagement {
         }
         const typeState = await this.adapter.getForeignStateAsync(`${prefix}${S.deviceType}`);
         deviceType = typeof (typeState == null ? void 0 : typeState.val) === "string" ? typeState.val : void 0;
+        const nameState = await this.adapter.getForeignStateAsync(`${prefix}${S.modelName}`);
+        modelName = typeof (nameState == null ? void 0 : nameState.val) === "string" ? nameState.val : void 0;
+        const signalState = await this.adapter.getForeignStateAsync(`${prefix}${S.controlSignal}`);
+        controlSignal = (_a = signalState == null ? void 0 : signalState.val) != null ? _a : null;
       }
       const exists = Object.keys(objects).length > 0;
       context.addDevice(
@@ -298,6 +350,8 @@ class MillDeviceManagement extends import_dm_utils.DeviceManagement {
           objectId: exists ? objectId : void 0,
           fallbackName: device.userDefinedName,
           deviceType,
+          modelName,
+          controlSignal,
           objects,
           toggle: (ctx) => this.togglePower(device, ctx)
         })
@@ -347,6 +401,7 @@ class MillDeviceManagement extends import_dm_utils.DeviceManagement {
   POWER_TOGGLE,
   THERMOSTAT_MODES,
   buildCard,
+  heatingSource,
   isThermostatMode,
   numberLineHtml,
   question,

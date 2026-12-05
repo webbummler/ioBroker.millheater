@@ -192,6 +192,19 @@ const DM_TEXTS = {
     uk: "\u041F\u043E\u0442\u0443\u0436\u043D\u0456\u0441\u0442\u044C \u043D\u0430\u0433\u0440\u0456\u0432\u0430\u043D\u043D\u044F",
     "zh-cn": "\u52A0\u70ED\u529F\u7387"
   },
+  "Heating level": {
+    en: "Heating level",
+    de: "Heizstufe",
+    ru: "\u0423\u0440\u043E\u0432\u0435\u043D\u044C \u043D\u0430\u0433\u0440\u0435\u0432\u0430",
+    pt: "N\xEDvel de aquecimento",
+    nl: "Verwarmingsniveau",
+    fr: "Niveau de chauffage",
+    it: "Livello di riscaldamento",
+    es: "Nivel de calefacci\xF3n",
+    pl: "Poziom ogrzewania",
+    uk: "\u0420\u0456\u0432\u0435\u043D\u044C \u043D\u0430\u0433\u0440\u0456\u0432\u0430\u043D\u043D\u044F",
+    "zh-cn": "\u52A0\u70ED\u6863\u4F4D"
+  },
   Heating: {
     en: "Heating",
     de: "Heizt",
