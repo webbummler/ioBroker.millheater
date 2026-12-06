@@ -1,4 +1,12 @@
 # Older changes
+## 0.2.3
+
+- Improve security and reliability of API communication and logging.
+- Improve device identification and replacement handling, including after adapter restarts.
+- Improve management of historical device data while protecting active devices and their existing values.
+- Ensure consistent handling of the operating mode reported by the Mill API.
+- Extend integration tests for security, reliability and device management.
+
 ## 0.2.2
 
 - Improve API security and reliability: external response data is sanitized before logging, response sizes and total request durations are limited, and pending state changes are capped at 10 per device.

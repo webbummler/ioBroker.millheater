@@ -403,7 +403,7 @@ The adapter communicates directly with Mill devices through their local HTTP API
 The availability of individual functions depends on the heater type and firmware.
 
 ## Changelog
-### **WORK IN PROGRESS**
+### 0.4.0
 - (@SmarthomeElektroniker) Add vis 1 widgets (set millheater) and ready-made vis views in vis-templates.
 
 ### 0.3.1
@@ -432,14 +432,6 @@ The availability of individual functions depends on the heater type and firmware
 ### 0.2.4
 
 - Device custom names can now be changed directly via ioBroker. Input validation ensures names contain 1–32 characters.
-
-### 0.2.3
-
-- Improve security and reliability of API communication and logging.
-- Improve device identification and replacement handling, including after adapter restarts.
-- Improve management of historical device data while protecting active devices and their existing values.
-- Ensure consistent handling of the operating mode reported by the Mill API.
-- Extend integration tests for security, reliability and device management.
 
 [Older changelogs can be found in CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 

@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "millheater",
-    "version": "0.3.1",
+    "version": "0.4.0",
     "news": {
+      "0.4.0": {
+        "en": "(@SmarthomeElektroniker) Add VIS-1 widgets (Set Millheater) and ready-made views.",
+        "de": "(@SmarthomeElektroniker) VIS-1-Widgets (Set Millheater) und fertige Views.",
+        "ru": "(@SmarthomeElektroniker) Добавлены виджеты VIS-1 (Set Millheater) и готовые представления.",
+        "pt": "(@SmarthomeElektroniker) Adicionados widgets VIS-1 (Set Millheater) e vistas prontas.",
+        "nl": "(@SmarthomeElektroniker) VIS-1-widgets (Set Millheater) en kant-en-klare weergaven toegevoegd.",
+        "fr": "(@SmarthomeElektroniker) Ajout de widgets VIS-1 (Set Millheater) et de vues prêtes à l'emploi.",
+        "it": "(@SmarthomeElektroniker) Aggiunti widget VIS-1 (Set Millheater) e viste preconfigurate.",
+        "es": "(@SmarthomeElektroniker) Añadidos widgets VIS-1 (Set Millheater) y vistas listas para usar.",
+        "pl": "(@SmarthomeElektroniker) Dodano widżety VIS-1 (Set Millheater) i gotowe widoki.",
+        "uk": "(@SmarthomeElektroniker) Додано віджети VIS-1 (Set Millheater) та готові представлення.",
+        "zh-cn": "(@SmarthomeElektroniker) 新增 VIS-1 小部件（Set Millheater）和现成视图。"
+      },
       "0.3.1": {
         "en": "(@SmarthomeElektroniker) Improve Device Manager heating indicators for different device types. Oil heaters use actual power to determine heating status and display the configured heating level. Support both API fields `value` and `heating_level_percentage`. Handle unsupported time-zone offsets without repeated polling until firmware changes; the device stays online. Fix duplicate API error logging. (@webbummler) Update dependencies.",
         "de": "(@SmarthomeElektroniker) Heizanzeigen im Gerätemanager für verschiedene Gerätetypen verbessern. Ölheizungen verwenden die tatsächliche Leistung zur Erkennung des Heizbetriebs und zeigen die eingestellte Heizstufe an. Beide API-Felder `value` und `heating_level_percentage` unterstützen. Nicht unterstützte Zeitzonenoffsets nur einmal melden und bis zu einer Firmwareänderung nicht erneut abfragen; das Gerät bleibt online. Doppelte API-Fehlerprotokollierung korrigieren. (@webbummler) Abhängigkeiten aktualisieren.",
@@ -80,19 +93,6 @@
         "pl": "Ulepszenia bezpieczeństwa i niezawodności",
         "uk": "Покращення безпеки та надійності",
         "zh-cn": "安全性和可靠性改进"
-      },
-      "0.2.1": {
-        "en": "Dependencies have been updated.",
-        "de": "Abhängigkeiten wurden aktualisiert.",
-        "ru": "Зависимости обновлены.",
-        "pt": "As dependências foram atualizadas.",
-        "nl": "Afhankelijkheden zijn bijgewerkt.",
-        "fr": "Les dépendances ont été mises à jour.",
-        "it": "Le dipendenze sono state aggiornate.",
-        "es": "Se han actualizado las dependencias.",
-        "pl": "Zaktualizowano zależności.",
-        "uk": "Залежності оновлено.",
-        "zh-cn": "依赖项已更新。"
       }
     },
     "messages": [
