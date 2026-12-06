@@ -404,7 +404,7 @@ The availability of individual functions depends on the heater type and firmware
 
 ## Changelog
 ### **WORK IN PROGRESS**
-- (@SmarthomeElektroniker) Add vis 1 widgets (set millheater) and ready-made vis views in vis-templates/.
+- (@SmarthomeElektroniker) Add vis 1 widgets (set millheater) and ready-made vis views in vis-templates.
 
 ### 0.3.1
 
