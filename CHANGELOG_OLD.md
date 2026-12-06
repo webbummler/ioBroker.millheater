@@ -1,4 +1,21 @@
 # Older changes
+## 0.2.2
+
+- Improve API security and reliability: external response data is sanitized before logging, response sizes and total request durations are limited, and pending state changes are capped at 10 per device.
+
+## 0.2.1
+
+- Update dependencies.
+
+## 0.2.0
+
+- **BREAKING:** The adapter now supports multiple Mill devices within a single instance. The configuration and device data point structure have changed. Existing scripts and visualizations may need to be adapted.
+- Introduce per-device handling for status, polling and control.
+- Identify physical devices by MAC address, including recognition after an IP address change.
+- Handle device replacement and previously known devices.
+- Add the `pollWhenOff` option to control polling while a heater is switched off.
+- Improve device-specific state handling and write operations.
+- Improve configuration validation and polling behaviour.
 
 ### 0.1.15
 

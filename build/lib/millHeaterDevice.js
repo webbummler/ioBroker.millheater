@@ -30,13 +30,19 @@ var millHeaterDevice_exports = {};
 __export(millHeaterDevice_exports, {
   MillDeviceType: () => MillDeviceType,
   MillHeaterDevice: () => MillHeaterDevice,
+  TIMEZONE_OFFSET_NOT_SET: () => TIMEZONE_OFFSET_NOT_SET,
+  TimezoneOffsetSupport: () => TimezoneOffsetSupport,
+  classifyTimezoneOffset: () => classifyTimezoneOffset,
   detectDeviceType: () => detectDeviceType,
-  normalizeMacAddress: () => normalizeMacAddress
+  isValidTimezoneOffset: () => isValidTimezoneOffset,
+  normalizeMacAddress: () => normalizeMacAddress,
+  readHeatingLevelPercentage: () => readHeatingLevelPercentage
 });
 module.exports = __toCommonJS(millHeaterDevice_exports);
 var http = __toESM(require("node:http"));
 var import_async_mutex = require("async-mutex");
 var import_utils = require("./utils");
+var import_deviceManagement = require("./deviceManagement");
 const TEMPERATURE_PRESET_TYPES = {
   comfort: "Comfort",
   sleep: "Sleep",
@@ -70,6 +76,38 @@ function detectDeviceType(modelName) {
     return "Convection" /* Convection */;
   }
   return "Unknown" /* Unknown */;
+}
+const API_STATUS_RESPONSE_BODY_FAILED = "Failed to create response body";
+const TIMEZONE_OFFSET_NOT_SET = 1440;
+var TimezoneOffsetSupport = /* @__PURE__ */ ((TimezoneOffsetSupport2) => {
+  TimezoneOffsetSupport2["Unknown"] = "unknown";
+  TimezoneOffsetSupport2["Supported"] = "supported";
+  TimezoneOffsetSupport2["Missing"] = "missing";
+  TimezoneOffsetSupport2["Broken"] = "broken";
+  return TimezoneOffsetSupport2;
+})(TimezoneOffsetSupport || {});
+function isValidTimezoneOffset(value) {
+  return typeof value === "number" && Number.isInteger(value) && value >= -840 && value <= 720;
+}
+function classifyTimezoneOffset(data, failure) {
+  if (data) {
+    return isValidTimezoneOffset(data.timezone_offset) || data.timezone_offset === TIMEZONE_OFFSET_NOT_SET ? "supported" /* Supported */ : "unknown" /* Unknown */;
+  }
+  if (failure.apiStatus === API_STATUS_RESPONSE_BODY_FAILED || failure.httpStatus !== void 0 && failure.httpStatus >= 500) {
+    return "broken" /* Broken */;
+  }
+  if (failure.httpStatus !== void 0 && failure.httpStatus >= 400) {
+    return "missing" /* Missing */;
+  }
+  return "unknown" /* Unknown */;
+}
+function readHeatingLevelPercentage(data) {
+  for (const value of [data.value, data.heating_level_percentage]) {
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return value;
+    }
+  }
+  return void 0;
 }
 class MillHeaterDevice {
   /**
@@ -123,8 +161,13 @@ class MillHeaterDevice {
   apiConnected;
   apiRequestsPaused = false;
   deviceId;
+  /** Firmware version from /status; a change triggers a new check of optional endpoints. */
+  firmwareVersion;
   isUnloading = false;
   isDisabled = false;
+  lastThermostatModeValue;
+  /** Value of native.lastThermostatMode in the device object, to write it only when it changes. */
+  storedThermostatMode;
   isInitialized = false;
   isObjectsCreated = false;
   modelName = "";
@@ -132,6 +175,7 @@ class MillHeaterDevice {
   pendingStateChanges = 0;
   pidParameters;
   pollingSuspended = false;
+  timezoneOffsetSupport = "unknown" /* Unknown */;
   writeQueueOverflowLogged = false;
   discoveryRetryTimer;
   updateFastDataTimer;
@@ -148,6 +192,13 @@ class MillHeaterDevice {
   /** Configured host, either an IP address or a hostname. */
   get configuredHost() {
     return this.host;
+  }
+  /**
+   * Last thermostat mode that was reported by or written to the device.
+   * Stored in native.lastThermostatMode of the device object, so it survives an adapter restart.
+   */
+  get lastThermostatMode() {
+    return this.lastThermostatModeValue;
   }
   /** User defined display name. */
   get name() {
@@ -455,10 +506,15 @@ class MillHeaterDevice {
       );
       return false;
     }
+    if (previousDeviceId && previousDeviceId !== newDeviceId) {
+      this.openWindowSettings = void 0;
+      this.pidParameters = void 0;
+    }
     this.deviceId = newDeviceId;
     this.isObjectsCreated = false;
     await this.callbacks.createObjects(this);
     this.isObjectsCreated = true;
+    await this.loadThermostatMode();
     this.resumeApiRequests();
     this.adapter.log.info(
       previousDeviceId && previousDeviceId !== newDeviceId ? `Mill device at ${this.host} changed MAC address: ${previousDeviceId} -> ${newDeviceId}.` : `Mill device ${this.userDefinedName} identified with MAC address ${(0, import_utils.sanitizeLogMessage)(macAddress)}.`
@@ -516,6 +572,23 @@ class MillHeaterDevice {
     );
   }
   /**
+   * Reads the "status" field of a response body, if the body is a JSON object.
+   *
+   * @param body - Raw response body
+   * @returns Status text, undefined if there is none
+   */
+  static readApiStatus(body) {
+    try {
+      const parsed = JSON.parse(body);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const status = parsed.status;
+        return typeof status === "string" ? status : void 0;
+      }
+    } catch {
+    }
+    return void 0;
+  }
+  /**
    * normal api request
    * uses a Mutex
    *
@@ -524,8 +597,10 @@ class MillHeaterDevice {
    * @param method HTTP method.
    * @param body JSON request body.
    * @param allowEmptyResponse Whether an empty response is considered valid.
+   * @param failure Marks an optional endpoint: failures are filled in here, logged at debug level only and
+   *  never change the connection state of the device.
    */
-  async callApi(path, skipIfBusy = false, method = "GET", body, allowEmptyResponse = false) {
+  async callApi(path, skipIfBusy = false, method = "GET", body, allowEmptyResponse = false, failure) {
     if (this.isUnloading || this.isDisabled || this.apiRequestsPaused) {
       return void 0;
     }
@@ -537,11 +612,11 @@ class MillHeaterDevice {
         if (this.isUnloading || this.isDisabled || this.apiRequestsPaused) {
           return Promise.resolve(void 0);
         }
-        return this.performApiRequest(path, method, body, allowEmptyResponse);
+        return this.performApiRequest(path, method, body, allowEmptyResponse, failure);
       };
       const result = skipIfBusy ? await (0, import_async_mutex.tryAcquire)(this.apiMutex).runExclusive(executeRequest) : await this.apiMutex.runExclusive(executeRequest);
       this.adapter.log.debug(
-        `API response for ${this.host} "${path}": ${(0, import_utils.sanitizeLogMessage)(JSON.stringify(result))}`
+        `API response for ${this.host} "${path}": ${(0, import_utils.sanitizeLogMessage)(String(JSON.stringify(result)))}`
       );
       return result;
     } catch (error) {
@@ -561,7 +636,14 @@ class MillHeaterDevice {
       return void 0;
     }
   }
-  async performApiRequest(path, method = "GET", body, allowEmptyResponse = false) {
+  async performApiRequest(path, method = "GET", body, allowEmptyResponse = false, failure) {
+    const logFailure = (message) => {
+      if (failure) {
+        this.adapter.log.debug(message);
+      } else {
+        this.adapter.log.error(message);
+      }
+    };
     const url = `http://${this.host}${path}`;
     const headers = {};
     const jsonBody = body !== void 0 ? JSON.stringify(body) : void 0;
@@ -591,7 +673,14 @@ class MillHeaterDevice {
         if (settled) {
           return;
         }
-        this.updateApiConnectionState(false, path, error);
+        if (failure) {
+          failure.networkError = error.message;
+          this.adapter.log.debug(
+            `Optional Mill API request ${path} at ${this.host} failed: ${(0, import_utils.sanitizeLogMessage)(error.message)}`
+          );
+        } else {
+          this.updateApiConnectionState(false, path, error);
+        }
         finish(void 0);
       };
       request.on("response", (response) => {
@@ -626,11 +715,15 @@ class MillHeaterDevice {
             this.updateApiConnectionState(true);
           }
           if (statusCode === void 0 || statusCode < 200 || statusCode >= 300) {
-            this.adapter.log.error(
+            if (failure) {
+              failure.httpStatus = statusCode;
+              failure.apiStatus = MillHeaterDevice.readApiStatus(data);
+            }
+            logFailure(
               `Mill API request failed for ${path} at ${this.host}: HTTP ${statusCode != null ? statusCode : "unknown"}.`
             );
             if (data.trim()) {
-              this.adapter.log.error(`Mill API response from ${this.host}: ${(0, import_utils.sanitizeLogMessage)(data)}`);
+              logFailure(`Mill API response from ${this.host}: ${(0, import_utils.sanitizeLogMessage)(data)}`);
             }
             finish(void 0);
             return;
@@ -655,7 +748,10 @@ class MillHeaterDevice {
             }
             const dataRecord = parsed;
             if (dataRecord.status !== "ok") {
-              this.adapter.log.error(
+              if (failure) {
+                failure.apiStatus = String(dataRecord.status);
+              }
+              logFailure(
                 `Mill API rejected request to ${path} at ${this.host}: status=${(0, import_utils.sanitizeLogMessage)(String(dataRecord.status))}.`
               );
               finish(void 0);
@@ -723,9 +819,31 @@ class MillHeaterDevice {
       return false;
     }
     this.writeStatus(status);
+    this.updateFirmwareVersion(status.version);
     this.updateInfoStates();
     this.updateApiConnectionState(true);
     return true;
+  }
+  /**
+   * Remembers the firmware version. After a firmware change, optional endpoints that were switched off
+   * for the previous firmware are checked again.
+   *
+   * @param version - Firmware version from /status
+   */
+  updateFirmwareVersion(version) {
+    if (version === void 0 || version === this.firmwareVersion) {
+      return;
+    }
+    const previousVersion = this.firmwareVersion;
+    this.firmwareVersion = version;
+    if (previousVersion !== void 0 && this.timezoneOffsetSupport !== "unknown" /* Unknown */) {
+      if (this.timezoneOffsetSupport !== "supported" /* Supported */) {
+        this.adapter.log.info(
+          `Firmware of ${this.userDefinedName} changed from ${(0, import_utils.sanitizeLogMessage)(previousVersion)} to ${(0, import_utils.sanitizeLogMessage)(version)}; checking the time-zone offset again.`
+        );
+      }
+      this.timezoneOffsetSupport = "unknown" /* Unknown */;
+    }
   }
   writeStatus(status) {
     const values = [
@@ -937,6 +1055,7 @@ class MillHeaterDevice {
       }
     }
     if (operationMode !== void 0) {
+      this.rememberThermostatMode(operationMode);
       this.handleOperationModeForPolling(operationMode);
     }
     this.adapter.log.debug(`Control status response processed for ${this.host}.`);
@@ -1083,16 +1202,45 @@ class MillHeaterDevice {
       this.adapter.log.debug(`${type} temperature not updated for ${this.host}: invalid or missing API value.`);
     }
   }
+  /**
+   * Reads the time-zone offset. The endpoint is optional: it is missing on some devices (HTTP 4xx) and
+   * broken from firmware 0x260422 on (HTTP 503, "Failed to create response body"; source: openHAB
+   * Mill LAN binding, issue #1 and CHANGELOG 1.0.2). In both cases it is no longer polled until the
+   * firmware version changes, and the device is never marked offline because of it.
+   *
+   * @param skipIfBusy - Skip the request if another API request is currently running.
+   */
   async getTimezoneOffset(skipIfBusy = false) {
-    this.adapter.log.debug(`getTimezoneOffset started for ${this.host}.`);
-    const data = await this.callApi("/timezone-offset", skipIfBusy);
-    if (!data) {
+    var _a;
+    if (this.timezoneOffsetSupport === "missing" /* Missing */ || this.timezoneOffsetSupport === "broken" /* Broken */) {
       return;
     }
-    if (typeof data.timezone_offset === "number" && Number.isInteger(data.timezone_offset) && data.timezone_offset >= -840 && data.timezone_offset <= 720) {
+    this.adapter.log.debug(`getTimezoneOffset started for ${this.host}.`);
+    const failure = {};
+    const data = await this.callApi("/timezone-offset", skipIfBusy, "GET", void 0, false, failure);
+    const support = classifyTimezoneOffset(data, failure);
+    if (support === "missing" /* Missing */ || support === "broken" /* Broken */) {
+      this.timezoneOffsetSupport = support;
+      const answer = [
+        failure.httpStatus !== void 0 ? `HTTP ${failure.httpStatus}` : void 0,
+        failure.apiStatus !== void 0 ? `status=${(0, import_utils.sanitizeLogMessage)(failure.apiStatus)}` : void 0
+      ].filter(Boolean).join(", ");
+      this.adapter.log.info(
+        `Time-zone offset of ${this.userDefinedName} is ${support === "missing" /* Missing */ ? "not supported" : "not readable"} with firmware ${(0, import_utils.sanitizeLogMessage)((_a = this.firmwareVersion) != null ? _a : "unknown")} (${answer}); it is no longer polled until the firmware changes.`
+      );
+      return;
+    }
+    if (support === "unknown" /* Unknown */) {
+      if (data) {
+        this.adapter.log.debug(`Timezone offset not updated for ${this.host}: invalid or missing API value.`);
+      }
+      return;
+    }
+    this.timezoneOffsetSupport = "supported" /* Supported */;
+    if (isValidTimezoneOffset(data == null ? void 0 : data.timezone_offset)) {
       this.setStateChanged("system.timezone_offset", data.timezone_offset);
     } else {
-      this.adapter.log.debug(`Timezone offset not updated for ${this.host}: invalid or missing API value.`);
+      this.adapter.log.debug(`Timezone offset of ${this.host} has not been set on the device yet.`);
     }
   }
   /**
@@ -1127,8 +1275,9 @@ class MillHeaterDevice {
     if (!data) {
       return;
     }
-    if (typeof data.value === "number") {
-      this.setStateChanged("settings.heating_level_percentage", data.value);
+    const level = readHeatingLevelPercentage(data);
+    if (level !== void 0) {
+      this.setStateChanged("settings.heating_level_percentage", level);
     } else {
       this.adapter.log.debug(`Oil heater power not updated for ${this.host}: invalid or missing API value.`);
     }
@@ -1395,7 +1544,50 @@ class MillHeaterDevice {
       return;
     }
     this.setStateChanged("control-status.operation_mode", value);
+    this.rememberThermostatMode(value);
     await this.updateFastData();
+  }
+  /**
+   * Remembers the last thermostat mode, so switching on from "Off" can restore it.
+   *
+   * @param mode - Operation mode reported by or written to the device.
+   */
+  rememberThermostatMode(mode) {
+    if (!(0, import_deviceManagement.isThermostatMode)(mode)) {
+      return;
+    }
+    this.lastThermostatModeValue = mode;
+    if (mode === this.storedThermostatMode || !this.deviceId || this.isUnloading) {
+      return;
+    }
+    const deviceId = this.deviceId;
+    this.storedThermostatMode = mode;
+    this.adapter.extendObject(deviceId, { native: { lastThermostatMode: mode } }).catch((error) => {
+      if (this.deviceId === deviceId && this.storedThermostatMode === mode) {
+        this.storedThermostatMode = void 0;
+      }
+      this.adapter.log.warn(
+        `Failed to store the thermostat mode for ${this.userDefinedName}: ${error instanceof Error ? error.message : String(error)}`
+      );
+    });
+  }
+  /** Reads the last thermostat mode stored in the device object, before the first status update needs it. */
+  async loadThermostatMode() {
+    var _a;
+    if (!this.deviceId) {
+      return;
+    }
+    let stored;
+    try {
+      const object = await this.adapter.getObjectAsync(this.deviceId);
+      stored = (_a = object == null ? void 0 : object.native) == null ? void 0 : _a.lastThermostatMode;
+    } catch (error) {
+      this.adapter.log.debug(
+        `Stored thermostat mode not readable for ${this.userDefinedName}: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+    this.storedThermostatMode = (0, import_deviceManagement.isThermostatMode)(stored) ? stored : void 0;
+    this.lastThermostatModeValue = this.storedThermostatMode;
   }
   async setTemperature(value) {
     if (!Number.isFinite(value) || value < 5 || value > 35) {
@@ -1434,9 +1626,19 @@ class MillHeaterDevice {
     await this.getTemperaturePreset(key);
   }
   async setTimezoneOffset(value) {
+    var _a;
     if (!Number.isInteger(value) || value < -840 || value > 720) {
       this.adapter.log.warn(
         `Invalid timezone offset for ${this.userDefinedName}: ${value} minutes (allowed: -840 to +720).`
+      );
+      return;
+    }
+    if (this.timezoneOffsetSupport === "unknown" /* Unknown */) {
+      await this.getTimezoneOffset();
+    }
+    if (this.timezoneOffsetSupport !== "supported" /* Supported */) {
+      this.adapter.log.warn(
+        `Timezone offset of ${this.userDefinedName} not set: the device returns no valid time-zone offset (firmware ${(0, import_utils.sanitizeLogMessage)((_a = this.firmwareVersion) != null ? _a : "unknown")}).`
       );
       return;
     }
@@ -1588,7 +1790,12 @@ class MillHeaterDevice {
 0 && (module.exports = {
   MillDeviceType,
   MillHeaterDevice,
+  TIMEZONE_OFFSET_NOT_SET,
+  TimezoneOffsetSupport,
+  classifyTimezoneOffset,
   detectDeviceType,
-  normalizeMacAddress
+  isValidTimezoneOffset,
+  normalizeMacAddress,
+  readHeatingLevelPercentage
 });
 //# sourceMappingURL=millHeaterDevice.js.map

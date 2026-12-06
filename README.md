@@ -44,6 +44,7 @@ The adapter currently supports Millheat heater generation 3.
 - Optional polling while a heater is switched off
 - Connection status for each device
 - Widgets and ready-made views for vis 1
+- Device cards in the admin's device manager for daily operation
 - Suitable for external automation, including PV surplus control
 
 ## Requirements
@@ -331,6 +332,17 @@ The time-zone offset is entered in whole minutes. It represents the difference b
 
 A heater reboot is required for a change to take effect. Use `system.reboot` to restart the heater control MCU. The adapter does not restart the heater automatically when cloud communication is changed. This setting does **not** disable the local connection between ioBroker and the heater. The actual cloud connection is shown separately in `control-status.connected_to_cloud`.
 
+## Device manager
+
+Every configured device has a card in the device manager of the admin (tab *Devices*, admin 7.6.20 or newer). The cards are meant for the daily operation only; adding or removing devices and all settings stay in the instance settings and in the object tree.
+
+- **Status line:** reachability (`info.connection`), fault report (`status.operation_key`, shown as a warning when not empty), an on/off toggle, a heating indicator and the open-window state.
+- **On/off:** a click asks for confirmation and writes `control-status.operation_mode`. Switching off sets `Off`; switching on restores the last thermostat mode (`Control individually`, `Weekly program` or `Independent device`), default `Control individually`. The adapter keeps this mode in `native.lastThermostatMode` of the device object, so it survives a restart; the object is only written when the mode changes.
+- **Heating:** derived from `control-status.control_signal` (> 0 % = heating), because `control-status.switched_on` does not reflect the relay of a Wi-Fi socket in thermostat mode.
+- **Values and controls:** room temperature, operation mode (select), target temperature, heating power. The target temperature slider writes `control-status.set_temperature` and is shown in `Control individually` only, because only there the target shown is the temperature the slider sets. In `Off` the device reports 0 °C as set temperature; the card hides the target then.
+
+All controls write the same states as a user or a script (ack = false), so the adapter's validation applies unchanged.
+
 ## vis widgets
 
 The adapter brings a widget set *millheater* for **vis 1** (`iobroker.vis` 1.x): device card, phone card, room
@@ -391,16 +403,31 @@ The adapter communicates directly with Mill devices through their local HTTP API
 The availability of individual functions depends on the heater type and firmware.
 
 ## Changelog
+### **WORK IN PROGRESS**
+- (@SmarthomeElektroniker) Add vis 1 widgets (set millheater) and ready-made vis views in vis-templates/.
 
-### Unreleased
+### 0.3.1
 
-- Add vis 1 widgets (set millheater) and ready-made vis views in vis-templates/.
-- Add child-lock, commercial-lock and cloud-communication controls.
-- Add open-window detection settings and predictive heating configuration.
-- Add Comfort, Sleep and Away temperature presets.
-- Add PID controller settings for panel heaters.
-- Add time-zone offset and vacation-period settings.
-- Extend device information and status data points.
+- (@SmarthomeElektroniker) Device Manager: derive the heating indicator per device type. Oil heaters show heating (current power > 0) and the set heating level instead of the control signal, which stays at 100 % there.
+- (@SmarthomeElektroniker) Accept both `value` and `heating_level_percentage` when reading the oil heater power level.
+- (@SmarthomeElektroniker) Treat the time-zone offset as optional: if a firmware does not support it or fails to answer (e.g. HTTP 503 from firmware 0x260422), it is logged once and no longer polled until the firmware changes; the device stays online.
+- (@SmarthomeElektroniker) Fix an additional error log entry for every failed API request.
+- (@webbummler) Update project dependencies.
+
+### 0.3.0
+
+- (@SmarthomeElektroniker) Add Device Manager cards for everyday operation: device status, on/off control, heating indicator, operating mode, target temperature and heating power.
+
+### 0.2.5
+
+- (@webbummler) Add child-lock, commercial-lock and cloud-communication controls.
+- (@webbummler) Add open-window detection and predictive heating configuration.
+- (@webbummler) Add Comfort, Sleep and Away temperature presets.
+- (@webbummler) Add PID controller settings for panel heaters.
+- (@webbummler) Add time-zone offset and vacation-period settings.
+- (@webbummler) Extend device information and status data points.
+- (@webbummler) Improve device management, communication reliability and data cleanup.
+- (@webbummler) Update project dependencies.
 
 ### 0.2.4
 
@@ -413,24 +440,6 @@ The availability of individual functions depends on the heater type and firmware
 - Improve management of historical device data while protecting active devices and their existing values.
 - Ensure consistent handling of the operating mode reported by the Mill API.
 - Extend integration tests for security, reliability and device management.
-
-### 0.2.2
-
-- Improve API security and reliability: external response data is sanitized before logging, response sizes and total request durations are limited, and pending state changes are capped at 10 per device.
-
-### 0.2.1
-
-- Update dependencies.
-
-### 0.2.0
-
-- **BREAKING:** The adapter now supports multiple Mill devices within a single instance. The configuration and device data point structure have changed. Existing scripts and visualizations may need to be adapted.
-- Introduce per-device handling for status, polling and control.
-- Identify physical devices by MAC address, including recognition after an IP address change.
-- Handle device replacement and previously known devices.
-- Add the `pollWhenOff` option to control polling while a heater is switched off.
-- Improve device-specific state handling and write operations.
-- Improve configuration validation and polling behaviour.
 
 [Older changelogs can be found in CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 
