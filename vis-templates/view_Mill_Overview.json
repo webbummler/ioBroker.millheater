@@ -1,0 +1,222 @@
+{
+ "settings": {
+  "style": {
+   "background_class": ""
+  },
+  "theme": "redmond",
+  "sizex": "1280",
+  "sizey": "800",
+  "gridSize": "",
+  "useBackground": false,
+  "snapType": null
+ },
+ "widgets": {
+  "w00001": {
+   "tpl": "tplMillheaterPage",
+   "data": {
+    "g_fixed": false,
+    "g_visibility": false,
+    "g_css_font_text": false,
+    "g_css_background": false,
+    "g_css_shadow_padding": false,
+    "g_css_border": false,
+    "g_gestures": false,
+    "g_signals": false,
+    "g_last_change": false,
+    "visibility-cond": "==",
+    "visibility-val": 1,
+    "visibility-groups-action": "hide",
+    "refreshInterval": "0",
+    "theme": "auto",
+    "title": "Mill",
+    "subtitle": "@Heating"
+   },
+   "style": {
+    "left": "0px",
+    "top": "0px",
+    "width": "1280px",
+    "height": "800px",
+    "z-index": "1"
+   },
+   "widgetSet": "millheater"
+  },
+  "w00002": {
+   "tpl": "tplMillheaterSummary",
+   "data": {
+    "g_fixed": false,
+    "g_visibility": false,
+    "g_css_font_text": false,
+    "g_css_background": false,
+    "g_css_shadow_padding": false,
+    "g_css_border": false,
+    "g_gestures": false,
+    "g_signals": false,
+    "g_last_change": false,
+    "visibility-cond": "==",
+    "visibility-val": 1,
+    "visibility-groups-action": "hide",
+    "refreshInterval": "0",
+    "theme": "auto",
+    "deviceOid1": "millheater.0.DEVICE_1",
+    "deviceOid2": "millheater.0.DEVICE_2",
+    "deviceOid3": "millheater.0.DEVICE_3",
+    "deviceOid4": "millheater.0.DEVICE_4"
+   },
+   "style": {
+    "left": "832px",
+    "top": "52px",
+    "width": "400px",
+    "height": "60px",
+    "z-index": "5"
+   },
+   "widgetSet": "millheater"
+  },
+  "w00003": {
+   "tpl": "tplMillheaterCard",
+   "data": {
+    "g_fixed": false,
+    "g_visibility": false,
+    "g_css_font_text": false,
+    "g_css_background": false,
+    "g_css_shadow_padding": false,
+    "g_css_border": false,
+    "g_gestures": false,
+    "g_signals": false,
+    "g_last_change": false,
+    "visibility-cond": "==",
+    "visibility-val": 1,
+    "visibility-groups-action": "hide",
+    "refreshInterval": "0",
+    "theme": "auto",
+    "deviceOid": "millheater.0.DEVICE_1",
+    "detailView": "Mill_Device1"
+   },
+   "style": {
+    "left": "48px",
+    "top": "140px",
+    "width": "281px",
+    "height": "272px",
+    "z-index": "5"
+   },
+   "widgetSet": "millheater"
+  },
+  "w00004": {
+   "tpl": "tplMillheaterCard",
+   "data": {
+    "g_fixed": false,
+    "g_visibility": false,
+    "g_css_font_text": false,
+    "g_css_background": false,
+    "g_css_shadow_padding": false,
+    "g_css_border": false,
+    "g_gestures": false,
+    "g_signals": false,
+    "g_last_change": false,
+    "visibility-cond": "==",
+    "visibility-val": 1,
+    "visibility-groups-action": "hide",
+    "refreshInterval": "0",
+    "theme": "auto",
+    "deviceOid": "millheater.0.DEVICE_2",
+    "detailView": "Mill_Device2"
+   },
+   "style": {
+    "left": "349px",
+    "top": "140px",
+    "width": "281px",
+    "height": "272px",
+    "z-index": "5"
+   },
+   "widgetSet": "millheater"
+  },
+  "w00005": {
+   "tpl": "tplMillheaterCard",
+   "data": {
+    "g_fixed": false,
+    "g_visibility": false,
+    "g_css_font_text": false,
+    "g_css_background": false,
+    "g_css_shadow_padding": false,
+    "g_css_border": false,
+    "g_gestures": false,
+    "g_signals": false,
+    "g_last_change": false,
+    "visibility-cond": "==",
+    "visibility-val": 1,
+    "visibility-groups-action": "hide",
+    "refreshInterval": "0",
+    "theme": "auto",
+    "deviceOid": "millheater.0.DEVICE_3",
+    "detailView": "Mill_Device3"
+   },
+   "style": {
+    "left": "650px",
+    "top": "140px",
+    "width": "281px",
+    "height": "272px",
+    "z-index": "5"
+   },
+   "widgetSet": "millheater"
+  },
+  "w00006": {
+   "tpl": "tplMillheaterCard",
+   "data": {
+    "g_fixed": false,
+    "g_visibility": false,
+    "g_css_font_text": false,
+    "g_css_background": false,
+    "g_css_shadow_padding": false,
+    "g_css_border": false,
+    "g_gestures": false,
+    "g_signals": false,
+    "g_last_change": false,
+    "visibility-cond": "==",
+    "visibility-val": 1,
+    "visibility-groups-action": "hide",
+    "refreshInterval": "0",
+    "theme": "auto",
+    "deviceOid": "millheater.0.DEVICE_4",
+    "detailView": "Mill_Device4"
+   },
+   "style": {
+    "left": "951px",
+    "top": "140px",
+    "width": "281px",
+    "height": "272px",
+    "z-index": "5"
+   },
+   "widgetSet": "millheater"
+  },
+  "w00007": {
+   "tpl": "tplMillheaterToday",
+   "data": {
+    "g_fixed": false,
+    "g_visibility": false,
+    "g_css_font_text": false,
+    "g_css_background": false,
+    "g_css_shadow_padding": false,
+    "g_css_border": false,
+    "g_gestures": false,
+    "g_signals": false,
+    "g_last_change": false,
+    "visibility-cond": "==",
+    "visibility-val": 1,
+    "visibility-groups-action": "hide",
+    "refreshInterval": "0",
+    "theme": "auto",
+    "deviceOid1": "millheater.0.DEVICE_1",
+    "deviceOid2": "millheater.0.DEVICE_2",
+    "deviceOid3": "millheater.0.DEVICE_3",
+    "deviceOid4": "millheater.0.DEVICE_4"
+   },
+   "style": {
+    "left": "48px",
+    "top": "440px",
+    "width": "1184px",
+    "height": "226px",
+    "z-index": "5"
+   },
+   "widgetSet": "millheater"
+  }
+ }
+}

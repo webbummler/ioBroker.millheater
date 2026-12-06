@@ -43,6 +43,7 @@ The adapter currently supports Millheat heater generation 3.
 - Separate fast and slow polling intervals
 - Optional polling while a heater is switched off
 - Connection status for each device
+- Widgets and ready-made views for vis 1
 - Device cards in the admin's device manager for daily operation
 - Suitable for external automation, including PV surplus control
 
@@ -342,6 +343,20 @@ Every configured device has a card in the device manager of the admin (tab *Devi
 
 All controls write the same states as a user or a script (ack = false), so the adapter's validation applies unchanged.
 
+## vis widgets
+
+The adapter brings a widget set *millheater* for **vis 1** (`iobroker.vis` 1.x): device card, phone card, room
+temperature with target and − / +, values, operation mode, device title, today's operation of several devices, total
+power and a history chart. Every widget needs only the device object (`millheater.0.<mac>`) and finds its data points
+itself. Ready-made views for tablet and phone are in [`vis-templates/`](vis-templates/README.md).
+
+- **On/off** writes `control-status.operation_mode`: off = `Off`, on = the last thermostat mode seen in this browser
+  (default `Control individually`), never permanent heating.
+- **Target − / +** writes `control-status.set_temperature` and is enabled in `Control individually` only.
+- **Heating** is derived from `control-status.control_signal` (> 0 % = heating).
+
+vis 2 is not supported yet.
+
 ## Using the adapter for automations
 
 The adapter can be used with ioBroker scripts, Blockly, Node-RED or other automation tools. For example, a PV surplus automation can use the available surplus to control how much heating power is requested:
@@ -388,6 +403,9 @@ The adapter communicates directly with Mill devices through their local HTTP API
 The availability of individual functions depends on the heater type and firmware.
 
 ## Changelog
+### **WORK IN PROGRESS**
+- (@SmarthomeElektroniker) Add vis 1 widgets (set millheater) and ready-made vis views in vis-templates/.
+
 ### 0.3.1
 
 - (@SmarthomeElektroniker) Device Manager: derive the heating indicator per device type. Oil heaters show heating (current power > 0) and the set heating level instead of the control signal, which stays at 100 % there.

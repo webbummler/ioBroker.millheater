@@ -1,0 +1,159 @@
+<!--
+    ioBroker.millheater - widgets for vis 1.x (set "millheater")
+
+    Every widget needs only the device object (millheater.<n>.<mac>); the overview widgets take up to eight.
+    Colour scheme: automatic (browser setting), light or dark. Ready-made views: vis-templates/ in the repository.
+-->
+<link
+    rel="stylesheet"
+    type="text/css"
+    href="widgets/millheater/css/millheater.css"
+/>
+<script
+    type="text/javascript"
+    src="widgets/millheater/js/millheater-i18n.js"
+></script>
+<script
+    type="text/javascript"
+    src="widgets/millheater/js/millheater.js"
+></script>
+
+<script
+    id="tplMillheaterPage"
+    type="text/ejs"
+    class="vis-tpl"
+    data-vis-set="millheater"
+    data-vis-type="static"
+    data-vis-name="Page background and title"
+    data-vis-attrs="title;subtitle;detailView/views;theme/select,auto,light,dark"
+>
+    <div id="<%= this.data.attr('wid') %>" class="vis-widget <%== this.data.attr('class') %>" style="width:1280px;height:800px">
+        <% vis.binds.millheater.page(this.data.wid, this.view, this.data); %>
+    </div>
+</script>
+
+<script
+    id="tplMillheaterCard"
+    type="text/ejs"
+    class="vis-tpl"
+    data-vis-set="millheater"
+    data-vis-type="ctrl"
+    data-vis-name="Device card"
+    data-vis-attrs="deviceOid/id;title;detailView/views;theme/select,auto,light,dark"
+>
+    <div id="<%= this.data.attr('wid') %>" class="vis-widget <%== this.data.attr('class') %>" style="width:280px;height:320px">
+        <% vis.binds.millheater.card(this.data.wid, this.view, this.data); %>
+    </div>
+</script>
+
+<script
+    id="tplMillheaterPhone"
+    type="text/ejs"
+    class="vis-tpl"
+    data-vis-set="millheater"
+    data-vis-type="ctrl"
+    data-vis-name="Phone card"
+    data-vis-attrs="deviceOid/id;title;theme/select,auto,light,dark"
+>
+    <div id="<%= this.data.attr('wid') %>" class="vis-widget <%== this.data.attr('class') %>" style="width:358px;height:120px">
+        <% vis.binds.millheater.phone(this.data.wid, this.view, this.data); %>
+    </div>
+</script>
+
+<script
+    id="tplMillheaterTitle"
+    type="text/ejs"
+    class="vis-tpl"
+    data-vis-set="millheater"
+    data-vis-type="static"
+    data-vis-name="Device title"
+    data-vis-attrs="deviceOid/id;title;detailView/views;theme/select,auto,light,dark"
+>
+    <div id="<%= this.data.attr('wid') %>" class="vis-widget <%== this.data.attr('class') %>" style="width:360px;height:110px">
+        <% vis.binds.millheater.title(this.data.wid, this.view, this.data); %>
+    </div>
+</script>
+
+<script
+    id="tplMillheaterThermostat"
+    type="text/ejs"
+    class="vis-tpl"
+    data-vis-set="millheater"
+    data-vis-type="ctrl"
+    data-vis-name="Room temperature and target"
+    data-vis-attrs="deviceOid/id;theme/select,auto,light,dark"
+>
+    <div id="<%= this.data.attr('wid') %>" class="vis-widget <%== this.data.attr('class') %>" style="width:360px;height:260px">
+        <% vis.binds.millheater.thermostat(this.data.wid, this.view, this.data); %>
+    </div>
+</script>
+
+<script
+    id="tplMillheaterValues"
+    type="text/ejs"
+    class="vis-tpl"
+    data-vis-set="millheater"
+    data-vis-type="static"
+    data-vis-name="Values"
+    data-vis-attrs="deviceOid/id;theme/select,auto,light,dark"
+>
+    <div id="<%= this.data.attr('wid') %>" class="vis-widget <%== this.data.attr('class') %>" style="width:360px;height:170px">
+        <% vis.binds.millheater.values(this.data.wid, this.view, this.data); %>
+    </div>
+</script>
+
+<script
+    id="tplMillheaterMode"
+    type="text/ejs"
+    class="vis-tpl"
+    data-vis-set="millheater"
+    data-vis-type="ctrl"
+    data-vis-name="Operation mode"
+    data-vis-attrs="deviceOid/id;theme/select,auto,light,dark"
+>
+    <div id="<%= this.data.attr('wid') %>" class="vis-widget <%== this.data.attr('class') %>" style="width:360px;height:80px">
+        <% vis.binds.millheater.mode(this.data.wid, this.view, this.data); %>
+    </div>
+</script>
+
+<script
+    id="tplMillheaterToday"
+    type="text/ejs"
+    class="vis-tpl"
+    data-vis-set="millheater"
+    data-vis-type="static"
+    data-vis-name="Today's periods of several devices"
+    data-vis-attrs="deviceOid1/id;deviceOid2/id;deviceOid3/id;deviceOid4/id;deviceOid5/id;deviceOid6/id;deviceOid7/id;deviceOid8/id;theme/select,auto,light,dark"
+>
+    <div id="<%= this.data.attr('wid') %>" class="vis-widget <%== this.data.attr('class') %>" style="width:1184px;height:220px">
+        <% vis.binds.millheater.today(this.data.wid, this.view, this.data); %>
+    </div>
+</script>
+
+<script
+    id="tplMillheaterSummary"
+    type="text/ejs"
+    class="vis-tpl"
+    data-vis-set="millheater"
+    data-vis-type="static"
+    data-vis-name="Total power"
+    data-vis-attrs="deviceOid1/id;deviceOid2/id;deviceOid3/id;deviceOid4/id;deviceOid5/id;deviceOid6/id;deviceOid7/id;deviceOid8/id;theme/select,auto,light,dark"
+>
+    <div id="<%= this.data.attr('wid') %>" class="vis-widget <%== this.data.attr('class') %>" style="width:400px;height:60px">
+        <% vis.binds.millheater.summary(this.data.wid, this.view, this.data); %>
+    </div>
+</script>
+
+<script
+    id="tplMillheaterHistory"
+    type="text/ejs"
+    class="vis-tpl"
+    data-vis-set="millheater"
+    data-vis-type="static"
+    data-vis-name="History chart"
+    data-vis-attrs="deviceOid/id;historyInstance;range/select,24h,7d;theme/select,auto,light,dark"
+>
+    <div id="<%= this.data.attr('wid') %>" class="vis-widget <%== this.data.attr('class') %>" style="width:800px;height:260px">
+        <% vis.binds.millheater.history(this.data.wid, this.view, this.data); %>
+    </div>
+</script>
