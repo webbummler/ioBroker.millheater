@@ -194,9 +194,9 @@
     "supportedMessages": {
       "deviceManager": true
     },
-    		"restartAdapters": [
-			"vis"
-		],
+    "restartAdapters": [
+      "vis"
+    ],
     "dependencies": [
       {
         "js-controller": ">=6.0.11"
