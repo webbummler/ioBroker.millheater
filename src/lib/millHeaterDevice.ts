@@ -251,6 +251,7 @@ export class MillHeaterDevice {
 	};
 	/** Device types required by model-specific states; all other states are shared by every model. */
 	private static readonly DEVICE_STATE_TYPES: Partial<Record<string, readonly MillDeviceType[]>> = {
+		"control-status.humidity": [MillDeviceType.WiFiSocket],
 		"settings.additional_mode": [MillDeviceType.WiFiSocket],
 		"settings.controller_type": [MillDeviceType.Panel, MillDeviceType.Storage],
 		"settings.heating_level_percentage": [MillDeviceType.Oil],
@@ -1365,6 +1366,14 @@ export class MillHeaterDevice {
 
 		const ambientTemperature =
 			typeof data.ambient_temperature === "number" ? Math.round(data.ambient_temperature * 10) / 10 : undefined;
+		const humidity =
+			this.isStateSupported("control-status.humidity") &&
+			typeof data.humidity === "number" &&
+			Number.isFinite(data.humidity) &&
+			data.humidity >= 0 &&
+			data.humidity <= 100
+				? Math.round(data.humidity * 10) / 10
+				: undefined;
 		const connectedToCloud = typeof data.connected_to_cloud === "boolean" ? data.connected_to_cloud : undefined;
 		const controlSignal = typeof data.control_signal === "number" ? data.control_signal : undefined;
 		const currentPower = typeof data.current_power === "number" ? data.current_power : undefined;
@@ -1379,6 +1388,14 @@ export class MillHeaterDevice {
 				: undefined;
 		const setTemperature = typeof data.set_temperature === "number" ? data.set_temperature : undefined;
 		const switchedOn = typeof data.switched_on === "boolean" ? data.switched_on : undefined;
+
+		if (this.isStateSupported("control-status.humidity")) {
+			if (humidity !== undefined) {
+				this.setStateChanged("control-status.humidity", humidity);
+			} else {
+				this.adapter.log.debug(`control-status.humidity not updated for ${this.host}: invalid or missing API value.`);
+			}
+		}
 
 		const values: Array<[string, ioBroker.StateValue | undefined]> = [
 			["control-status.ambient_temperature", ambientTemperature],

@@ -154,6 +154,31 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 		},
 	},
 	{
+		id: "control-status.humidity",
+		common: {
+			name: {
+				en: "Relative humidity",
+				de: "Relative Luftfeuchtigkeit",
+				ru: "Относительная влажность",
+				pt: "Humidade relativa",
+				nl: "Relatieve luchtvochtigheid",
+				fr: "Humidité relative",
+				it: "Umidità relativa",
+				es: "Humedad relativa",
+				pl: "Wilgotność względna",
+				uk: "Відносна вологість",
+				"zh-cn": "相对湿度",
+			},
+			type: "number",
+			role: "value.humidity",
+			read: true,
+			write: false,
+			unit: "%",
+			min: 0,
+			max: 100,
+		},
+	},
+	{
 		id: "control-status.connected_to_cloud",
 		common: {
 			name: {
