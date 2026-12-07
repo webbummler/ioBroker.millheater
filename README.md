@@ -247,9 +247,9 @@ millheater.0
     │   │   ├── sleep
     │   │   └── away
     │   ├── temperature_calibration_offset
-    │   └── vacation_mode
-    │       ├── period
-    │       └── reset
+    │   ├── vacation_mode
+    │   │   ├── period
+    │   │   └── reset
     │   └── weekly_program
     │       ├── active
     │       └── timers
