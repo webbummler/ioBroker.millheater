@@ -99,10 +99,11 @@ export function normalizeMacAddress(macAddress: string): string | undefined {
 
 /** Supported Mill device types. */
 export enum MillDeviceType {
+	Convection = "Convection",
 	Oil = "Oil",
 	Panel = "Panel",
+	Storage = "Storage",
 	WiFiSocket = "Wi-Fi Socket",
-	Convection = "Convection",
 	Unknown = "Unknown",
 }
 
@@ -114,6 +115,9 @@ export enum MillDeviceType {
 export function detectDeviceType(modelName: string | undefined): MillDeviceType {
 	const normalized = modelName?.toLowerCase() ?? "";
 
+	if (normalized.includes("convection")) {
+		return MillDeviceType.Convection;
+	}
 	if (normalized.includes("oil")) {
 		return MillDeviceType.Oil;
 	}
@@ -123,8 +127,8 @@ export function detectDeviceType(modelName: string | undefined): MillDeviceType 
 	if (normalized.includes("socket")) {
 		return MillDeviceType.WiFiSocket;
 	}
-	if (normalized.includes("convection")) {
-		return MillDeviceType.Convection;
+	if (normalized.includes("storage")) {
+		return MillDeviceType.Storage;
 	}
 
 	return MillDeviceType.Unknown;
@@ -234,15 +238,16 @@ export class MillHeaterDevice {
 		"settings.pid_parameters": MillDeviceType.Panel,
 	};
 	/** Device types required by model-specific states; all other states are shared by every model. */
-	private static readonly DEVICE_STATE_TYPES: Partial<Record<string, MillDeviceType>> = {
-		"settings.additional_mode": MillDeviceType.WiFiSocket,
-		"settings.heating_level_percentage": MillDeviceType.Oil,
-		"settings.limited_heating_power": MillDeviceType.Panel,
-		"settings.pid_parameters.kp": MillDeviceType.Panel,
-		"settings.pid_parameters.ki": MillDeviceType.Panel,
-		"settings.pid_parameters.kd": MillDeviceType.Panel,
-		"settings.pid_parameters.kd_filter_N": MillDeviceType.Panel,
-		"settings.pid_parameters.windup_limit_percentage": MillDeviceType.Panel,
+	private static readonly DEVICE_STATE_TYPES: Partial<Record<string, readonly MillDeviceType[]>> = {
+		"settings.additional_mode": [MillDeviceType.WiFiSocket],
+		"settings.controller_type": [MillDeviceType.Panel, MillDeviceType.Storage],
+		"settings.heating_level_percentage": [MillDeviceType.Oil],
+		"settings.limited_heating_power": [MillDeviceType.Panel],
+		"settings.pid_parameters.kp": [MillDeviceType.Panel],
+		"settings.pid_parameters.ki": [MillDeviceType.Panel],
+		"settings.pid_parameters.kd": [MillDeviceType.Panel],
+		"settings.pid_parameters.kd_filter_N": [MillDeviceType.Panel],
+		"settings.pid_parameters.windup_limit_percentage": [MillDeviceType.Panel],
 	};
 	private static readonly MAX_API_RESPONSE_SIZE = 1024 * 1024;
 	/**
@@ -350,15 +355,14 @@ export class MillHeaterDevice {
 	}
 
 	/**
-	 * Checks whether a state belongs to the model of this device.
-	 * Unrestricted states are supported by every model.
+	 * Checks whether a state is supported by the device model.
 	 *
 	 * @param stateId - State ID relative to the device root.
-	 *  @returns Whether the state is supported.
+	 * @returns Whether the state is supported.
 	 */
 	public isStateSupported(stateId: string): boolean {
-		const requiredType = MillHeaterDevice.DEVICE_STATE_TYPES[stateId];
-		return requiredType === undefined || detectDeviceType(this.modelName) === requiredType;
+		const requiredTypes = MillHeaterDevice.DEVICE_STATE_TYPES[stateId];
+		return requiredTypes === undefined || requiredTypes.includes(detectDeviceType(this.modelName));
 	}
 
 	/** Starts the device by reading its status before creating its object tree. */
@@ -453,6 +457,13 @@ export class MillHeaterDevice {
 						await this.setCommercialLock(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a boolean.`);
+					}
+					break;
+				case "settings.controller_type":
+					if (typeof state.val === "string") {
+						await this.setControllerType(state.val);
+					} else {
+						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a string.`);
 					}
 					break;
 				case "settings.heating_level_percentage":
@@ -1135,6 +1146,7 @@ export class MillHeaterDevice {
 					await this.getAdditionalMode(isPolling);
 					break;
 				case MillDeviceType.Convection:
+				case MillDeviceType.Storage:
 				case MillDeviceType.Unknown:
 					break;
 			}
@@ -1160,8 +1172,20 @@ export class MillHeaterDevice {
 			await this.getTemperaturePresets(isPolling);
 			await this.getTimezoneOffset(isPolling);
 			await this.getVacationMode(isPolling);
-			if (detectDeviceType(this.modelName) === MillDeviceType.Panel) {
-				await this.getPidParameters(isPolling);
+
+			switch (detectDeviceType(this.modelName)) {
+				case MillDeviceType.Panel:
+					await this.getPidParameters(isPolling);
+					await this.getControllerType(isPolling);
+					break;
+				case MillDeviceType.Storage:
+					await this.getControllerType(isPolling);
+					break;
+				case MillDeviceType.Convection:
+				case MillDeviceType.Oil:
+				case MillDeviceType.WiFiSocket:
+				case MillDeviceType.Unknown:
+					break;
 			}
 		} finally {
 			if (isPolling && !this.isUnloading && !this.isDisabled && !this.pollingSuspended) {
@@ -1286,6 +1310,24 @@ export class MillHeaterDevice {
 		}
 	}
 
+	/**
+	 * Reads the current regulator controller type from the Mill API.
+	 *
+	 * @param skipIfBusy - Skip the request if another API request is running.
+	 */
+	private async getControllerType(skipIfBusy = false): Promise<void> {
+		this.adapter.log.debug(`getControllerType started for ${this.host}.`);
+		const data = await this.callApi("/controller-type", skipIfBusy);
+		if (!data) {
+			return;
+		}
+
+		if (data.regulator_type === "pid" || data.regulator_type === "hysteresis_or_slow_pid") {
+			this.setStateChanged("settings.controller_type", data.regulator_type);
+		} else {
+			this.adapter.log.debug(`Controller type not updated for ${this.host}: invalid or missing API value.`);
+		}
+	}
 	private async getControlStatus(skipIfBusy = false): Promise<void> {
 		this.adapter.log.debug(`getControlStatus started for ${this.host}.`);
 		const data = await this.callApi("/control-status", skipIfBusy);
@@ -1706,6 +1748,35 @@ export class MillHeaterDevice {
 
 		this.setStateChanged("settings.commercial_lock", value);
 		await this.getCommercialLock();
+	}
+
+	/**
+	 * Sets the regulator controller type through the Mill API.
+	 *
+	 * @param value - Controller type to set.
+	 */
+	private async setControllerType(value: string): Promise<void> {
+		const validTypes = ["pid", "hysteresis_or_slow_pid"];
+		if (!validTypes.includes(value)) {
+			this.adapter.log.warn(
+				`Invalid controller type for ${this.userDefinedName}: "${sanitizeLogMessage(value)}".`,
+			);
+			return;
+		}
+
+		const data = await this.callApi("/controller-type", false, "POST", {
+			regulator_type: value,
+		});
+
+		if (!data) {
+			this.adapter.log.error(`Failed to set controller type for ${this.userDefinedName} to "${value}".`);
+			return;
+		}
+
+		this.setStateChanged("settings.controller_type", value);
+
+		// Read back the controller type after a successful write.
+		await this.getControllerType();
 	}
 
 	private async setCustomName(value: string): Promise<void> {

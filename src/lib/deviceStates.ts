@@ -435,6 +435,32 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 		},
 	},
 	{
+		id: "settings.controller_type",
+		common: {
+			name: {
+				en: "Temperature controller type",
+				de: "Temperaturreglertyp",
+				ru: "Тип регулятора температуры",
+				pt: "Tipo de controlador de temperatura",
+				nl: "Type temperatuurregelaar",
+				fr: "Type de régulateur de température",
+				it: "Tipo di regolatore della temperatura",
+				es: "Tipo de controlador de temperatura",
+				pl: "Typ regulatora temperatury",
+				uk: "Тип регулятора температури",
+				"zh-cn": "温度控制器类型",
+			},
+			type: "string",
+			role: "text",
+			read: true,
+			write: true,
+			states: {
+				pid: "PID",
+				hysteresis_or_slow_pid: "Slow PID",
+			},
+		},
+	},
+	{
 		id: "settings.heating_level_percentage",
 		common: {
 			name: {

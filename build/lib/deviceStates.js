@@ -430,6 +430,32 @@ const DEVICE_STATES = [
     }
   },
   {
+    id: "settings.controller_type",
+    common: {
+      name: {
+        en: "Temperature controller type",
+        de: "Temperaturreglertyp",
+        ru: "\u0422\u0438\u043F \u0440\u0435\u0433\u0443\u043B\u044F\u0442\u043E\u0440\u0430 \u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u044B",
+        pt: "Tipo de controlador de temperatura",
+        nl: "Type temperatuurregelaar",
+        fr: "Type de r\xE9gulateur de temp\xE9rature",
+        it: "Tipo di regolatore della temperatura",
+        es: "Tipo de controlador de temperatura",
+        pl: "Typ regulatora temperatury",
+        uk: "\u0422\u0438\u043F \u0440\u0435\u0433\u0443\u043B\u044F\u0442\u043E\u0440\u0430 \u0442\u0435\u043C\u043F\u0435\u0440\u0430\u0442\u0443\u0440\u0438",
+        "zh-cn": "\u6E29\u5EA6\u63A7\u5236\u5668\u7C7B\u578B"
+      },
+      type: "string",
+      role: "text",
+      read: true,
+      write: true,
+      states: {
+        pid: "PID",
+        hysteresis_or_slow_pid: "Slow PID"
+      }
+    }
+  },
+  {
     id: "settings.heating_level_percentage",
     common: {
       name: {

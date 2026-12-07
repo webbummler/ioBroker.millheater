@@ -53,16 +53,20 @@ function normalizeMacAddress(macAddress) {
   return /^[0-9a-f]{12}$/.test(normalized) ? normalized : void 0;
 }
 var MillDeviceType = /* @__PURE__ */ ((MillDeviceType2) => {
+  MillDeviceType2["Convection"] = "Convection";
   MillDeviceType2["Oil"] = "Oil";
   MillDeviceType2["Panel"] = "Panel";
+  MillDeviceType2["Storage"] = "Storage";
   MillDeviceType2["WiFiSocket"] = "Wi-Fi Socket";
-  MillDeviceType2["Convection"] = "Convection";
   MillDeviceType2["Unknown"] = "Unknown";
   return MillDeviceType2;
 })(MillDeviceType || {});
 function detectDeviceType(modelName) {
   var _a;
   const normalized = (_a = modelName == null ? void 0 : modelName.toLowerCase()) != null ? _a : "";
+  if (normalized.includes("convection")) {
+    return "Convection" /* Convection */;
+  }
   if (normalized.includes("oil")) {
     return "Oil" /* Oil */;
   }
@@ -72,8 +76,8 @@ function detectDeviceType(modelName) {
   if (normalized.includes("socket")) {
     return "Wi-Fi Socket" /* WiFiSocket */;
   }
-  if (normalized.includes("convection")) {
-    return "Convection" /* Convection */;
+  if (normalized.includes("storage")) {
+    return "Storage" /* Storage */;
   }
   return "Unknown" /* Unknown */;
 }
@@ -137,14 +141,15 @@ class MillHeaterDevice {
   };
   /** Device types required by model-specific states; all other states are shared by every model. */
   static DEVICE_STATE_TYPES = {
-    "settings.additional_mode": "Wi-Fi Socket" /* WiFiSocket */,
-    "settings.heating_level_percentage": "Oil" /* Oil */,
-    "settings.limited_heating_power": "Panel" /* Panel */,
-    "settings.pid_parameters.kp": "Panel" /* Panel */,
-    "settings.pid_parameters.ki": "Panel" /* Panel */,
-    "settings.pid_parameters.kd": "Panel" /* Panel */,
-    "settings.pid_parameters.kd_filter_N": "Panel" /* Panel */,
-    "settings.pid_parameters.windup_limit_percentage": "Panel" /* Panel */
+    "settings.additional_mode": ["Wi-Fi Socket" /* WiFiSocket */],
+    "settings.controller_type": ["Panel" /* Panel */, "Storage" /* Storage */],
+    "settings.heating_level_percentage": ["Oil" /* Oil */],
+    "settings.limited_heating_power": ["Panel" /* Panel */],
+    "settings.pid_parameters.kp": ["Panel" /* Panel */],
+    "settings.pid_parameters.ki": ["Panel" /* Panel */],
+    "settings.pid_parameters.kd": ["Panel" /* Panel */],
+    "settings.pid_parameters.kd_filter_N": ["Panel" /* Panel */],
+    "settings.pid_parameters.windup_limit_percentage": ["Panel" /* Panel */]
   };
   static MAX_API_RESPONSE_SIZE = 1024 * 1024;
   /**
@@ -215,15 +220,14 @@ class MillHeaterDevice {
     return requiredType === void 0 || detectDeviceType(this.modelName) === requiredType;
   }
   /**
-   * Checks whether a state belongs to the model of this device.
-   * Unrestricted states are supported by every model.
+   * Checks whether a state is supported by the device model.
    *
    * @param stateId - State ID relative to the device root.
-   *  @returns Whether the state is supported.
+   * @returns Whether the state is supported.
    */
   isStateSupported(stateId) {
-    const requiredType = MillHeaterDevice.DEVICE_STATE_TYPES[stateId];
-    return requiredType === void 0 || detectDeviceType(this.modelName) === requiredType;
+    const requiredTypes = MillHeaterDevice.DEVICE_STATE_TYPES[stateId];
+    return requiredTypes === void 0 || requiredTypes.includes(detectDeviceType(this.modelName));
   }
   /** Starts the device by reading its status before creating its object tree. */
   async start() {
@@ -307,6 +311,13 @@ class MillHeaterDevice {
             await this.setCommercialLock(state.val);
           } else {
             this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a boolean.`);
+          }
+          break;
+        case "settings.controller_type":
+          if (typeof state.val === "string") {
+            await this.setControllerType(state.val);
+          } else {
+            this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a string.`);
           }
           break;
         case "settings.heating_level_percentage":
@@ -882,6 +893,7 @@ class MillHeaterDevice {
           await this.getAdditionalMode(isPolling);
           break;
         case "Convection" /* Convection */:
+        case "Storage" /* Storage */:
         case "Unknown" /* Unknown */:
           break;
       }
@@ -906,8 +918,19 @@ class MillHeaterDevice {
       await this.getTemperaturePresets(isPolling);
       await this.getTimezoneOffset(isPolling);
       await this.getVacationMode(isPolling);
-      if (detectDeviceType(this.modelName) === "Panel" /* Panel */) {
-        await this.getPidParameters(isPolling);
+      switch (detectDeviceType(this.modelName)) {
+        case "Panel" /* Panel */:
+          await this.getPidParameters(isPolling);
+          await this.getControllerType(isPolling);
+          break;
+        case "Storage" /* Storage */:
+          await this.getControllerType(isPolling);
+          break;
+        case "Convection" /* Convection */:
+        case "Oil" /* Oil */:
+        case "Wi-Fi Socket" /* WiFiSocket */:
+        case "Unknown" /* Unknown */:
+          break;
       }
     } finally {
       if (isPolling && !this.isUnloading && !this.isDisabled && !this.pollingSuspended) {
@@ -1017,6 +1040,23 @@ class MillHeaterDevice {
       this.setStateChanged("settings.commercial_lock", data.value);
     } else {
       this.adapter.log.debug(`Commercial lock not updated for ${this.host}: invalid or missing API value.`);
+    }
+  }
+  /**
+   * Reads the current regulator controller type from the Mill API.
+   *
+   * @param skipIfBusy - Skip the request if another API request is running.
+   */
+  async getControllerType(skipIfBusy = false) {
+    this.adapter.log.debug(`getControllerType started for ${this.host}.`);
+    const data = await this.callApi("/controller-type", skipIfBusy);
+    if (!data) {
+      return;
+    }
+    if (data.regulator_type === "pid" || data.regulator_type === "hysteresis_or_slow_pid") {
+      this.setStateChanged("settings.controller_type", data.regulator_type);
+    } else {
+      this.adapter.log.debug(`Controller type not updated for ${this.host}: invalid or missing API value.`);
     }
   }
   async getControlStatus(skipIfBusy = false) {
@@ -1342,6 +1382,29 @@ class MillHeaterDevice {
     }
     this.setStateChanged("settings.commercial_lock", value);
     await this.getCommercialLock();
+  }
+  /**
+   * Sets the regulator controller type through the Mill API.
+   *
+   * @param value - Controller type to set.
+   */
+  async setControllerType(value) {
+    const validTypes = ["pid", "hysteresis_or_slow_pid"];
+    if (!validTypes.includes(value)) {
+      this.adapter.log.warn(
+        `Invalid controller type for ${this.userDefinedName}: "${(0, import_utils.sanitizeLogMessage)(value)}".`
+      );
+      return;
+    }
+    const data = await this.callApi("/controller-type", false, "POST", {
+      regulator_type: value
+    });
+    if (!data) {
+      this.adapter.log.error(`Failed to set controller type for ${this.userDefinedName} to "${value}".`);
+      return;
+    }
+    this.setStateChanged("settings.controller_type", value);
+    await this.getControllerType();
   }
   async setCustomName(value) {
     if (typeof value !== "string" || !value.trim() || value.trim().length > 32) {

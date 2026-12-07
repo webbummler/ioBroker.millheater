@@ -63,6 +63,7 @@ interface DeviceMockOptions extends StatusResponseOptions {
 	childLock?: boolean;
 	cloudCommunication?: { value: boolean };
 	commercialLock?: boolean;
+	controllerType?: { value: string };
 	openWindow?: {
 		enabled?: boolean;
 		dropTemperatureThreshold?: number;
@@ -505,6 +506,7 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 	let timezoneOffset = options.timezoneOffset ?? 60;
 
 	const cloudCommunication = options.cloudCommunication ?? { value: true };
+	const controllerType = options.controllerType ?? { value: "pid" };
 
 	const openWindowSettings = {
 		enabled: options.openWindow?.enabled ?? true,
@@ -543,6 +545,17 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 				const response = createStatusResponse({ ...options, customName });
 				return options.statusDelayMs !== undefined ? { ...response, delayMs: options.statusDelayMs } : response;
 			}
+			case "/controller-type":
+				if (request.method === "POST" && typeof body.regulator_type === "string") {
+					controllerType.value = body.regulator_type;
+					return { body: { status: "ok" } };
+				}
+				return {
+					body: {
+						status: "ok",
+						regulator_type: controllerType.value,
+					},
+				};
 			case "/control-status":
 				return createControlStatusResponse({
 					set_temperature: setTemperature,
@@ -998,6 +1011,7 @@ tests.integration(path.join(__dirname, ".."), {
 				assert.ok(await harness.objects.getObjectAsync(deviceState(MAC_B, "settings.limited_heating_power")));
 				for (const stateId of [
 					"settings.additional_mode",
+					"settings.controller_type",
 					"settings.heating_level_percentage",
 					"settings.limited_heating_power",
 				]) {
@@ -1007,6 +1021,8 @@ tests.integration(path.join(__dirname, ".."), {
 						`Generic device A must not create ${stateId}.`,
 					);
 				}
+				assert.strictEqual(mockA.countRequests("GET", "/controller-type"), 0);
+				assert.ok(mockB.countRequests("GET", "/controller-type") > 0);
 				for (const stateId of ["settings.additional_mode", "settings.heating_level_percentage"]) {
 					assert.strictEqual(
 						await harness.objects.getObjectAsync(deviceState(MAC_B, stateId)),
@@ -1614,6 +1630,11 @@ tests.integration(path.join(__dirname, ".."), {
 					await harness.objects.getObjectAsync(deviceState(MAC_A, "settings.additional_mode")),
 					null,
 				);
+				assert.strictEqual(
+					await harness.objects.getObjectAsync(deviceState(MAC_A, "settings.controller_type")),
+					null,
+				);
+				assert.strictEqual(mock.countRequests("GET", "/controller-type"), 0);
 				assert.ok(mock.countRequests("GET", "/oil-heater-power") > 0);
 				assert.strictEqual(mock.countRequests("GET", "/limited-heating-power"), 0);
 				assert.strictEqual(mock.countRequests("GET", "/additional-socket-mode"), 0);
@@ -1653,6 +1674,7 @@ tests.integration(path.join(__dirname, ".."), {
 		suite("07 - Panel heater", getHarness => {
 			let server: http.Server | undefined;
 			let mock: TrackedServer;
+			const controllerType = { value: "pid" };
 
 			before(async function (this: Mocha.Context) {
 				this.timeout(15000);
@@ -1662,15 +1684,25 @@ tests.integration(path.join(__dirname, ".."), {
 					macAddress: MAC_A,
 					modelName: "Mill Panel Heater",
 					limitedHeatingPower: 100,
+					controllerType,
 				});
 				server = mock.server;
 				const port = await startTestServer(server);
-				await configureHarness(harness, [deviceConfig("Panel heater", port)]);
+				await configureHarness(harness, [deviceConfig("Panel heater", port)], {
+					apiTimeout: 1,
+					pollInterval1: 2,
+					pollInterval2: 4,
+				});
 				await harness.startAdapterAndWait();
 				await waitForState(
 					harness,
 					deviceState(MAC_A, "settings.limited_heating_power"),
 					state => state.val === 100,
+				);
+				await waitForState(
+					harness,
+					deviceState(MAC_A, "settings.controller_type"),
+					state => state.val === "pid",
 				);
 			});
 
@@ -1718,6 +1750,142 @@ tests.integration(path.join(__dirname, ".."), {
 					);
 				}
 			});
+			it("reads and changes the controller type with validation", async function (this: Mocha.Context) {
+				this.timeout(20000);
+				const harness = getTestHarness(getHarness);
+				const stateId = deviceState(MAC_A, "settings.controller_type");
+				const object = await harness.objects.getObjectAsync(stateId);
+
+				assert.ok(object, "Controller type state must exist.");
+				assert.deepStrictEqual(object.common.states, {
+					pid: "PID",
+					hysteresis_or_slow_pid: "Slow PID",
+				});
+				assert.ok(
+					mock.countRequests("GET", "/controller-type") > 0,
+					"Controller type must be read during initialization.",
+				);
+
+				// Test both supported controller types.
+				for (const value of ["hysteresis_or_slow_pid", "pid"] as const) {
+					const requestPromise = mock.waitForRequest("POST", "/controller-type", mock.requests.length);
+
+					await harness.states.setStateAsync(stateId, {
+						val: value,
+						ack: false,
+					});
+
+					const request = await requestPromise;
+					assert.deepStrictEqual(request.body, { regulator_type: value });
+
+					await waitForState(harness, stateId, state => state.ack === true && state.val === value);
+				}
+
+				// "unknown" means no change in the Mill API and is not an allowed selection.
+				for (const invalidValue of ["unknown", "invalid"]) {
+					await mock.assertNoRequestAfter(
+						async () => {
+							await harness.states.setStateAsync(stateId, {
+								val: invalidValue,
+								ack: false,
+							});
+						},
+						"POST",
+						"/controller-type",
+					);
+				}
+
+				// Non-string values must also be rejected.
+				await mock.assertNoRequestAfter(
+					async () => {
+						await harness.states.setStateAsync(stateId, {
+							val: 123,
+							ack: false,
+						});
+					},
+					"POST",
+					"/controller-type",
+				);
+
+				// A change made directly on the heater must be detected by slow polling.
+				const previousGetCount = mock.countRequests("GET", "/controller-type");
+				controllerType.value = "hysteresis_or_slow_pid";
+
+				await waitForState(
+					harness,
+					stateId,
+					state => state.ack === true && state.val === "hysteresis_or_slow_pid",
+					10000,
+				);
+
+				assert.ok(
+					mock.countRequests("GET", "/controller-type") > previousGetCount,
+					"Slow polling must read the controller type again.",
+				);
+			});
+		});
+
+		suite("07a - Storage heater", getHarness => {
+			let server: http.Server | undefined;
+			let mock: TrackedServer;
+			const controllerType = { value: "hysteresis_or_slow_pid" };
+
+			before(async function (this: Mocha.Context) {
+				this.timeout(15000);
+				logSuiteStart("07a - Storage heater");
+
+				const harness = getTestHarness(getHarness);
+
+				mock = createDeviceMock({
+					macAddress: MAC_A,
+					modelName: "Mill Storage Heater",
+					controllerType,
+				});
+
+				server = mock.server;
+				const port = await startTestServer(server);
+
+				await configureHarness(harness, [deviceConfig("Storage heater", port)]);
+				await harness.startAdapterAndWait();
+
+				await waitForState(
+					harness,
+					deviceState(MAC_A, "settings.controller_type"),
+					state => state.val === controllerType.value,
+				);
+			});
+
+			after(async () => closeTestServer(server));
+
+			it("recognizes storage heaters and supports controller type changes", async () => {
+				const harness = getTestHarness(getHarness);
+				const stateId = deviceState(MAC_A, "settings.controller_type");
+
+				assert.strictEqual(
+					(await harness.states.getStateAsync(deviceState(MAC_A, "info.deviceType"))).val,
+					"Storage",
+				);
+
+				const object = await harness.objects.getObjectAsync(stateId);
+				assert.ok(object, "Storage heater must have a controller type state.");
+
+				assert.ok(
+					mock.countRequests("GET", "/controller-type") > 0,
+					"Storage heater must read its controller type.",
+				);
+
+				const requestPromise = mock.waitForRequest("POST", "/controller-type", mock.requests.length);
+
+				await harness.states.setStateAsync(stateId, {
+					val: "pid",
+					ack: false,
+				});
+
+				const request = await requestPromise;
+				assert.deepStrictEqual(request.body, { regulator_type: "pid" });
+
+				await waitForState(harness, stateId, state => state.ack === true && state.val === "pid");
+			});
 		});
 
 		suite("08 - Wi-Fi socket", getHarness => {
@@ -1753,6 +1921,11 @@ tests.integration(path.join(__dirname, ".."), {
 					await harness.objects.getObjectAsync(deviceState(MAC_A, "settings.limited_heating_power")),
 					null,
 				);
+				assert.strictEqual(
+					await harness.objects.getObjectAsync(deviceState(MAC_A, "settings.controller_type")),
+					null,
+				);
+				assert.strictEqual(mock.countRequests("GET", "/controller-type"), 0);
 				assert.ok(mock.countRequests("GET", "/additional-socket-mode") > 0);
 				assert.strictEqual(mock.countRequests("GET", "/oil-heater-power"), 0);
 				assert.strictEqual(mock.countRequests("GET", "/limited-heating-power"), 0);
@@ -1826,6 +1999,11 @@ tests.integration(path.join(__dirname, ".."), {
 						(await harness.states.getStateAsync(deviceState(MAC_A, "info.deviceType"))).val,
 						"Convection",
 					);
+					assert.strictEqual(
+						await harness.objects.getObjectAsync(deviceState(MAC_A, "settings.controller_type")),
+						null,
+					);
+					assert.strictEqual(mock.countRequests("GET", "/controller-type"), 0);
 					const unsupportedWrites = [
 						{
 							id: "settings.heating_level_percentage",
