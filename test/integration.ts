@@ -64,6 +64,9 @@ interface DeviceMockOptions extends StatusResponseOptions {
 	cloudCommunication?: { value: boolean };
 	commercialLock?: boolean;
 	controllerType?: { value: string };
+	nonRepeatableTimers?: {
+		value: Array<{ name: string; timestamp: number }>;
+	};
 	openWindow?: {
 		enabled?: boolean;
 		dropTemperatureThreshold?: number;
@@ -92,6 +95,7 @@ interface DeviceMockOptions extends StatusResponseOptions {
 		startTimestamp: number;
 		endTimestamp: number;
 	};
+	weeklyProgram?: { value: Array<{ name: string; timestamp: number }> };
 }
 
 interface TimingOptions {
@@ -507,6 +511,7 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 
 	const cloudCommunication = options.cloudCommunication ?? { value: true };
 	const controllerType = options.controllerType ?? { value: "pid" };
+	const nonRepeatableTimers = options.nonRepeatableTimers ?? { value: [] };
 
 	const openWindowSettings = {
 		enabled: options.openWindow?.enabled ?? true,
@@ -538,6 +543,13 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 		endTimestamp: 0,
 	};
 
+	const weeklyProgram = options.weeklyProgram ?? {
+		value: [
+			{ name: "Comfort", timestamp: 390 },
+			{ name: "Away", timestamp: 480 },
+		],
+	};
+
 	return createTrackedServer(request => {
 		const body = isRecord(request.body) ? request.body : {};
 		switch (request.path) {
@@ -562,6 +574,41 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 					operation_mode: operationMode,
 					...(options.controlStatusOverrides || {}),
 				});
+			case "/non-repeatable-timers":
+				if (request.method === "POST") {
+					if (!Array.isArray(body.non_repeatable_timers)) {
+						return { statusCode: 400, body: { status: "error" } };
+					}
+
+					const updatedTimers: Array<{ name: string; timestamp: number }> = [];
+
+					for (const entry of body.non_repeatable_timers) {
+						if (
+							!isRecord(entry) ||
+							typeof entry.value_type !== "string" ||
+							typeof entry.time !== "number" ||
+							!Number.isSafeInteger(entry.time)
+						) {
+							return { statusCode: 400, body: { status: "error" } };
+						}
+
+						updatedTimers.push({
+							name: entry.value_type,
+							timestamp: entry.time,
+						});
+					}
+
+					nonRepeatableTimers.value = updatedTimers;
+					return { body: { status: "ok" } };
+				}
+
+				return {
+					body: {
+						status: "ok",
+						active: operationMode === "Independent device",
+						non_repeatable_timers: nonRepeatableTimers.value,
+					},
+				};
 			case "/temperature-calibration-offset":
 				if (request.method === "POST" && typeof body.value === "number") {
 					calibrationOffset = body.value;
@@ -734,12 +781,23 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 
 					return { body: { status: "ok" } };
 				}
-
 				return {
 					body: {
 						status: "ok",
 						start_timestamp: vacationMode.startTimestamp,
 						end_timestamp: vacationMode.endTimestamp,
+					},
+				};
+			case "/weekly-program":
+				if (request.method === "POST" && Array.isArray(body.timers)) {
+					weeklyProgram.value = body.timers as Array<{ name: string; timestamp: number }>;
+					return { body: { status: "ok" } };
+				}
+				return {
+					body: {
+						status: "ok",
+						active: operationMode === "Weekly program",
+						timers: weeklyProgram.value,
 					},
 				};
 			default:
@@ -1314,25 +1372,84 @@ tests.integration(path.join(__dirname, ".."), {
 				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === true);
 			});
 		});
-
 		suite("05 - Type-independent write operations", getHarness => {
 			let server: http.Server | undefined;
 			let mock: TrackedServer;
+
 			const predictiveHeatingType = { value: "Off" };
+
+			const weeklyProgram = {
+				value: [
+					{ name: "Comfort", timestamp: 390 },
+					{ name: "Away", timestamp: 480 },
+				],
+			};
+
+			const weeklyProgramStateId = deviceState(MAC_A, "settings.weekly_program.timers");
+
+			const initialWeeklyProgramJson = JSON.stringify([
+				{ day: "Mon", time: "06:30", type: "Comfort" },
+				{ day: "Mon", time: "08:00", type: "Away" },
+			]);
+
+			const initialNonRepeatableStart = new Date(2027, 1, 10, 8, 30);
+			const initialNonRepeatableEnd = new Date(2027, 1, 12, 18, 45);
+
+			const nonRepeatableTimers = {
+				value: [
+					{
+						name: "Normal",
+						timestamp: toUnixTimestampMinutes(initialNonRepeatableStart),
+					},
+					{
+						name: "AlwaysHeating",
+						timestamp: toUnixTimestampMinutes(initialNonRepeatableEnd),
+					},
+				],
+			};
+
+			const nonRepeatableTimersStateId = deviceState(MAC_A, "settings.non_repeatable_timers.timers");
+			const nonRepeatableActiveStateId = deviceState(MAC_A, "settings.non_repeatable_timers.active");
+
+			const initialNonRepeatableTimersJson = JSON.stringify([
+				{
+					time: formatLocalDateTime(initialNonRepeatableStart),
+					type: "Normal",
+				},
+				{
+					time: formatLocalDateTime(initialNonRepeatableEnd),
+					type: "AlwaysHeating",
+				},
+			]);
 
 			before(async function (this: Mocha.Context) {
 				this.timeout(15000);
 				logSuiteStart("05 - Type-independent write operations");
+
 				const harness = getTestHarness(getHarness);
-				mock = createDeviceMock({ macAddress: MAC_A, modelName: "generic", predictiveHeatingType });
+
+				mock = createDeviceMock({
+					macAddress: MAC_A,
+					modelName: "generic",
+					operationMode: "Independent device",
+					timezoneOffset: 1440,
+					predictiveHeatingType,
+					weeklyProgram,
+					nonRepeatableTimers,
+				});
+
 				server = mock.server;
+
 				const port = await startTestServer(server);
+
 				await configureHarness(harness, [deviceConfig("Write test", port)], {
 					apiTimeout: 1,
 					pollInterval1: 2,
 					pollInterval2: 4,
 				});
+
 				await harness.startAdapterAndWait();
+
 				await waitForStates(harness, [
 					deviceState(MAC_A, "control-status.set_temperature"),
 					deviceState(MAC_A, "control-status.operation_mode"),
@@ -1342,14 +1459,81 @@ tests.integration(path.join(__dirname, ".."), {
 					deviceState(MAC_A, "settings.temperature.comfort"),
 					deviceState(MAC_A, "settings.temperature.sleep"),
 					deviceState(MAC_A, "settings.temperature.away"),
+					weeklyProgramStateId,
+					nonRepeatableTimersStateId,
+					nonRepeatableActiveStateId,
 				]);
+
+				await waitForState(
+					harness,
+					weeklyProgramStateId,
+					state => state.ack === true && state.val === initialWeeklyProgramJson,
+				);
+
+				await waitForState(
+					harness,
+					nonRepeatableTimersStateId,
+					state => state.ack === true && state.val === initialNonRepeatableTimersJson,
+				);
+
+				await waitForState(
+					harness,
+					nonRepeatableActiveStateId,
+					state => state.ack === true && state.val === true,
+				);
 			});
 
 			after(async () => closeTestServer(server));
 
+			it("reads the initial weekly program and non-repeatable timers", async () => {
+				const harness = getTestHarness(getHarness);
+
+				const weeklyProgramObject = await harness.objects.getObjectAsync(weeklyProgramStateId);
+				assert.ok(weeklyProgramObject, "Weekly program state must exist.");
+				assert.strictEqual(weeklyProgramObject.common.type, "string");
+				assert.strictEqual(weeklyProgramObject.common.read, true);
+				assert.strictEqual(weeklyProgramObject.common.write, true);
+
+				const weeklyProgramState = await harness.states.getStateAsync(weeklyProgramStateId);
+				assert.strictEqual(weeklyProgramState?.val, initialWeeklyProgramJson);
+				assert.strictEqual(weeklyProgramState?.ack, true);
+
+				assert.ok(
+					mock.countRequests("GET", "/weekly-program") >= 1,
+					"Weekly program must be read during initialization.",
+				);
+
+				const timersObject = await harness.objects.getObjectAsync(nonRepeatableTimersStateId);
+				assert.ok(timersObject, "Non-repeatable timers state must exist.");
+				assert.strictEqual(timersObject.common.type, "string");
+				assert.strictEqual(timersObject.common.read, true);
+				assert.strictEqual(timersObject.common.write, true);
+
+				const activeObject = await harness.objects.getObjectAsync(nonRepeatableActiveStateId);
+				assert.ok(activeObject, "Non-repeatable timers active state must exist.");
+				assert.strictEqual(activeObject.common.type, "boolean");
+				assert.strictEqual(activeObject.common.read, true);
+				assert.strictEqual(activeObject.common.write, false);
+
+				const timersState = await harness.states.getStateAsync(nonRepeatableTimersStateId);
+				assert.strictEqual(timersState?.val, initialNonRepeatableTimersJson);
+				assert.strictEqual(timersState?.ack, true);
+
+				const activeState = await harness.states.getStateAsync(nonRepeatableActiveStateId);
+				assert.strictEqual(activeState?.val, true);
+				assert.strictEqual(activeState?.ack, true);
+
+				assert.ok(
+					mock.countRequests("GET", "/non-repeatable-timers") >= 1,
+					"Non-repeatable timers must be read during initialization.",
+				);
+			});
+
 			it("writes temperature settings, predictive heating type, operation mode and calibration offset with validation", async function (this: Mocha.Context) {
 				this.timeout(20000);
+
 				const harness = getTestHarness(getHarness);
+
 				const testsToRun = [
 					{
 						id: "control-status.set_temperature",
@@ -1489,8 +1673,419 @@ tests.integration(path.join(__dirname, ".."), {
 					);
 				}
 			});
+
+			it("refreshes the weekly program during slow polling", async function (this: Mocha.Context) {
+				this.timeout(12000);
+
+				const harness = getTestHarness(getHarness);
+
+				const expectedProgram = [
+					{ day: "Mon", time: "07:15", type: "Sleep" },
+					{ day: "Wed", time: "08:30", type: "Comfort" },
+				];
+
+				const readsBefore = mock.countRequests("GET", "/weekly-program");
+				const pollingRequest = mock.waitForRequest("GET", "/weekly-program", mock.requests.length, 10000);
+
+				// Simulate a change made directly on the heater.
+				weeklyProgram.value = [
+					{ name: "Sleep", timestamp: 435 },
+					{ name: "Comfort", timestamp: 3390 },
+				];
+
+				await pollingRequest;
+
+				assert.ok(mock.countRequests("GET", "/weekly-program") > readsBefore);
+
+				await waitForState(
+					harness,
+					weeklyProgramStateId,
+					state => state.ack === true && state.val === JSON.stringify(expectedProgram),
+				);
+			});
+
+			it("sets the weekly program and converts local entries to Mill timestamps", async function (this: Mocha.Context) {
+				this.timeout(15000);
+
+				const harness = getTestHarness(getHarness);
+
+				const program = [
+					{ day: "Mon", time: "06:30", type: "Comfort" },
+					{ day: "Mon", time: "08:00", type: "Away" },
+					{ day: "Tue", time: "06:30", type: "Sleep" },
+				];
+
+				const expectedTimers = [
+					{ name: "Comfort", timestamp: 390 },
+					{ name: "Away", timestamp: 480 },
+					{ name: "Sleep", timestamp: 1830 },
+				];
+
+				const requestPromise = mock.waitForRequest("POST", "/weekly-program", mock.requests.length);
+
+				await harness.states.setStateAsync(weeklyProgramStateId, {
+					val: JSON.stringify(program),
+					ack: false,
+				});
+
+				const request = await requestPromise;
+
+				assert.deepStrictEqual(request.body, { timers: expectedTimers });
+
+				await waitForState(
+					harness,
+					weeklyProgramStateId,
+					state => state.ack === true && state.val === JSON.stringify(program),
+				);
+			});
+
+			it("rejects invalid weekly programs without sending POST requests", async function (this: Mocha.Context) {
+				this.timeout(20000);
+
+				const harness = getTestHarness(getHarness);
+
+				const invalidPrograms = [
+					"invalid-json",
+					JSON.stringify({ day: "Mon", time: "06:30", type: "Comfort" }),
+					JSON.stringify([{ day: "Monday", time: "06:30", type: "Comfort" }]),
+					JSON.stringify([{ day: "Mon", time: "24:00", type: "Comfort" }]),
+					JSON.stringify([{ day: "Mon", time: "06:30", type: "Invalid" }]),
+					JSON.stringify([
+						{ day: "Mon", time: "06:30", type: "Comfort" },
+						{ day: "Mon", time: "06:30", type: "Away" },
+					]),
+					JSON.stringify(
+						Array.from({ length: 85 }, (_, index) => ({
+							day: "Mon",
+							time: `${String(Math.floor(index / 60)).padStart(2, "0")}:${String(index % 60).padStart(2, "0")}`,
+							type: "Comfort",
+						})),
+					),
+				];
+
+				const postsBefore = mock.countRequests("POST", "/weekly-program");
+
+				for (const invalidProgram of invalidPrograms) {
+					await mock.assertNoRequestAfter(
+						async () => {
+							await harness.states.setStateAsync(weeklyProgramStateId, {
+								val: invalidProgram,
+								ack: false,
+							});
+						},
+						"POST",
+						"/weekly-program",
+					);
+				}
+
+				assert.strictEqual(
+					mock.countRequests("POST", "/weekly-program"),
+					postsBefore,
+					"Invalid weekly programs must never be sent to the Mill API.",
+				);
+			});
+
+			it("accepts exactly 84 weekly program entries", async function (this: Mocha.Context) {
+				this.timeout(15000);
+
+				const harness = getTestHarness(getHarness);
+				const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+				const program = Array.from({ length: 84 }, (_, index) => {
+					const dayIndex = Math.floor(index / 12);
+					const minuteOfDay = (index % 12) * 120;
+
+					return {
+						day: days[dayIndex],
+						time: `${String(Math.floor(minuteOfDay / 60)).padStart(2, "0")}:${String(minuteOfDay % 60).padStart(2, "0")}`,
+						type: "Comfort",
+					};
+				});
+
+				const expectedTimers = program.map((entry, index) => ({
+					name: entry.type,
+					timestamp: Math.floor(index / 12) * 1440 + (index % 12) * 120,
+				}));
+
+				const requestPromise = mock.waitForRequest("POST", "/weekly-program", mock.requests.length);
+
+				await harness.states.setStateAsync(weeklyProgramStateId, {
+					val: JSON.stringify(program),
+					ack: false,
+				});
+
+				const request = await requestPromise;
+
+				assert.deepStrictEqual(request.body, { timers: expectedTimers });
+
+				await waitForState(
+					harness,
+					weeklyProgramStateId,
+					state => state.ack === true && state.val === JSON.stringify(program),
+				);
+			});
+
+			it("refreshes non-repeatable timers during slow polling", async function (this: Mocha.Context) {
+				this.timeout(12000);
+
+				const harness = getTestHarness(getHarness);
+
+				const externalStart = new Date(2027, 2, 5, 9, 15);
+				const externalEnd = new Date(2027, 2, 8, 20, 0);
+
+				const expectedTimers = [
+					{
+						time: formatLocalDateTime(externalStart),
+						type: "Off",
+					},
+					{
+						time: formatLocalDateTime(externalEnd),
+						type: "Normal",
+					},
+				];
+
+				const readsBefore = mock.countRequests("GET", "/non-repeatable-timers");
+				const pollingRequest = mock.waitForRequest(
+					"GET",
+					"/non-repeatable-timers",
+					mock.requests.length,
+					10000,
+				);
+
+				// Simulate a change made directly on the heater.
+				nonRepeatableTimers.value = [
+					{
+						name: "Off",
+						timestamp: toUnixTimestampMinutes(externalStart),
+					},
+					{
+						name: "Normal",
+						timestamp: toUnixTimestampMinutes(externalEnd),
+					},
+				];
+
+				await pollingRequest;
+
+				assert.ok(mock.countRequests("GET", "/non-repeatable-timers") > readsBefore);
+
+				await waitForState(
+					harness,
+					nonRepeatableTimersStateId,
+					state => state.ack === true && state.val === JSON.stringify(expectedTimers),
+				);
+			});
+
+			it("sets non-repeatable timers using local date/time and reads them back", async function (this: Mocha.Context) {
+				this.timeout(15000);
+
+				const harness = getTestHarness(getHarness);
+
+				const firstDate = new Date(2027, 3, 10, 8, 30);
+				const secondDate = new Date(2027, 3, 12, 18, 45);
+
+				// Deliberately use reverse order to verify sorting before sending.
+				const timers = [
+					{
+						time: formatLocalDateTime(secondDate),
+						type: "Off",
+					},
+					{
+						time: formatLocalDateTime(firstDate),
+						type: "AlwaysHeating",
+					},
+				];
+
+				const expectedApiTimers = [
+					{
+						value_type: "AlwaysHeating",
+						time: toUnixTimestampMinutes(firstDate),
+					},
+					{
+						value_type: "Off",
+						time: toUnixTimestampMinutes(secondDate),
+					},
+				];
+
+				const requestOffset = mock.requests.length;
+				const writePromise = mock.waitForRequest("POST", "/non-repeatable-timers", requestOffset);
+
+				await harness.states.setStateAsync(nonRepeatableTimersStateId, {
+					val: JSON.stringify(timers),
+					ack: false,
+				});
+
+				const writeRequest = await writePromise;
+
+				assert.deepStrictEqual(writeRequest.body, {
+					non_repeatable_timers: expectedApiTimers,
+				});
+
+				const readBackPromise = mock.waitForRequest(
+					"GET",
+					"/non-repeatable-timers",
+					mock.requests.indexOf(writeRequest) + 1,
+				);
+
+				await readBackPromise;
+
+				const expectedState = JSON.stringify([
+					{
+						time: formatLocalDateTime(firstDate),
+						type: "AlwaysHeating",
+					},
+					{
+						time: formatLocalDateTime(secondDate),
+						type: "Off",
+					},
+				]);
+
+				await waitForState(
+					harness,
+					nonRepeatableTimersStateId,
+					state => state.ack === true && state.val === expectedState,
+				);
+
+				assert.deepStrictEqual(nonRepeatableTimers.value, [
+					{
+						name: "AlwaysHeating",
+						timestamp: expectedApiTimers[0].time,
+					},
+					{
+						name: "Off",
+						timestamp: expectedApiTimers[1].time,
+					},
+				]);
+			});
+
+			it("rejects invalid non-repeatable timer lists without sending POST requests", async function (this: Mocha.Context) {
+				this.timeout(30000);
+
+				const harness = getTestHarness(getHarness);
+
+				const duplicateTime = formatLocalDateTime(new Date(2027, 5, 10, 8, 30));
+
+				const invalidPrograms = [
+					"{",
+					"null",
+					"{}",
+					JSON.stringify({ time: duplicateTime, type: "Normal" }),
+					JSON.stringify([{ time: 123, type: "Normal" }]),
+					JSON.stringify([{ time: "31.02.2027 12:30", type: "Normal" }]),
+					JSON.stringify([{ time: "2027-06-10T08:30", type: "Normal" }]),
+					JSON.stringify([{ time: "10.06.2027 12:30", type: "Comfort" }]),
+					JSON.stringify([{ time: "31.12.1969 23:59", type: "Normal" }]),
+					JSON.stringify([{ time: duplicateTime, type: "Normal", extra: true }]),
+					JSON.stringify([
+						{ time: duplicateTime, type: "Normal" },
+						{ time: duplicateTime, type: "Off" },
+					]),
+					JSON.stringify(
+						Array.from({ length: 85 }, (_, index) => ({
+							time: formatLocalDateTime(new Date(2027, 5, 1, 0, index)),
+							type: "Normal",
+						})),
+					),
+				];
+
+				const postsBefore = mock.countRequests("POST", "/non-repeatable-timers");
+
+				for (const invalidProgram of invalidPrograms) {
+					const restoreRequest = mock.waitForRequest("GET", "/non-repeatable-timers", mock.requests.length);
+
+					await mock.assertNoRequestAfter(
+						async () => {
+							await harness.states.setStateAsync(nonRepeatableTimersStateId, {
+								val: invalidProgram,
+								ack: false,
+							});
+
+							// Invalid input must trigger a GET to restore the current API values.
+							await restoreRequest;
+						},
+						"POST",
+						"/non-repeatable-timers",
+					);
+				}
+
+				assert.strictEqual(
+					mock.countRequests("POST", "/non-repeatable-timers"),
+					postsBefore,
+					"Invalid non-repeatable timer lists must never be sent to the Mill API.",
+				);
+			});
+
+			it("accepts exactly 84 non-repeatable timers", async function (this: Mocha.Context) {
+				this.timeout(15000);
+
+				const harness = getTestHarness(getHarness);
+				const start = new Date(2027, 4, 1, 0, 0);
+
+				const timers = Array.from({ length: 84 }, (_, index) => {
+					const date = new Date(start.getTime() + index * 60_000);
+
+					return {
+						time: formatLocalDateTime(date),
+						type: "Normal",
+					};
+				});
+
+				const expectedApiTimers = timers.map((timer, index) => ({
+					value_type: timer.type,
+					time: toUnixTimestampMinutes(new Date(start.getTime() + index * 60_000)),
+				}));
+
+				const writePromise = mock.waitForRequest("POST", "/non-repeatable-timers", mock.requests.length);
+
+				await harness.states.setStateAsync(nonRepeatableTimersStateId, {
+					val: JSON.stringify(timers),
+					ack: false,
+				});
+
+				const request = await writePromise;
+
+				assert.deepStrictEqual(request.body, {
+					non_repeatable_timers: expectedApiTimers,
+				});
+
+				await waitForState(
+					harness,
+					nonRepeatableTimersStateId,
+					state => state.ack === true && state.val === JSON.stringify(timers),
+				);
+
+				assert.strictEqual(nonRepeatableTimers.value.length, 84);
+			});
+
+			it("clears all non-repeatable timers with an empty list", async function (this: Mocha.Context) {
+				this.timeout(15000);
+
+				const harness = getTestHarness(getHarness);
+
+				const writePromise = mock.waitForRequest("POST", "/non-repeatable-timers", mock.requests.length);
+
+				await harness.states.setStateAsync(nonRepeatableTimersStateId, {
+					val: "[]",
+					ack: false,
+				});
+
+				const request = await writePromise;
+
+				assert.deepStrictEqual(request.body, {
+					non_repeatable_timers: [],
+				});
+
+				await waitForState(
+					harness,
+					nonRepeatableTimersStateId,
+					state => state.ack === true && state.val === "[]",
+				);
+
+				assert.deepStrictEqual(nonRepeatableTimers.value, []);
+			});
+
 			it("sets a custom name and validates its length", async function (this: Mocha.Context) {
 				this.timeout(15000);
+
 				const harness = getTestHarness(getHarness);
 				const stateId = deviceState(MAC_A, "status.custom_name");
 				const endpoint = "/set-custom-name";
@@ -1542,8 +2137,10 @@ tests.integration(path.join(__dirname, ".."), {
 
 				assert.strictEqual(mock.countRequests("POST", endpoint), 2);
 			});
+
 			it("refreshes the predictive heating type during slow polling", async function (this: Mocha.Context) {
 				this.timeout(12000);
+
 				const harness = getTestHarness(getHarness);
 				const stateId = deviceState(MAC_A, "settings.predictive_heating_type");
 
@@ -1554,14 +2151,17 @@ tests.integration(path.join(__dirname, ".."), {
 					mock.requests.length,
 					10000,
 				);
+
 				predictiveHeatingType.value = "Simple";
 
 				await requestPromise;
 
 				await waitForState(harness, stateId, state => state.ack === true && state.val === "Simple");
 			});
+
 			it("reboots the heater controller without a request body and accepts an empty response", async function (this: Mocha.Context) {
 				this.timeout(10000);
+
 				const harness = getTestHarness(getHarness);
 				const stateId = deviceState(MAC_A, "system.reboot");
 
@@ -1589,7 +2189,6 @@ tests.integration(path.join(__dirname, ".."), {
 				);
 			});
 		});
-
 		suite("06 - Oil heater", getHarness => {
 			let server: http.Server | undefined;
 			let mock: TrackedServer;
@@ -4530,7 +5129,6 @@ tests.integration(path.join(__dirname, ".."), {
 				);
 			});
 		});
-
 		suite("32 - Persistent MAC ownership", getHarness => {
 			let serverA: http.Server | undefined;
 			let serverB: http.Server | undefined;

@@ -27,9 +27,11 @@ const DEVICE_CHANNELS = [
   ["info", "Information"],
   ["status", "Status"],
   ["settings", "Settings"],
+  ["settings.non_repeatable_timers", "Non-repeatable timers"],
   ["settings.open_window", "Open window settings"],
   ["settings.pid_parameters", "PID parameter settings"],
   ["settings.temperature", "Temperature settings"],
+  ["settings.weekly_program", "Weekly program"],
   ["settings.vacation_mode", "Vacation mode"],
   ["system", "System"]
 ];
@@ -557,6 +559,50 @@ const DEVICE_STATES = [
     }
   },
   {
+    id: "settings.non_repeatable_timers.active",
+    common: {
+      name: {
+        en: "Indicates whether non-repeatable timers are active",
+        de: "Gibt an, ob die einmaligen Timer aktiv sind",
+        ru: "\u0423\u043A\u0430\u0437\u044B\u0432\u0430\u0435\u0442, \u0430\u043A\u0442\u0438\u0432\u043D\u044B \u043B\u0438 \u043E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0435 \u0442\u0430\u0439\u043C\u0435\u0440\u044B",
+        pt: "Indica se os temporizadores \xFAnicos est\xE3o ativos",
+        nl: "Geeft aan of eenmalige timers actief zijn",
+        fr: "Indique si les minuteries ponctuelles sont actives",
+        it: "Indica se i timer non ripetibili sono attivi",
+        es: "Indica si los temporizadores no repetibles est\xE1n activos",
+        pl: "Informuje, czy jednorazowe timery s\u0105 aktywne",
+        uk: "\u0412\u043A\u0430\u0437\u0443\u0454, \u0447\u0438 \u0430\u043A\u0442\u0438\u0432\u043D\u0456 \u043E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u0456 \u0442\u0430\u0439\u043C\u0435\u0440\u0438",
+        "zh-cn": "\u6307\u793A\u4E00\u6B21\u6027\u5B9A\u65F6\u5668\u662F\u5426\u5904\u4E8E\u6D3B\u52A8\u72B6\u6001"
+      },
+      type: "boolean",
+      role: "indicator",
+      read: true,
+      write: false
+    }
+  },
+  {
+    id: "settings.non_repeatable_timers.timers",
+    common: {
+      name: {
+        en: "Non-repeatable timers (JSON)",
+        de: "Einmalige Timer (JSON)",
+        ru: "\u041E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0435 \u0442\u0430\u0439\u043C\u0435\u0440\u044B (JSON)",
+        pt: "Temporizadores \xFAnicos (JSON)",
+        nl: "Eenmalige timers (JSON)",
+        fr: "Minuteries ponctuelles (JSON)",
+        it: "Timer non ripetibili (JSON)",
+        es: "Temporizadores no repetibles (JSON)",
+        pl: "Jednorazowe timery (JSON)",
+        uk: "\u041E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u0456 \u0442\u0430\u0439\u043C\u0435\u0440\u0438 (JSON)",
+        "zh-cn": "\u4E00\u6B21\u6027\u5B9A\u65F6\u5668\uFF08JSON\uFF09"
+      },
+      type: "string",
+      role: "json",
+      read: true,
+      write: true
+    }
+  },
+  {
     id: "settings.open_window.enabled",
     common: {
       name: {
@@ -926,6 +972,50 @@ const DEVICE_STATES = [
       type: "boolean",
       role: "button",
       read: false,
+      write: true
+    }
+  },
+  {
+    id: "settings.weekly_program.active",
+    common: {
+      name: {
+        en: "Indicates whether the weekly program is active",
+        de: "Gibt an, ob das Wochenprogramm aktiv ist",
+        ru: "\u0423\u043A\u0430\u0437\u044B\u0432\u0430\u0435\u0442, \u0430\u043A\u0442\u0438\u0432\u043D\u043E \u043B\u0438 \u043D\u0435\u0434\u0435\u043B\u044C\u043D\u043E\u0435 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435",
+        pt: "Indica se o programa semanal est\xE1 ativo",
+        nl: "Geeft aan of het weekprogramma actief is",
+        fr: "Indique si le programme hebdomadaire est actif",
+        it: "Indica se il programma settimanale \xE8 attivo",
+        es: "Indica si el programa semanal est\xE1 activo",
+        pl: "Informuje, czy program tygodniowy jest aktywny",
+        uk: "\u0412\u043A\u0430\u0437\u0443\u0454, \u0447\u0438 \u0430\u043A\u0442\u0438\u0432\u043D\u0430 \u0442\u0438\u0436\u043D\u0435\u0432\u0430 \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u0430",
+        "zh-cn": "\u6307\u793A\u6BCF\u5468\u8BA1\u5212\u662F\u5426\u5DF2\u542F\u7528"
+      },
+      type: "boolean",
+      role: "indicator",
+      read: true,
+      write: false
+    }
+  },
+  {
+    id: "settings.weekly_program.timers",
+    common: {
+      name: {
+        en: "Weekly program switching points (JSON)",
+        de: "Schaltpunkte des Wochenprogramms (JSON)",
+        ru: "\u0422\u043E\u0447\u043A\u0438 \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F \u043D\u0435\u0434\u0435\u043B\u044C\u043D\u043E\u0439 \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u043C\u044B (JSON)",
+        pt: "Pontos de comuta\xE7\xE3o do programa semanal (JSON)",
+        nl: "Schakelmomenten van het weekprogramma (JSON)",
+        fr: "Points de commutation du programme hebdomadaire (JSON)",
+        it: "Punti di commutazione del programma settimanale (JSON)",
+        es: "Puntos de cambio del programa semanal (JSON)",
+        pl: "Punkty prze\u0142\u0105czania programu tygodniowego (JSON)",
+        uk: "\u0422\u043E\u0447\u043A\u0438 \u043F\u0435\u0440\u0435\u043C\u0438\u043A\u0430\u043D\u043D\u044F \u0442\u0438\u0436\u043D\u0435\u0432\u043E\u0457 \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u0438 (JSON)",
+        "zh-cn": "\u6BCF\u5468\u8BA1\u5212\u5207\u6362\u70B9\uFF08JSON\uFF09"
+      },
+      type: "string",
+      role: "json",
+      read: true,
       write: true
     }
   },

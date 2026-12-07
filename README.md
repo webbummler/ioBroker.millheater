@@ -404,7 +404,7 @@ The availability of individual functions depends on the heater type and firmware
 
 ## Changelog
 ### **WORK IN PROGRESS**
-- (@webbummler) Added controller-type.
+- (@webbummler) Added controller-type, weekly-program, non-repeatable-timers.
 
 ### 0.4.0
 - (@SmarthomeElektroniker) Add vis 1 widgets (set millheater) and ready-made vis views in vis-templates.

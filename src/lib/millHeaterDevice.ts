@@ -73,6 +73,18 @@ const TEMPERATURE_PRESET_TYPES = {
 
 type TemperaturePresetKey = keyof typeof TEMPERATURE_PRESET_TYPES;
 
+/**
+ * All ETemperatureType values are supported by the weekly-program endpoint.
+ * Timer endpoints support only Normal, Off and AlwaysHeating.
+ */
+const WEEKLY_PROGRAM_TEMPERATURE_TYPES = new Set(["Comfort", "Sleep", "Away", "Normal", "Off", "AlwaysHeating"]);
+
+/** Weekday labels used by mill-local for its JSON representation. */
+const WEEKLY_PROGRAM_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+
+/** Temperature types supported by the non-repeatable-timers endpoint. */
+const NON_REPEATABLE_TIMER_TYPES = new Set(["Normal", "Off", "AlwaysHeating"]);
+
 /** Functions provided by the adapter for managing the device object tree. */
 export interface MillHeaterDeviceCallbacks {
 	/** Registers the MAC-based ID and handles duplicate IDs or an ID change. */
@@ -480,6 +492,13 @@ export class MillHeaterDevice {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
 					}
 					break;
+				case "settings.non_repeatable_timers.timers":
+					if (typeof state.val === "string") {
+						await this.setNonRepeatableTimers(state.val);
+					} else {
+						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a JSON string.`);
+					}
+					break;
 				case "settings.predictive_heating_type":
 					if (typeof state.val === "string") {
 						await this.setPredictiveHeatingType(state.val);
@@ -547,6 +566,13 @@ export class MillHeaterDevice {
 				case "settings.vacation_mode.period":
 					if (typeof state.val === "string") {
 						await this.setVacationMode(state.val);
+					} else {
+						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a JSON string.`);
+					}
+					break;
+				case "settings.weekly_program.timers":
+					if (typeof state.val === "string") {
+						await this.setWeeklyProgram(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a JSON string.`);
 					}
@@ -1166,12 +1192,14 @@ export class MillHeaterDevice {
 			await this.getChildLock(isPolling);
 			await this.getCloudCommunication(isPolling);
 			await this.getCommercialLock(isPolling);
+			await this.getNonRepeatableTimers(isPolling);
 			await this.getOpenWindow(isPolling);
 			await this.getPredictiveHeatingType(isPolling);
 			await this.getTemperatureCalibrationOffset(isPolling);
 			await this.getTemperaturePresets(isPolling);
 			await this.getTimezoneOffset(isPolling);
 			await this.getVacationMode(isPolling);
+			await this.getWeeklyProgram(isPolling);
 
 			switch (detectDeviceType(this.modelName)) {
 				case MillDeviceType.Panel:
@@ -1379,6 +1407,93 @@ export class MillHeaterDevice {
 		}
 
 		this.adapter.log.debug(`Control status response processed for ${this.host}.`);
+	}
+
+	/**
+	 * Reads the non-repeatable timers and updates their active flag and JSON representation.
+	 *
+	 * @param skipIfBusy Skip the request when another API request is running.
+	 */
+	private async getNonRepeatableTimers(skipIfBusy = false): Promise<void> {
+		this.adapter.log.debug(`getNonRepeatableTimers started for ${this.host}.`);
+		const data = await this.callApi("/non-repeatable-timers", skipIfBusy);
+		if (!data) {
+			return;
+		}
+
+		if (typeof data.active === "boolean") {
+			this.setStateChanged("settings.non_repeatable_timers.active", data.active);
+		} else {
+			this.adapter.log.debug(
+				`Non-repeatable timers active flag not updated for ${this.host}: invalid or missing API value.`,
+			);
+		}
+
+		const timers = this.formatNonRepeatableTimers(data.non_repeatable_timers);
+		if (timers !== undefined) {
+			this.setStateChanged("settings.non_repeatable_timers.timers", timers);
+		}
+	}
+
+	/**
+	 * Validates and converts Mill non-repeatable timers to local date/time JSON.
+	 *
+	 * Uses the local timezone of the ioBroker host, independently of the
+	 * time-zone offset configured on the Mill device.
+	 *
+	 * @param value - Raw non-repeatable timers field from the Mill API response.
+	 * @returns JSON string, or undefined when the response is invalid.
+	 */
+	private formatNonRepeatableTimers(value: unknown): string | undefined {
+		if (!Array.isArray(value) || value.length > 84) {
+			this.adapter.log.debug(
+				`Non-repeatable timers not updated for ${this.host}: invalid timer list or more than 84 entries.`,
+			);
+			return undefined;
+		}
+
+		const formattedTimers: Array<{ time: string; type: string }> = [];
+		const usedTimestamps = new Set<number>();
+
+		for (const entry of value) {
+			if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+				this.adapter.log.debug(`Non-repeatable timers not updated for ${this.host}: invalid timer entry.`);
+				return undefined;
+			}
+
+			const timer = entry as Record<string, unknown>;
+			const name = timer.name;
+			const timestamp = timer.timestamp;
+
+			if (
+				typeof name !== "string" ||
+				!NON_REPEATABLE_TIMER_TYPES.has(name) ||
+				typeof timestamp !== "number" ||
+				!Number.isSafeInteger(timestamp) ||
+				timestamp < 0
+			) {
+				this.adapter.log.debug(`Non-repeatable timers not updated for ${this.host}: invalid timer values.`);
+				return undefined;
+			}
+
+			if (usedTimestamps.has(timestamp)) {
+				this.adapter.log.debug(`Non-repeatable timers not updated for ${this.host}: duplicate timestamp.`);
+				return undefined;
+			}
+			usedTimestamps.add(timestamp);
+
+			const time = formatTimestamp(timestamp, "minutes");
+			if (time === undefined) {
+				this.adapter.log.debug(
+					`Non-repeatable timers not updated for ${this.host}: timestamp conversion failed.`,
+				);
+				return undefined;
+			}
+
+			formattedTimers.push({ time, type: name });
+		}
+
+		return JSON.stringify(formattedTimers);
 	}
 
 	private async getOpenWindow(skipIfBusy = false): Promise<void> {
@@ -1627,7 +1742,6 @@ export class MillHeaterDevice {
 	 */
 	private async getVacationMode(skipIfBusy = false): Promise<void> {
 		this.adapter.log.debug(`getVacationMode started for ${this.host}.`);
-
 		const data = await this.callApi("/vacation-mode", skipIfBusy);
 		if (!data) {
 			return;
@@ -1656,6 +1770,87 @@ export class MillHeaterDevice {
 		}
 
 		this.setStateChanged("settings.vacation_mode.period", JSON.stringify({ start, end }, null, 2));
+	}
+
+	/**
+	 * Reads the weekly program and updates its active flag and JSON switching points.
+	 *
+	 * Mill reports switching points as minutes since Monday 00:00. They are
+	 * converted to the day/time/type representation used by mill-local.
+	 *
+	 * @param skipIfBusy Skip the request when another API request is running.
+	 */
+	private async getWeeklyProgram(skipIfBusy = false): Promise<void> {
+		this.adapter.log.debug(`getWeeklyProgram started for ${this.host}.`);
+		const data = await this.callApi("/weekly-program", skipIfBusy);
+		if (!data) {
+			return;
+		}
+
+		if (typeof data.active === "boolean") {
+			this.setStateChanged("settings.weekly_program.active", data.active);
+		} else {
+			this.adapter.log.debug(
+				`Weekly program active flag not updated for ${this.host}: invalid or missing API value.`,
+			);
+		}
+
+		const timers = this.formatWeeklyProgramTimers(data.timers);
+		if (timers !== undefined) {
+			this.setStateChanged("settings.weekly_program.timers", timers);
+		}
+	}
+
+	/**
+	 * Validates and converts Mill weekly-program switching points to mill-local JSON.
+	 *
+	 * @param value Raw timers field from the Mill API response.
+	 * @returns JSON string, or undefined when the response is invalid.
+	 */
+	private formatWeeklyProgramTimers(value: unknown): string | undefined {
+		if (!Array.isArray(value)) {
+			this.adapter.log.debug(`Weekly program timers not updated for ${this.host}: invalid or missing API value.`);
+			return undefined;
+		}
+
+		const formattedTimers: Array<{ day: string; time: string; type: string }> = [];
+
+		for (const entry of value) {
+			if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+				this.adapter.log.debug(`Weekly program timers not updated for ${this.host}: invalid timer entry.`);
+				return undefined;
+			}
+
+			const timer = entry as Record<string, unknown>;
+			const name = timer.name;
+			const timestamp = timer.timestamp;
+
+			if (
+				typeof name !== "string" ||
+				!WEEKLY_PROGRAM_TEMPERATURE_TYPES.has(name) ||
+				typeof timestamp !== "number" ||
+				!Number.isInteger(timestamp) ||
+				timestamp < 0 ||
+				timestamp >= 7 * 24 * 60
+			) {
+				this.adapter.log.debug(`Weekly program timers not updated for ${this.host}: invalid timer values.`);
+				return undefined;
+			}
+
+			const day = WEEKLY_PROGRAM_DAYS[Math.floor(timestamp / (24 * 60))];
+
+			const minutesOfDay = timestamp % (24 * 60);
+			const hours = Math.floor(minutesOfDay / 60);
+			const minutes = minutesOfDay % 60;
+
+			formattedTimers.push({
+				day,
+				time: `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`,
+				type: name,
+			});
+		}
+
+		return JSON.stringify(formattedTimers);
 	}
 
 	private async getHeatingLevelPercentage(skipIfBusy = false): Promise<void> {
@@ -2011,6 +2206,106 @@ export class MillHeaterDevice {
 		this.adapter.log.info(`Heater controller reboot completed for ${this.userDefinedName}.`);
 	}
 
+	/**
+	 * Sets the non-repeatable timers on the Mill device.
+	 *
+	 * Accepts a JSON array containing local date/time strings and timer types.
+	 * Converts local date/time values to Mill API timestamps in minutes.
+	 *
+	 * @param value - Non-repeatable timers as a JSON string.
+	 */
+	private async setNonRepeatableTimers(value: string): Promise<void> {
+		// Restore the current device timers whenever the input is invalid.
+		const rejectValue = async (reason: string): Promise<void> => {
+			this.adapter.log.warn(`Invalid non-repeatable timers for ${this.userDefinedName}: ${reason}.`);
+			await this.getNonRepeatableTimers();
+		};
+
+		let parsed: unknown;
+
+		try {
+			parsed = JSON.parse(value);
+		} catch {
+			await rejectValue("invalid JSON");
+			return;
+		}
+
+		if (!Array.isArray(parsed)) {
+			await rejectValue("expected a JSON array");
+			return;
+		}
+
+		if (parsed.length > 84) {
+			await rejectValue("maximum of 84 timers allowed");
+			return;
+		}
+
+		const timers: Array<{ value_type: string; time: number }> = [];
+		const usedTimestamps = new Set<number>();
+
+		for (const entry of parsed) {
+			if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+				await rejectValue("each timer must be an object");
+				return;
+			}
+
+			const timer = entry as Record<string, unknown>;
+
+			if (Object.keys(timer).length !== 2 || !("time" in timer) || !("type" in timer)) {
+				await rejectValue("each timer must contain exactly time and type");
+				return;
+			}
+
+			const { time, type } = timer;
+
+			if (typeof time !== "string") {
+				await rejectValue("timer time must be a date/time string");
+				return;
+			}
+
+			if (typeof type !== "string" || !NON_REPEATABLE_TIMER_TYPES.has(type)) {
+				await rejectValue(`invalid timer type "${sanitizeLogMessage(String(type))}"`);
+				return;
+			}
+
+			// Convert local date/time into Unix timestamp minutes using the host timezone.
+			const timestamp = parseLocalDateTime(time, "minutes");
+
+			if (timestamp === undefined || timestamp < 0) {
+				await rejectValue(`invalid timer date/time "${sanitizeLogMessage(time)}"`);
+				return;
+			}
+
+			if (usedTimestamps.has(timestamp)) {
+				await rejectValue(`duplicate timer time "${sanitizeLogMessage(time)}"`);
+				return;
+			}
+
+			usedTimestamps.add(timestamp);
+
+			timers.push({
+				value_type: type,
+				time: timestamp,
+			});
+		}
+
+		// Send switching points in chronological order.
+		timers.sort((a, b) => a.time - b.time);
+
+		const data = await this.callApi("/non-repeatable-timers", false, "POST", {
+			non_repeatable_timers: timers,
+		});
+
+		if (!data) {
+			this.adapter.log.error(`Failed to set non-repeatable timers for ${this.userDefinedName}.`);
+			await this.getNonRepeatableTimers();
+			return;
+		}
+
+		// Read back the complete timer list after a successful write.
+		await this.getNonRepeatableTimers();
+	}
+
 	private async setOperationMode(value: string): Promise<void> {
 		const validModes = ["Off", "Weekly program", "Independent device", "Control individually"];
 		if (!validModes.includes(value)) {
@@ -2228,6 +2523,97 @@ export class MillHeaterDevice {
 		}
 
 		this.setStateChanged("settings.vacation_mode.period", JSON.stringify(period, null, 2));
+	}
+
+	/**
+	 * Sets the weekly program on the Mill device.
+	 *
+	 * Accepts a JSON array with day, time and temperature type entries.
+	 * Converts the entries to the Mill API format (minutes since Monday 00:00).
+	 *
+	 * @param value - Weekly program as a JSON string.
+	 */
+	private async setWeeklyProgram(value: string): Promise<void> {
+		// Restore the current device program whenever the input is invalid.
+		const rejectValue = async (reason: string): Promise<void> => {
+			this.adapter.log.warn(`Invalid weekly program for ${this.userDefinedName}: ${reason}.`);
+			await this.getWeeklyProgram();
+		};
+
+		let parsed: unknown;
+
+		try {
+			parsed = JSON.parse(value);
+		} catch {
+			await rejectValue("invalid JSON");
+			return;
+		}
+
+		if (!Array.isArray(parsed)) {
+			await rejectValue("expected a JSON array");
+			return;
+		}
+
+		//max 12 switching points per day, 7 days a week = 84
+		if (parsed.length > 84) {
+			await rejectValue("maximum of 84 switching points allowed");
+			return;
+		}
+
+		const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+		const temperatureTypes = ["Comfort", "Sleep", "Away", "Normal", "Off", "AlwaysHeating"];
+		const timers: Array<{ name: string; timestamp: number }> = [];
+		const usedTimestamps = new Set<number>();
+
+		for (const entry of parsed) {
+			if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+				await rejectValue("each entry must be an object");
+				return;
+			}
+
+			const timer = entry as Record<string, unknown>;
+			const { day, time, type } = timer;
+
+			if (typeof day !== "string" || !days.includes(day)) {
+				await rejectValue(`invalid day "${sanitizeLogMessage(String(day))}"`);
+				return;
+			}
+
+			if (typeof time !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+				await rejectValue(`invalid time "${sanitizeLogMessage(String(time))}"`);
+				return;
+			}
+
+			if (typeof type !== "string" || !temperatureTypes.includes(type)) {
+				await rejectValue(`invalid temperature type "${sanitizeLogMessage(String(type))}"`);
+				return;
+			}
+
+			const [hours, minutes] = time.split(":").map(Number);
+			const timestamp = days.indexOf(day) * 1440 + hours * 60 + minutes;
+
+			if (usedTimestamps.has(timestamp)) {
+				await rejectValue(`duplicate switching time ${day} ${time}`);
+				return;
+			}
+
+			usedTimestamps.add(timestamp);
+			timers.push({ name: type, timestamp });
+		}
+
+		// The API expects switching points in chronological order.
+		timers.sort((a, b) => a.timestamp - b.timestamp);
+
+		const data = await this.callApi("/weekly-program", false, "POST", { timers });
+
+		if (!data) {
+			this.adapter.log.error(`Failed to set weekly program for ${this.userDefinedName}.`);
+			await this.getWeeklyProgram();
+			return;
+		}
+
+		// Read back the complete program after a successful write.
+		await this.getWeeklyProgram();
 	}
 
 	private async setHeatingLevelPercentage(value: number): Promise<void> {

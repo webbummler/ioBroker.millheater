@@ -24,9 +24,11 @@ export const DEVICE_CHANNELS: Array<[string, string]> = [
 	["info", "Information"],
 	["status", "Status"],
 	["settings", "Settings"],
+	["settings.non_repeatable_timers", "Non-repeatable timers"],
 	["settings.open_window", "Open window settings"],
 	["settings.pid_parameters", "PID parameter settings"],
 	["settings.temperature", "Temperature settings"],
+	["settings.weekly_program", "Weekly program"],
 	["settings.vacation_mode", "Vacation mode"],
 	["system", "System"],
 ];
@@ -562,6 +564,50 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 		},
 	},
 	{
+		id: "settings.non_repeatable_timers.active",
+		common: {
+			name: {
+				en: "Indicates whether non-repeatable timers are active",
+				de: "Gibt an, ob die einmaligen Timer aktiv sind",
+				ru: "Указывает, активны ли одноразовые таймеры",
+				pt: "Indica se os temporizadores únicos estão ativos",
+				nl: "Geeft aan of eenmalige timers actief zijn",
+				fr: "Indique si les minuteries ponctuelles sont actives",
+				it: "Indica se i timer non ripetibili sono attivi",
+				es: "Indica si los temporizadores no repetibles están activos",
+				pl: "Informuje, czy jednorazowe timery są aktywne",
+				uk: "Вказує, чи активні одноразові таймери",
+				"zh-cn": "指示一次性定时器是否处于活动状态",
+			},
+			type: "boolean",
+			role: "indicator",
+			read: true,
+			write: false,
+		},
+	},
+	{
+		id: "settings.non_repeatable_timers.timers",
+		common: {
+			name: {
+				en: "Non-repeatable timers (JSON)",
+				de: "Einmalige Timer (JSON)",
+				ru: "Одноразовые таймеры (JSON)",
+				pt: "Temporizadores únicos (JSON)",
+				nl: "Eenmalige timers (JSON)",
+				fr: "Minuteries ponctuelles (JSON)",
+				it: "Timer non ripetibili (JSON)",
+				es: "Temporizadores no repetibles (JSON)",
+				pl: "Jednorazowe timery (JSON)",
+				uk: "Одноразові таймери (JSON)",
+				"zh-cn": "一次性定时器（JSON）",
+			},
+			type: "string",
+			role: "json",
+			read: true,
+			write: true,
+		},
+	},
+	{
 		id: "settings.open_window.enabled",
 		common: {
 			name: {
@@ -886,7 +932,6 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 			unit: "°C",
 		},
 	},
-
 	{
 		// Contains the complete vacation period as JSON.
 		// Both dates are edited and transmitted together.
@@ -932,6 +977,50 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 			type: "boolean",
 			role: "button",
 			read: false,
+			write: true,
+		},
+	},
+	{
+		id: "settings.weekly_program.active",
+		common: {
+			name: {
+				en: "Indicates whether the weekly program is active",
+				de: "Gibt an, ob das Wochenprogramm aktiv ist",
+				ru: "Указывает, активно ли недельное расписание",
+				pt: "Indica se o programa semanal está ativo",
+				nl: "Geeft aan of het weekprogramma actief is",
+				fr: "Indique si le programme hebdomadaire est actif",
+				it: "Indica se il programma settimanale è attivo",
+				es: "Indica si el programa semanal está activo",
+				pl: "Informuje, czy program tygodniowy jest aktywny",
+				uk: "Вказує, чи активна тижнева програма",
+				"zh-cn": "指示每周计划是否已启用",
+			},
+			type: "boolean",
+			role: "indicator",
+			read: true,
+			write: false,
+		},
+	},
+	{
+		id: "settings.weekly_program.timers",
+		common: {
+			name: {
+				en: "Weekly program switching points (JSON)",
+				de: "Schaltpunkte des Wochenprogramms (JSON)",
+				ru: "Точки переключения недельной программы (JSON)",
+				pt: "Pontos de comutação do programa semanal (JSON)",
+				nl: "Schakelmomenten van het weekprogramma (JSON)",
+				fr: "Points de commutation du programme hebdomadaire (JSON)",
+				it: "Punti di commutazione del programma settimanale (JSON)",
+				es: "Puntos de cambio del programa semanal (JSON)",
+				pl: "Punkty przełączania programu tygodniowego (JSON)",
+				uk: "Точки перемикання тижневої програми (JSON)",
+				"zh-cn": "每周计划切换点（JSON）",
+			},
+			type: "string",
+			role: "json",
+			read: true,
 			write: true,
 		},
 	},
