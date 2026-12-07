@@ -1009,11 +1009,17 @@ tests.integration(path.join(__dirname, ".."), {
 				assert.ok(await harness.objects.getObjectAsync(deviceRoot(MAC_A)));
 				assert.ok(await harness.objects.getObjectAsync(deviceRoot(MAC_B)));
 				assert.ok(await harness.objects.getObjectAsync(deviceState(MAC_B, "settings.limited_heating_power")));
+				assert.strictEqual(
+					await harness.objects.getObjectAsync(deviceState(MAC_B, "control-status.humidity")),
+					null,
+					"Panel heaters must not create the humidity state.",
+				);
 				for (const stateId of [
 					"settings.additional_mode",
 					"settings.controller_type",
 					"settings.heating_level_percentage",
 					"settings.limited_heating_power",
+					"control-status.humidity",
 				]) {
 					assert.strictEqual(
 						await harness.objects.getObjectAsync(deviceState(MAC_A, stateId)),
@@ -1634,6 +1640,11 @@ tests.integration(path.join(__dirname, ".."), {
 					await harness.objects.getObjectAsync(deviceState(MAC_A, "settings.controller_type")),
 					null,
 				);
+				assert.strictEqual(
+					await harness.objects.getObjectAsync(deviceState(MAC_A, "control-status.humidity")),
+					null,
+					"Oil heaters must not create the humidity state.",
+				);
 				assert.strictEqual(mock.countRequests("GET", "/controller-type"), 0);
 				assert.ok(mock.countRequests("GET", "/oil-heater-power") > 0);
 				assert.strictEqual(mock.countRequests("GET", "/limited-heating-power"), 0);
@@ -1868,6 +1879,11 @@ tests.integration(path.join(__dirname, ".."), {
 
 				const object = await harness.objects.getObjectAsync(stateId);
 				assert.ok(object, "Storage heater must have a controller type state.");
+				assert.strictEqual(
+					await harness.objects.getObjectAsync(deviceState(MAC_A, "control-status.humidity")),
+					null,
+					"Storage heaters must not create the humidity state.",
+				);
 
 				assert.ok(
 					mock.countRequests("GET", "/controller-type") > 0,
@@ -1891,6 +1907,7 @@ tests.integration(path.join(__dirname, ".."), {
 		suite("08 - Wi-Fi socket", getHarness => {
 			let server: http.Server | undefined;
 			let mock: TrackedServer;
+			const controlStatusOverrides: Record<string, unknown> = { humidity: 45.6 };
 
 			before(async function (this: Mocha.Context) {
 				this.timeout(15000);
@@ -1900,18 +1917,33 @@ tests.integration(path.join(__dirname, ".."), {
 					macAddress: MAC_A,
 					modelName: "Mill HeaterGen3Socket",
 					additionalMode: 3,
+					controlStatusOverrides,
 				});
 				server = mock.server;
 				const port = await startTestServer(server);
-				await configureHarness(harness, [deviceConfig("Socket", port)]);
+				await configureHarness(harness, [deviceConfig("Socket", port)], {
+					apiTimeout: 1,
+					pollInterval1: 2,
+					pollInterval2: 4,
+				});
 				await harness.startAdapterAndWait();
 				await waitForState(harness, deviceState(MAC_A, "settings.additional_mode"), state => state.val === 3);
+				await waitForState(harness, deviceState(MAC_A, "control-status.humidity"), state => state.val === 45.6);
 			});
 
 			after(async () => closeTestServer(server));
 
 			it("creates and uses only socket-specific data points", async () => {
 				const harness = getTestHarness(getHarness);
+				const humidityStateId = deviceState(MAC_A, "control-status.humidity");
+				const humidityObject = await harness.objects.getObjectAsync(humidityStateId);
+				assert.ok(humidityObject, "Wi-Fi Socket must create the humidity state.");
+				assert.strictEqual(humidityObject.common.type, "number");
+				assert.strictEqual(humidityObject.common.role, "value.humidity");
+				assert.strictEqual(humidityObject.common.unit, "%");
+				assert.strictEqual(humidityObject.common.read, true);
+				assert.strictEqual(humidityObject.common.write, false);
+				assert.strictEqual((await harness.states.getStateAsync(humidityStateId)).val, 45.6);
 				assert.ok(await harness.objects.getObjectAsync(deviceState(MAC_A, "settings.additional_mode")));
 				assert.strictEqual(
 					await harness.objects.getObjectAsync(deviceState(MAC_A, "settings.heating_level_percentage")),
@@ -1954,6 +1986,34 @@ tests.integration(path.join(__dirname, ".."), {
 						},
 						"POST",
 						"/additional-socket-mode",
+					);
+				}
+			});
+
+			it("updates humidity during fast polling and ignores missing or invalid values", async function (this: Mocha.Context) {
+				this.timeout(30000);
+				const harness = getTestHarness(getHarness);
+				const stateId = deviceState(MAC_A, "control-status.humidity");
+
+				controlStatusOverrides.humidity = 53.26;
+				await mock.waitForRequest("GET", "/control-status", mock.requests.length, 10000);
+				await waitForState(harness, stateId, state => state.val === 53.3, 10000);
+
+				for (const invalidHumidity of [undefined, null, -1, 100.1, "50"]) {
+					if (invalidHumidity === undefined) {
+						delete controlStatusOverrides.humidity;
+					} else {
+						controlStatusOverrides.humidity = invalidHumidity;
+					}
+
+					// Wait for the invalid response and one subsequent poll to ensure it was processed.
+					await mock.waitForRequest("GET", "/control-status", mock.requests.length, 10000);
+					await mock.waitForRequest("GET", "/control-status", mock.requests.length, 10000);
+
+					assert.strictEqual(
+						(await harness.states.getStateAsync(stateId)).val,
+						53.3,
+						"Invalid humidity values must not overwrite the last valid value.",
 					);
 				}
 			});
