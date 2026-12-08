@@ -64,13 +64,14 @@ Use a fixed IP address, a DHCP reservation or a hostname that reliably resolves 
 
 ### Configuration parameters
 
-| Parameter | Description | Default |
+| Admin setting | Description | Default |
 | --- | --- | ---: |
-| Device address | IP address or hostname of each Mill device | — |
-| Fast polling interval | Update interval for frequently changing values, in seconds | 30 |
-| HTTP timeout | Maximum time to wait for an API response, in seconds | 5 |
-| `pollWhenOff` | Continue polling while a heater is switched off | Enabled |
-| Slow polling interval | Update interval for settings and less frequently changing values, in seconds | 86400 |
+| Name | Optional name used to identify the device in ioBroker | — |
+| IP address or hostname | Network address used to communicate with the Mill device | — |
+| Poll when device is switched off | Continue polling while the device is switched off | Enabled |
+| HTTP timeout | Maximum time to wait for a local API response, in seconds | 5 |
+| Polling interval 1 | Fast polling interval for frequently changing values, in seconds | 30 |
+| Polling interval 2 | Slow polling interval for settings and less frequently changing values, in seconds | 86400 |
 
 The timeout and polling intervals must be whole numbers. The adapter checks the values in the Admin interface and again when it starts:
 
@@ -144,34 +145,7 @@ For control by ioBroker, especially for PV surplus automation, use **`Control in
 
 The target temperature is set through `control-status.set_temperature`. Values from 5 °C to 35 °C are accepted. The target temperature can also be changed while the heater is switched off. Depending on the device, the new value may not be reported back by the heater until it is switched on again.
 
-The states `settings.temperature.away`, `settings.temperature.comfort` and `settings.temperature.sleep` configure the stored Away, Comfort and Sleep temperature presets. They accept 5 °C to 35 °C and do not directly change the current target temperature.
-
-### Weekly program – `settings.weekly_program`
-
-The read-only `active` state indicates whether the weekly program is active. The writable `timers` state contains the switching points as a JSON array. Each entry has a weekday (`Mon`, `Tue`, `Wed`, `Thu`, `Fri`, `Sat` or `Sun`), a time in `HH:mm` format and a type:
-
-```json
-[
-  { "day": "Mon", "time": "06:00", "type": "Comfort" },
-  { "day": "Mon", "time": "22:00", "type": "Sleep" },
-  { "day": "Sat", "time": "08:00", "type": "Normal" }
-]
-```
-
-The accepted types are `AlwaysHeating`, `Away`, `Comfort`, `Normal`, `Off` and `Sleep`. Up to 84 switching points (12 per day) are supported. A weekday/time combination must be unique. Writing the array replaces the weekly program; write `[]` to clear it. To activate the schedule on the heater, select **`Weekly program`** as the operating mode.
-
-### One-time timers – `settings.non_repeatable_timers`
-
-The read-only `active` state indicates whether one-time timers are active. The writable `timers` state contains a JSON array with a date/time and a type for each timer:
-
-```json
-[
-  { "time": "15.01.2027 06:00", "type": "Normal" },
-  { "time": "15.01.2027 22:00", "type": "Off" }
-]
-```
-
-Use the local date/time format `DD.MM.YYYY HH:mm` in the ioBroker host's time zone. The accepted types are `AlwaysHeating`, `Normal` and `Off`. Up to 84 one-time timers are supported; each date/time must be unique. Writing the array replaces the timer list; write `[]` to clear it. One-time timers are used in **`Independent device`** mode.
+Temperature presets, the weekly program and one-time timers are described with their data points below.
 
 ## Device identification
 
@@ -290,20 +264,33 @@ The instance-level state `millheater.0.info.connection` is `true` when at least 
 
 | State | Description | Values | Read | Write |
 | --- | --- | --- | :---: | :---: |
+| `additional_mode` | Select an additional operating mode (Wi-Fi socket) | 0–4 | ✓ | ✓ |
 | `child_lock` | Enable or disable the child lock | `true` / `false` | ✓ | ✓ |
 | `commercial_lock` | Enable or disable the commercial lock | `true` / `false` | ✓ | ✓ |
-| `controller_type` | Select the temperature controller on panel and storage heaters | `pid` (PID), `hysteresis_or_slow_pid` (Slow PID) | ✓ | ✓ |
+| `controller_type` | Select the temperature controller (panel/storage heater) | `pid` (PID), `hysteresis_or_slow_pid` (Slow PID) | ✓ | ✓ |
+| `heating_level_percentage` | Set the heating level (oil heater) | 40, 60, 100 % | ✓ | ✓ |
+| `limited_heating_power` | Limit the maximum heating power (panel heater) | 10–100 % | ✓ | ✓ |
 | `predictive_heating_type` | Select predictive heating behaviour | `Off`, `Simple`, `Advanced` | ✓ | ✓ |
 | `temperature_calibration_offset` | Adjust the measured room temperature | -30 to +30 °C | ✓ | ✓ |
-| `temperature.away` | Stored Away temperature preset | 5–35 °C | ✓ | ✓ |
-| `temperature.comfort` | Stored Comfort temperature preset | 5–35 °C | ✓ | ✓ |
-| `temperature.sleep` | Stored Sleep temperature preset | 5–35 °C | ✓ | ✓ |
 
 Predictive heating determines how the heater prepares for a scheduled temperature change:
 
 - **Off:** The temperature changes at the scheduled time.
 - **Simple:** The heater starts warming up earlier using a fixed lead time per degree.
 - **Advanced:** The heater estimates the required lead time from its learned room behaviour.
+
+### One-time timers – `settings.non_repeatable_timers`
+
+The read-only `active` state indicates whether one-time timers are active. The writable `timers` state contains a JSON array with a date/time and a type for each timer:
+
+```json
+[
+  { "time": "15.01.2027 06:00", "type": "Normal" },
+  { "time": "15.01.2027 22:00", "type": "Off" }
+]
+```
+
+Use the local date/time format `DD.MM.YYYY HH:mm` in the ioBroker host's time zone. The accepted types are `AlwaysHeating`, `Normal` and `Off`. Up to 84 one-time timers are supported; each date/time must be unique. Writing the array replaces the timer list; write `[]` to clear it. One-time timers are used in **`Independent device`** mode.
 
 ### Open-window detection – `settings.open_window`
 
@@ -334,6 +321,16 @@ Panel heaters provide access to the PID controller settings. Changing PID parame
 
 Change these values only if you understand their effect on temperature control. Mill does not publish upper limits for the first four parameters; the adapter therefore checks that they are finite and non-negative but does not impose an additional maximum.
 
+### Temperature presets – `settings.temperature`
+
+The `away`, `comfort` and `sleep` states configure the stored Away, Comfort and Sleep temperature presets. They accept 5 °C to 35 °C and do not directly change the current target temperature.
+
+| State | Description | Values | Read | Write |
+| --- | --- | --- | :---: | :---: |
+| `away` | Stored Away temperature preset | 5–35 °C | ✓ | ✓ |
+| `comfort` | Stored Comfort temperature preset | 5–35 °C | ✓ | ✓ |
+| `sleep` | Stored Sleep temperature preset | 5–35 °C | ✓ | ✓ |
+
 ### Vacation mode – `settings.vacation_mode`
 
 The `period` state contains the start and end of the vacation period as a JSON string. Use it to define when the heater should enter and leave vacation mode. Enter the dates in local time using the format `DD.MM.YYYY HH:mm`:
@@ -346,6 +343,20 @@ The `period` state contains the start and end of the vacation period as a JSON s
 ```
 
 Either date can be `null` when it is not required. When both dates are set, the end must be later than the start. To clear both dates, write `true` to `settings.vacation_mode.reset`. The reset state returns to `false` after the command.
+
+### Weekly program – `settings.weekly_program`
+
+The read-only `active` state indicates whether the weekly program is active. The writable `timers` state contains the switching points as a JSON array. Each entry has a weekday (`Mon`, `Tue`, `Wed`, `Thu`, `Fri`, `Sat` or `Sun`), a time in `HH:mm` format and a type:
+
+```json
+[
+  { "day": "Mon", "time": "06:00", "type": "Comfort" },
+  { "day": "Mon", "time": "22:00", "type": "Sleep" },
+  { "day": "Sat", "time": "08:00", "type": "Normal" }
+]
+```
+
+The accepted types are `AlwaysHeating`, `Away`, `Comfort`, `Normal`, `Off` and `Sleep`. Up to 84 switching points (12 per day) are supported. A weekday/time combination must be unique. Writing the array replaces the weekly program; write `[]` to clear it. To activate the schedule on the heater, select **`Weekly program`** as the operating mode.
 
 ### Device status – `status`
 
