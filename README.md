@@ -187,12 +187,6 @@ millheater.0
     │   ├── host
     │   └── name
     ├── settings
-    │   ├── additional_mode                 (Wi-Fi socket)
-    │   ├── child_lock
-    │   ├── commercial_lock
-    │   ├── controller_type                 (panel/storage heater)
-    │   ├── heating_level_percentage        (oil heater)
-    │   ├── limited_heating_power           (panel heater)
     │   ├── non_repeatable_timers
     │   │   ├── active
     │   │   └── timers
@@ -209,18 +203,24 @@ millheater.0
     │   │   ├── ki
     │   │   ├── kp
     │   │   └── windup_limit_percentage
-    │   ├── predictive_heating_type
     │   ├── temperature
     │   │   ├── away
     │   │   ├── comfort
     │   │   └── sleep
-    │   ├── temperature_calibration_offset
     │   ├── vacation_mode
     │   │   ├── period
     │   │   └── reset
-    │   └── weekly_program
-    │       ├── active
-    │       └── timers
+    │   ├── weekly_program
+    │   │   ├── active
+    │   │   └── timers
+    │   ├── additional_mode                 (Wi-Fi socket)
+    │   ├── child_lock
+    │   ├── commercial_lock
+    │   ├── controller_type                 (panel/storage heater)
+    │   ├── heating_level_percentage        (oil heater)
+    │   ├── limited_heating_power           (panel heater)
+    │   ├── predictive_heating_type
+    │   └── temperature_calibration_offset
     ├── status
     │   ├── custom_name
     │   ├── mac_address
@@ -259,25 +259,6 @@ The instance-level state `millheater.0.info.connection` is `true` when at least 
 | `deviceType` | Detected type: `Convection`, `Oil`, `Panel`, `Storage`, `Unknown` or `Wi-Fi Socket` |
 | `host` | Configured IP address or hostname |
 | `name` | Name configured for this device in the adapter |
-
-### General settings – `settings`
-
-| State | Description | Values | Read | Write |
-| --- | --- | --- | :---: | :---: |
-| `additional_mode` | Select an additional operating mode (Wi-Fi socket) | 0–4 | ✓ | ✓ |
-| `child_lock` | Enable or disable the child lock | `true` / `false` | ✓ | ✓ |
-| `commercial_lock` | Enable or disable the commercial lock | `true` / `false` | ✓ | ✓ |
-| `controller_type` | Select the temperature controller (panel/storage heater) | `pid` (PID), `hysteresis_or_slow_pid` (Slow PID) | ✓ | ✓ |
-| `heating_level_percentage` | Set the heating level (oil heater) | 40, 60, 100 % | ✓ | ✓ |
-| `limited_heating_power` | Limit the maximum heating power (panel heater) | 10–100 % | ✓ | ✓ |
-| `predictive_heating_type` | Select predictive heating behaviour | `Off`, `Simple`, `Advanced` | ✓ | ✓ |
-| `temperature_calibration_offset` | Adjust the measured room temperature | -30 to +30 °C | ✓ | ✓ |
-
-Predictive heating determines how the heater prepares for a scheduled temperature change:
-
-- **Off:** The temperature changes at the scheduled time.
-- **Simple:** The heater starts warming up earlier using a fixed lead time per degree.
-- **Advanced:** The heater estimates the required lead time from its learned room behaviour.
 
 ### One-time timers – `settings.non_repeatable_timers`
 
@@ -357,6 +338,25 @@ The read-only `active` state indicates whether the weekly program is active. The
 ```
 
 The accepted types are `AlwaysHeating`, `Away`, `Comfort`, `Normal`, `Off` and `Sleep`. Up to 84 switching points (12 per day) are supported. A weekday/time combination must be unique. Writing the array replaces the weekly program; write `[]` to clear it. To activate the schedule on the heater, select **`Weekly program`** as the operating mode.
+
+### General settings – `settings`
+
+| State | Description | Values | Read | Write |
+| --- | --- | --- | :---: | :---: |
+| `additional_mode` | Select an additional operating mode (Wi-Fi socket) | 0–4 | ✓ | ✓ |
+| `child_lock` | Enable or disable the child lock | `true` / `false` | ✓ | ✓ |
+| `commercial_lock` | Enable or disable the commercial lock | `true` / `false` | ✓ | ✓ |
+| `controller_type` | Select the temperature controller (panel/storage heater) | `pid` (PID), `hysteresis_or_slow_pid` (Slow PID) | ✓ | ✓ |
+| `heating_level_percentage` | Set the heating level (oil heater) | 40, 60, 100 % | ✓ | ✓ |
+| `limited_heating_power` | Limit the maximum heating power (panel heater) | 10–100 % | ✓ | ✓ |
+| `predictive_heating_type` | Select predictive heating behaviour | `Off`, `Simple`, `Advanced` | ✓ | ✓ |
+| `temperature_calibration_offset` | Adjust the measured room temperature | -30 to +30 °C | ✓ | ✓ |
+
+Predictive heating determines how the heater prepares for a scheduled temperature change:
+
+- **Off:** The temperature changes at the scheduled time.
+- **Simple:** The heater starts warming up earlier using a fixed lead time per degree.
+- **Advanced:** The heater estimates the required lead time from its learned room behaviour.
 
 ### Device status – `status`
 
