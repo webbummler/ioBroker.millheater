@@ -150,6 +150,31 @@ const DEVICE_STATES = [
     }
   },
   {
+    id: "control-status.humidity",
+    common: {
+      name: {
+        en: "Relative humidity",
+        de: "Relative Luftfeuchtigkeit",
+        ru: "\u041E\u0442\u043D\u043E\u0441\u0438\u0442\u0435\u043B\u044C\u043D\u0430\u044F \u0432\u043B\u0430\u0436\u043D\u043E\u0441\u0442\u044C",
+        pt: "Humidade relativa",
+        nl: "Relatieve luchtvochtigheid",
+        fr: "Humidit\xE9 relative",
+        it: "Umidit\xE0 relativa",
+        es: "Humedad relativa",
+        pl: "Wilgotno\u015B\u0107 wzgl\u0119dna",
+        uk: "\u0412\u0456\u0434\u043D\u043E\u0441\u043D\u0430 \u0432\u043E\u043B\u043E\u0433\u0456\u0441\u0442\u044C",
+        "zh-cn": "\u76F8\u5BF9\u6E7F\u5EA6"
+      },
+      type: "number",
+      role: "value.humidity",
+      read: true,
+      write: false,
+      unit: "%",
+      min: 0,
+      max: 100
+    }
+  },
+  {
     id: "control-status.connected_to_cloud",
     common: {
       name: {

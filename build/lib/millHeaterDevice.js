@@ -144,6 +144,7 @@ class MillHeaterDevice {
   };
   /** Device types required by model-specific states; all other states are shared by every model. */
   static DEVICE_STATE_TYPES = {
+    "control-status.humidity": ["Wi-Fi Socket" /* WiFiSocket */],
     "settings.additional_mode": ["Wi-Fi Socket" /* WiFiSocket */],
     "settings.controller_type": ["Panel" /* Panel */, "Storage" /* Storage */],
     "settings.heating_level_percentage": ["Oil" /* Oil */],
@@ -929,7 +930,6 @@ class MillHeaterDevice {
       await this.getChildLock(isPolling);
       await this.getCloudCommunication(isPolling);
       await this.getCommercialLock(isPolling);
-      await this.getWeeklyProgram();
       await this.getNonRepeatableTimers(isPolling);
       await this.getOpenWindow(isPolling);
       await this.getPredictiveHeatingType(isPolling);
@@ -1084,6 +1084,16 @@ class MillHeaterDevice {
     const data = await this.callApi("/control-status", skipIfBusy);
     if (!data) {
       return;
+    }
+    if (this.isStateSupported("control-status.humidity")) {
+      const humidity = typeof data.humidity === "number" && Number.isFinite(data.humidity) && data.humidity >= 0 && data.humidity <= 100 ? Math.round(data.humidity * 10) / 10 : void 0;
+      if (humidity !== void 0) {
+        this.setStateChanged("control-status.humidity", humidity);
+      } else {
+        this.adapter.log.debug(
+          `control-status.humidity not updated for ${this.host}: invalid or missing API value.`
+        );
+      }
     }
     const ambientTemperature = typeof data.ambient_temperature === "number" ? Math.round(data.ambient_temperature * 10) / 10 : void 0;
     const connectedToCloud = typeof data.connected_to_cloud === "boolean" ? data.connected_to_cloud : void 0;
