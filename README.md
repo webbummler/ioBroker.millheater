@@ -264,36 +264,6 @@ The instance-level state `millheater.0.info.connection` is `true` when at least 
 
 | State | Description | Values | Read | Write |
 | --- | --- | --- | :---: | :---: |
-| `child_lock` | Enable or disable the child lock | `true` / `false` | ✓ | ✓ |
-| `commercial_lock` | Enable or disable the commercial loc### Current values – `control-status`
-
-| State | Description | Unit | Read | Write |
-| --- | --- | --- | :---: | :---: |
-| `ambient_temperature` | Current room temperature including the calibration offset | °C | ✓ | |
-| `connected_to_cloud` | Whether the heater is currently connected to the Mill cloud | | ✓ | |
-| `control_signal` | Current controller output | % | ✓ | |
-| `current_power` | Current heating power | W | ✓ | |
-| `humidity` | Relative humidity reported by Wi-Fi sockets | % | ✓ | |
-| `lock_active` | Lock status reported by the heater | | ✓ | |
-| `open_window_active_now` | Current open-window detection status | | ✓ | |
-| `operation_mode` | Current operating mode | | ✓ | ✓ |
-| `raw_ambient_temperature` | Room temperature without the calibration offset | °C | ✓ | |
-| `set_temperature` | Current target temperature | °C | ✓ | ✓ |
-| `switched_on` | Whether the heater is switched on | | ✓ | |
-
-### Device information – `info`
-
-| State | Description |
-| --- | --- |
-| `connection` | Connection to the heater's local API; independent of whether the heater is switched on |
-| `deviceType` | Detected type: `Convection`, `Oil`, `Panel`, `Storage`, `Unknown` or `Wi-Fi Socket` |
-| `host` | Configured IP address or hostname |
-| `name` | Name configured for this device in the adapter |
-
-### General settings – `settings`
-
-| State | Description | Values | Read | Write |
-| --- | --- | --- | :---: | :---: |
 | `additional_mode` | Select an additional operating mode (Wi-Fi socket) | 0–4 | ✓ | ✓ |
 | `child_lock` | Enable or disable the child lock | `true` / `false` | ✓ | ✓ |
 | `commercial_lock` | Enable or disable the commercial lock | `true` / `false` | ✓ | ✓ |
@@ -417,7 +387,16 @@ The time-zone offset is entered in whole minutes. It represents the difference b
 
 A heater reboot is required for a change to take effect. Use `system.reboot` to restart the heater control MCU. The adapter does not restart the heater automatically when cloud communication is changed. This setting does **not** disable the local connection between ioBroker and the heater. The actual cloud connection is shown separately in `control-status.connected_to_cloud`.
 
- unchanged.
+## Device manager
+
+Every configured device has a card in the device manager of the admin (tab *Devices*, admin 7.6.20 or newer). The cards are meant for the daily operation only; adding or removing devices and all settings stay in the instance settings and in the object tree.
+
+- **Status line:** reachability (`info.connection`), fault report (`status.operation_key`, shown as a warning when not empty), an on/off toggle, a heating indicator and the open-window state.
+- **On/off:** a click asks for confirmation and writes `control-status.operation_mode`. Switching off sets `Off`; switching on restores the last thermostat mode (`Control individually`, `Weekly program` or `Independent device`), default `Control individually`. The adapter keeps this mode in `native.lastThermostatMode` of the device object, so it survives a restart; the object is only written when the mode changes.
+- **Heating:** derived from `control-status.control_signal` (> 0 % = heating), because `control-status.switched_on` does not reflect the relay of a Wi-Fi socket in thermostat mode.
+- **Values and controls:** room temperature, operation mode (select), target temperature, heating power. The target temperature slider writes `control-status.set_temperature` and is shown in `Control individually` only, because only there the target shown is the temperature the slider sets. In `Off` the device reports 0 °C as set temperature; the card hides the target then.
+
+All controls write the same states as a user or a script (ack = false), so the adapter's validation applies unchanged.
 
 ## vis widgets
 
