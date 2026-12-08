@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "millheater",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "news": {
+      "0.5.0": {
+        "en": "Add weekly program and one-time timer support, controller type selection, storage heater support and Wi-Fi socket humidity.",
+        "de": "Wochenprogramm und einmalige Timer, Auswahl des Reglertyps, Unterstützung für Speicherheizungen und Luftfeuchtigkeit für WLAN-Steckdosen hinzugefügt.",
+        "ru": "Добавлена поддержка недельной программы и одноразовых таймеров, выбор типа регулятора, поддержка накопительных обогревателей и отображение влажности Wi-Fi розеток.",
+        "pt": "Adicionado suporte para programas semanais e temporizadores únicos, seleção do tipo de controlador, aquecedores de acumulação e humidade das tomadas Wi-Fi.",
+        "nl": "Ondersteuning toegevoegd voor weekprogramma's en eenmalige timers, keuze van het regelaarstype, opslagverwarmers en luchtvochtigheid van wifi-stopcontacten.",
+        "fr": "Ajout de la prise en charge des programmes hebdomadaires et des minuteries ponctuelles, du choix du type de régulateur, des radiateurs à accumulation et de l’humidité des prises Wi-Fi.",
+        "it": "Aggiunto il supporto per programmi settimanali e timer singoli, la selezione del tipo di regolatore, i radiatori ad accumulo e l'umidità delle prese Wi-Fi.",
+        "es": "Se añade compatibilidad con programas semanales y temporizadores únicos, selección del tipo de controlador, calefactores de acumulación y humedad de los enchufes Wi-Fi.",
+        "pl": "Dodano obsługę programów tygodniowych i jednorazowych timerów, wybór typu regulatora, grzejników akumulacyjnych oraz odczyt wilgotności z gniazdek Wi-Fi.",
+        "uk": "Додано підтримку тижневих програм і одноразових таймерів, вибір типу регулятора, акумуляційних обігрівачів і відображення вологості Wi-Fi розеток.",
+        "zh-cn": "新增每周计划和一次性定时器支持、控制器类型选择、蓄热式加热器支持以及 Wi-Fi 插座湿度显示。"
+      },
       "0.4.0": {
         "en": "(@SmarthomeElektroniker) Add VIS-1 widgets (Set Millheater) and ready-made views.",
         "de": "(@SmarthomeElektroniker) VIS-1-Widgets (Set Millheater) und fertige Views.",
