@@ -99,6 +99,10 @@ The adapter supports the following Mill Generation 3 device types:
 
 The adapter detects the device type from information reported by the Mill API and provides the corresponding device-specific settings where applicable.
 
+### Convection heaters
+
+Convection heaters provide the common temperature, status and settings supported by the device. They do not have the additional oil, panel or socket controls listed above.
+
 ### Oil heaters
 
 Oil heaters provide the writable state `settings.heating_level_percentage`:
@@ -124,10 +128,6 @@ Storage heaters also provide `settings.controller_type` to select **PID** or **S
 ### Wi-Fi sockets
 
 Wi-Fi sockets provide the writable state `settings.additional_mode`. It accepts integer values from `0` to `4` and selects one of the additional socket modes supported by the device. The read-only state `control-status.humidity` reports the relative humidity measured by the socket, in percent.
-
-### Convection heaters
-
-Convection heaters provide the common temperature, status and settings supported by the device. They do not have the additional oil, panel or socket controls listed above.
 
 ## Operating modes and temperature
 
