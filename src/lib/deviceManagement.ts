@@ -110,6 +110,7 @@ const MODEL_KEYWORDS: ReadonlyArray<[string, HeatingSource]> = [
 const DEVICE_TYPE_SOURCES: Partial<Record<string, HeatingSource>> = {
 	Oil: "power",
 	Panel: "controlSignal",
+	Storage: "controlSignal",
 	"Wi-Fi Socket": "controlSignalOrPower",
 	Convection: "controlSignalOrPower",
 };
