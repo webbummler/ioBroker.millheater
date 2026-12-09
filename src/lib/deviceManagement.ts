@@ -559,7 +559,7 @@ export class MillDeviceManagement extends DeviceManagement {
 		if (!(await context.showConfirmation(text))) {
 			return { refresh: "none" };
 		}
-		await this.adapter.setForeignStateAsync(`${base}.${S.operationMode}`, target, false);
+		this.adapter.setForeignState(`${base}.${S.operationMode}`, target, false);
 		// the indicator follows the operation mode by itself, the card needs no reload
 		return { refresh: "none" };
 	}
