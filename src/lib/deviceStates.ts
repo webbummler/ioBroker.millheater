@@ -717,7 +717,7 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 				"zh-cn": "预期温度上升时间",
 			},
 			type: "number",
-			role: "value",
+			role: "value.interval",
 			read: true,
 			write: true,
 			unit: "s",
