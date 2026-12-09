@@ -42,7 +42,7 @@
         childLock: 'settings.child_lock',
         humidity: 'control-status.humidity',
     };
-    var KINDS = { 'Wi-Fi Socket': 'socket', Panel: 'panel', Oil: 'oil', Convection: 'convection' };
+    var KINDS = { 'Wi-Fi Socket': 'socket', Panel: 'panel', Storage: 'storage', Oil: 'oil', Convection: 'convection' };
     var SVGNS = 'http://www.w3.org/2000/svg';
 
     var b = {
@@ -204,8 +204,10 @@
         program: function (d) {
             var list = [];
             try {
-                // millheater has no weekly program data point yet; the band then shows the mode of the day
-                list = d.has('settings.weekly_program') ? JSON.parse(d.val('settings.weekly_program') || '[]') : [];
+                // The weekly-program channel contains the timers state; the band falls back to the mode of the day when it is unavailable.
+                list = d.has('settings.weekly_program.timers')
+                    ? JSON.parse(d.val('settings.weekly_program.timers') || '[]')
+                    : [];
             } catch (e) {
                 list = [];
             }
@@ -330,13 +332,29 @@
             vis.setValue(d.oid(ID.target), v);
         },
 
-        /** Heating derived from the control signal (switched_on is false for a Wi-Fi socket in thermostat mode) */
+        /** Heating source per device type, matching the Device Manager. */
         heatingText: function (d) {
-            var sig = Number(d.val(ID.signal));
-            if (isNaN(sig) || d.val(ID.signal) === null) {
+            var kind = String(d.val(ID.deviceType) || '');
+            var signalValue = d.val(ID.signal);
+            var signal = Number(signalValue);
+            var hasSignal = d.has(ID.signal) && signalValue !== null && signalValue !== undefined && isFinite(signal);
+
+            // Oil heaters report the requested power, not actual heating, as control_signal.
+            // Wi-Fi sockets and convection heaters can fall back to current_power if no control signal is available.
+            var usePower = kind === 'Oil' || ((kind === 'Wi-Fi Socket' || kind === 'Convection') && !hasSignal);
+            if (usePower) {
+                var powerValue = d.val(ID.power);
+                var power = Number(powerValue);
+                if (!d.has(ID.power) || powerValue === null || powerValue === undefined || !isFinite(power)) {
+                    return '–';
+                }
+                return power > 0 ? b.t('yes') : b.t('no');
+            }
+
+            if (!hasSignal) {
                 return '–';
             }
-            return sig > 0 ? b.t('yes') + ' (' + b.num(sig, 0) + ' %)' : b.t('no');
+            return signal > 0 ? b.t('yes') + ' (' + b.num(signal, 0) + ' %)' : b.t('no');
         },
 
         isOn: function (d) {
