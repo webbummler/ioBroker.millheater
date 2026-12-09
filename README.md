@@ -458,6 +458,9 @@ The adapter communicates directly with Mill devices through their local HTTP API
 The availability of individual functions depends on the heater type and firmware.
 
 ## Changelog
+### **WORK IN PROGRESS**
+- (@webbummler) Update project dependencies.
+
 ### 0.5.0
 - (@webbummler) Add storage heater support and selectable PID or Slow PID temperature control for panel and storage heaters.
 - (@webbummler) Add support for reading and editing weekly programs and one-time timers.
