@@ -668,7 +668,7 @@ export class MillHeaterDevice {
 		await this.updateSlowData();
 		this.isInitialized = true;
 		this.startPolling();
-		this.adapter.log.info(`Mill device ${this.userDefinedName} (${this.deviceId} initialized at ${this.host}.`);
+		this.adapter.log.info(`Mill device ${this.userDefinedName} (${this.deviceId}) initialized at ${this.host}.`);
 	}
 
 	private scheduleDiscoveryRetry(): void {
@@ -737,7 +737,7 @@ export class MillHeaterDevice {
 		if (this.apiConnected !== false) {
 			this.updateApiConnectionState(false);
 		}
-		this.adapter.log.error(`Mill device ${this.userDefinedName} ${this.host}) disabled: ${reason}`);
+		this.adapter.log.error(`Mill device ${this.userDefinedName} (${this.host}) disabled: ${reason}`);
 	}
 
 	private updateInfoStates(): void {
