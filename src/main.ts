@@ -356,15 +356,6 @@ class Millheater extends utils.Adapter {
 	}
 
 	/**
-	 * Remove the oldest historical device trees if the configured limit would be exceeded.
-	 *
-	 * Must be called while holding deviceTreeCleanupMutex.
-	 *
-	 * @param deviceIds - Existing MAC-based device IDs.
-	 * @param additionalTrees - Number of additional trees that need capacity.
-	 * @returns Number of deleted device trees.
-	 */
-	/**
 	 * Remove the oldest eligible historical device trees if the configured limit would be exceeded.
 	 *
 	 * Without an owner host, only trees belonging to hosts that are no longer configured are eligible.
