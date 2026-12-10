@@ -7,6 +7,7 @@ import {
 	readHeatingLevelPercentage,
 	TIMEZONE_OFFSET_NOT_SET,
 	TimezoneOffsetSupport,
+	type HeaterStatus,
 	type MillHeaterDeviceCallbacks,
 } from "./millHeaterDevice";
 
@@ -15,6 +16,21 @@ interface DeviceInternals {
 	deviceId: string | undefined;
 	loadThermostatMode: () => Promise<void>;
 	rememberThermostatMode: (mode: string) => void;
+}
+
+/** Private members used by the initialization retry tests. */
+interface InitializationInternals {
+	getStatus: () => Promise<HeaterStatus | undefined>;
+	updateFastData: () => Promise<void>;
+	updateSlowData: () => Promise<void>;
+	startPolling: () => void;
+	tryInitialize: () => Promise<void>;
+	acceptMacAddress: (macAddress: string) => Promise<boolean>;
+	isInitialized: boolean;
+	apiRequestsPaused: boolean;
+	discoveryRetryTimer: NodeJS.Timeout | undefined;
+	deviceId: string | undefined;
+	isObjectsCreated: boolean;
 }
 
 /** Private members used by the time-zone tests. */
@@ -261,5 +277,125 @@ describe("readHeatingLevelPercentage", () => {
 		assert.equal(readHeatingLevelPercentage({ status: "ok", heating_level_percentage: 40 }), 40);
 		assert.equal(readHeatingLevelPercentage({ status: "ok" }), undefined);
 		assert.equal(readHeatingLevelPercentage({ status: "ok", value: "100" }), undefined);
+	});
+});
+
+describe("MillHeaterDevice initialization recovery", () => {
+	function createInitializationDevice(options?: {
+		createObjects?: () => Promise<void>;
+		setTimeout?: (callback: () => void) => NodeJS.Timeout;
+	}): {
+		device: MillHeaterDevice;
+		internals: InitializationInternals;
+	} {
+		const adapter = {
+			log: { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined },
+			getObjectAsync: async () => ({
+				_id: "aabbccddeeff",
+				type: "device",
+				common: {},
+				native: {},
+			}),
+			extendObject: async () => ({ id: "aabbccddeeff" }),
+			setStateChanged: async () => ({ id: "aabbccddeeff.info.connection", notChanged: false }),
+			setTimeout: options?.setTimeout ?? ((callback: () => void) => setTimeout(callback, 10)),
+			clearTimeout: (timer: NodeJS.Timeout) => clearTimeout(timer),
+		} as unknown as ioBroker.Adapter;
+		const callbacks: MillHeaterDeviceCallbacks = {
+			onIdentified: async () => true,
+			createObjects: options?.createObjects ?? (async () => undefined),
+			onConnectionChanged: () => undefined,
+		};
+		const device = new MillHeaterDevice(
+			adapter,
+			{ host: "192.168.1.2", pollWhenOff: true },
+			callbacks,
+			5,
+			10,
+			60,
+		);
+		const internals = device as unknown as InitializationInternals;
+		return { device, internals };
+	}
+
+	it("retries initialization after an unexpected setup error", async () => {
+		let createAttempts = 0;
+		const scheduledCallbacks: Array<() => void> = [];
+		const { internals } = createInitializationDevice({
+			createObjects: async () => {
+				createAttempts++;
+				if (createAttempts === 1) {
+					throw new Error("temporary object database failure");
+				}
+			},
+			setTimeout: callback => {
+				scheduledCallbacks.push(callback);
+				return setTimeout(() => undefined, 60_000);
+			},
+		});
+		internals.getStatus = async () => ({
+			modelName: "generic",
+			customName: "Test heater",
+			version: "1.0.0",
+			operationKey: "test",
+			macAddress: "AA:BB:CC:DD:EE:FF",
+		});
+		internals.updateFastData = async () => undefined;
+		internals.updateSlowData = async () => undefined;
+		internals.startPolling = () => undefined;
+
+		await internals.tryInitialize();
+
+		assert.equal(internals.isInitialized, false);
+		assert.equal(createAttempts, 1);
+		assert.equal(scheduledCallbacks.length, 1, "A failed first initialization must schedule a retry.");
+
+		// The scheduled callback starts the next attempt. The test-specific callback is executed
+		// synchronously and the async initialization is allowed to finish before asserting the result.
+		scheduledCallbacks.shift()?.();
+		for (let attempt = 0; attempt < 20 && !internals.isInitialized; attempt++) {
+			await new Promise(resolve => setTimeout(resolve, 10));
+		}
+
+		assert.equal(createAttempts, 2);
+		assert.equal(internals.isInitialized, true, "The second initialization attempt must succeed.");
+	});
+
+	it("resumes API requests when a MAC-change setup step fails", async () => {
+		const adapter = {
+			log: { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined },
+			getObjectAsync: async () => ({
+				_id: "aabbccddeeff",
+				type: "device",
+				common: {},
+				native: {},
+			}),
+			extendObject: async () => ({ id: "aabbccddeeff" }),
+			setStateChanged: async () => ({ id: "aabbccddeeff.info.connection", notChanged: false }),
+		} as unknown as ioBroker.Adapter);
+		const callbacks: MillHeaterDeviceCallbacks = {
+			onIdentified: async target => {
+				await target.pauseApiRequests();
+				return true;
+			},
+			createObjects: async () => {
+				throw new Error("temporary object creation failure");
+			},
+			onConnectionChanged: () => undefined,
+		};
+		const device = new MillHeaterDevice(
+			adapter,
+			{ host: "192.168.1.2", pollWhenOff: true },
+			callbacks,
+			5,
+			10,
+			60,
+		);
+		const internals = device as unknown as InitializationInternals;
+		internals.deviceId = "aabbccddeeff";
+		internals.isObjectsCreated = true;
+
+		await assert.rejects(internals.acceptMacAddress("00:11:22:33:44:55"), /temporary object creation failure/);
+		assert.equal(internals.apiRequestsPaused, false, "API requests must resume even when object creation fails.");
 	});
 });

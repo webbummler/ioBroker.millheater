@@ -658,17 +658,25 @@ export class MillHeaterDevice {
 			return;
 		}
 
-		const status = await this.getStatus();
-		if (!status || !(await this.processStatus(status))) {
-			this.scheduleDiscoveryRetry();
-			return;
-		}
+		try {
+			const status = await this.getStatus();
+			if (!status || !(await this.processStatus(status))) {
+				this.scheduleDiscoveryRetry();
+				return;
+			}
 
-		await this.updateFastData();
-		await this.updateSlowData();
-		this.isInitialized = true;
-		this.startPolling();
-		this.adapter.log.info(`Mill device ${this.userDefinedName} (${this.deviceId}) initialized at ${this.host}.`);
+			await this.updateFastData();
+			await this.updateSlowData();
+			this.isInitialized = true;
+			this.startPolling();
+			this.adapter.log.info(`Mill device ${this.userDefinedName} (${this.deviceId}) initialized at ${this.host}.`);
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			this.adapter.log.error(
+				`Device initialization failed for ${this.userDefinedName} (${this.host}): ${sanitizeLogMessage(message)}`,
+			);
+			this.scheduleDiscoveryRetry();
+		}
 	}
 
 	private scheduleDiscoveryRetry(): void {
@@ -700,35 +708,43 @@ export class MillHeaterDevice {
 		}
 
 		const previousDeviceId = this.deviceId;
-		const accepted = await this.callbacks.onIdentified(this, newDeviceId, previousDeviceId);
-		if (!accepted) {
-			this.disable(
-				`MAC address ${sanitizeLogMessage(macAddress)} is already assigned to another configured device.`,
+		const identityChanged = previousDeviceId !== undefined && previousDeviceId !== newDeviceId;
+
+		try {
+			const accepted = await this.callbacks.onIdentified(this, newDeviceId, previousDeviceId);
+			if (!accepted) {
+				this.disable(
+					`MAC address ${sanitizeLogMessage(macAddress)} is already assigned to another configured device.`,
+				);
+				return false;
+			}
+
+			// Discard cached settings belonging to the previous physical device.
+			if (identityChanged) {
+				this.openWindowSettings = undefined;
+				this.pidParameters = undefined;
+			}
+
+			this.deviceId = newDeviceId;
+			// The new MAC needs its own object tree, which is only considered created after successful setup.
+			this.isObjectsCreated = false;
+			await this.callbacks.createObjects(this);
+			this.isObjectsCreated = true;
+			await this.loadThermostatMode();
+
+			this.adapter.log.info(
+				identityChanged
+					? `Mill device at ${this.host} changed MAC address: ${previousDeviceId} -> ${newDeviceId}.`
+					: `Mill device ${this.userDefinedName} identified with MAC address ${sanitizeLogMessage(macAddress)}.`,
 			);
-			return false;
+			return true;
+		} finally {
+			// onIdentified() pauses requests for a MAC change. Always release that pause,
+			// including when registration, object creation or loading the saved mode fails.
+			if (identityChanged) {
+				this.resumeApiRequests();
+			}
 		}
-		// Discard cached settings belonging to the previous physical device.
-		if (previousDeviceId && previousDeviceId !== newDeviceId) {
-			this.openWindowSettings = undefined;
-			this.pidParameters = undefined;
-		}
-
-		this.deviceId = newDeviceId;
-		// The new MAC needs its own object tree, which is only considered created after successful setup.
-		this.isObjectsCreated = false;
-		await this.callbacks.createObjects(this);
-		this.isObjectsCreated = true;
-		await this.loadThermostatMode();
-
-		// Resume API requests after the device identity and object tree are ready.
-		this.resumeApiRequests();
-
-		this.adapter.log.info(
-			previousDeviceId && previousDeviceId !== newDeviceId
-				? `Mill device at ${this.host} changed MAC address: ${previousDeviceId} -> ${newDeviceId}.`
-				: `Mill device ${this.userDefinedName} identified with MAC address ${sanitizeLogMessage(macAddress)}.`,
-		);
-		return true;
 	}
 
 	private disable(reason: string): void {
