@@ -4741,11 +4741,7 @@ tests.integration(path.join(__dirname, ".."), {
 					await harness.states.setStateAsync(stateId, { val: newValue, ack: false });
 					const writeRequest = await writePromise;
 					assert.deepStrictEqual(writeRequest.body, { timezone_offset: newValue });
-					await mock.waitForRequest(
-						"GET",
-						"/timezone-offset",
-						mock.requests.indexOf(writeRequest) + 1,
-					);
+					await mock.waitForRequest("GET", "/timezone-offset", mock.requests.indexOf(writeRequest) + 1);
 					await waitForState(harness, stateId, state => state.ack === true && state.val === previousValue);
 				} finally {
 					failPostPaths.splice(failPostPaths.indexOf("/timezone-offset"), 1);
