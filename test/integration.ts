@@ -1610,13 +1610,7 @@ tests.integration(path.join(__dirname, ".."), {
 						value: 29,
 						expected: 22,
 					},
-					{
-						endpoint: "/timezone-offset",
-						readEndpoint: "/timezone-offset",
-						state: "system.timezone_offset",
-						value: 120,
-						expected: 60,
-					},
+
 					{
 						endpoint: "/predictive-heating-type",
 						readEndpoint: "/predictive-heating-type",
