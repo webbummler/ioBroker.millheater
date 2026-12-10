@@ -330,7 +330,7 @@ describe("MillHeaterDevice initialization recovery", () => {
 			},
 			setTimeout: callback => {
 				scheduledCallbacks.push(callback);
-				return setTimeout(() => undefined, 60_000);
+				return {} as NodeJS.Timeout;
 			},
 		});
 		internals.getStatus = async () => ({
