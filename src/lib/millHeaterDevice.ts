@@ -669,7 +669,9 @@ export class MillHeaterDevice {
 			await this.updateSlowData();
 			this.isInitialized = true;
 			this.startPolling();
-			this.adapter.log.info(`Mill device ${this.userDefinedName} (${this.deviceId}) initialized at ${this.host}.`);
+			this.adapter.log.info(
+				`Mill device ${this.userDefinedName} (${this.deviceId}) initialized at ${this.host}.`,
+				);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			this.adapter.log.error(
