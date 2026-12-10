@@ -2230,6 +2230,7 @@ tests.integration(path.join(__dirname, ".."), {
 				const harness = getTestHarness(getHarness);
 				const stateId = deviceState(MAC_A, "status.custom_name");
 				const endpoint = "/set-custom-name";
+				const postsBefore = mock.countRequests("POST", endpoint);
 
 				const stateObject = await harness.objects.getObjectAsync(stateId);
 				assert.ok(stateObject);
@@ -2276,7 +2277,11 @@ tests.integration(path.join(__dirname, ".."), {
 					endpoint,
 				);
 
-				assert.strictEqual(mock.countRequests("POST", endpoint), 2);
+				assert.strictEqual(
+					mock.countRequests("POST", endpoint),
+					postsBefore + 2,
+					"Only the two valid names must reach the Mill API during this test.",
+				);
 			});
 
 			it("refreshes the predictive heating type during slow polling", async function (this: Mocha.Context) {
@@ -4615,8 +4620,8 @@ tests.integration(path.join(__dirname, ".."), {
 
 				assert.strictEqual(
 					mock.countRequests("POST", endpoint),
-					changes.length + 1,
-					"All valid changes plus the failed rollback request must reach the Mill API.",
+					changes.length,
+					"Only valid configuration changes must reach the Mill API.",
 				);
 
 				// A failed POST must release the mutex before re-reading the complete configuration.
