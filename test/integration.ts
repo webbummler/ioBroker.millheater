@@ -1635,11 +1635,7 @@ tests.integration(path.join(__dirname, ".."), {
 					try {
 						await harness.states.setStateAsync(stateId, { val: testCase.value, ack: false });
 						const postRequest = await postPromise;
-						await mock.waitForRequest(
-							"GET",
-							testCase.readEndpoint,
-							mock.requests.indexOf(postRequest) + 1,
-						);
+						await mock.waitForRequest("GET", testCase.readEndpoint, mock.requests.indexOf(postRequest) + 1);
 						await waitForState(
 							harness,
 							stateId,
@@ -2415,11 +2411,7 @@ tests.integration(path.join(__dirname, ".."), {
 				try {
 					await harness.states.setStateAsync(oilStateId, { val: 60, ack: false });
 					const oilWriteRequest = await oilWritePromise;
-					await mock.waitForRequest(
-						"GET",
-						"/oil-heater-power",
-						mock.requests.indexOf(oilWriteRequest) + 1,
-					);
+					await mock.waitForRequest("GET", "/oil-heater-power", mock.requests.indexOf(oilWriteRequest) + 1);
 					await waitForState(harness, oilStateId, state => state.ack === true && state.val === 100);
 				} finally {
 					failPostPaths.splice(failPostPaths.indexOf("/oil-heater-power"), 1);
