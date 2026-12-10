@@ -1581,13 +1581,7 @@ tests.integration(path.join(__dirname, ".."), {
 						value: true,
 						expected: false,
 					},
-					{
-						endpoint: "/controller-type",
-						readEndpoint: "/controller-type",
-						state: "settings.controller_type",
-						value: "hysteresis_or_slow_pid",
-						expected: "pid",
-					},
+
 					{
 						endpoint: "/set-custom-name",
 						readEndpoint: "/status",

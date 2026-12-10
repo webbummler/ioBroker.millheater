@@ -2007,7 +2007,10 @@ export class MillHeaterDevice {
 			this.adapter.log.error(
 				`Failed to set custom name for ${this.userDefinedName} to "${sanitizeLogMessage(value)}".`,
 			);
-			await this.updateSlowData();
+			const status = await this.getStatus();
+			if (status) {
+				this.writeStatus(status);
+			}
 			return;
 		}
 		this.setStateChanged("status.custom_name", value.trim());
@@ -2348,7 +2351,7 @@ export class MillHeaterDevice {
 			this.adapter.log.error(
 				`Failed to set operation mode for ${this.userDefinedName} to "${sanitizeLogMessage(value)}".`,
 			);
-			await this.updateFastData();
+			await this.getControlStatus();
 			return;
 		}
 		this.setStateChanged("control-status.operation_mode", value);
@@ -2411,7 +2414,7 @@ export class MillHeaterDevice {
 		const data = await this.callApi("/set-temperature", false, "POST", { type: "Normal", value });
 		if (!data) {
 			this.adapter.log.error(`Failed to set temperature for ${this.userDefinedName} to ${value} °C.`);
-			await this.updateFastData();
+			await this.getControlStatus();
 			return;
 		}
 		this.setStateChanged("control-status.set_temperature", value);
