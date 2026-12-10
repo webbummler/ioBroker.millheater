@@ -2747,11 +2747,7 @@ tests.integration(path.join(__dirname, ".."), {
 					await harness.states.setStateAsync(additionalModeStateId, { val: 2, ack: false });
 					await additionalModeWrite;
 					await additionalModeRead;
-					await waitForState(
-						harness,
-						additionalModeStateId,
-						state => state.ack === true && state.val === 4,
-					);
+					await waitForState(harness, additionalModeStateId, state => state.ack === true && state.val === 4);
 				} finally {
 					failPostPaths.splice(failPostPaths.indexOf("/additional-socket-mode"), 1);
 				}
@@ -5062,7 +5058,6 @@ tests.integration(path.join(__dirname, ".."), {
 					}
 				}
 			});
-
 		});
 		suite("30 - Cloud communication", getHarness => {
 			let server: http.Server | undefined;
