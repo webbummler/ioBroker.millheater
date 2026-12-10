@@ -1,0 +1,35 @@
+import * as assert from "node:assert/strict";
+import { isValidNumber } from "./utils";
+
+describe("isValidNumber", () => {
+	it("accepts finite integers and fractional numbers by default", () => {
+		assert.equal(isValidNumber(0), true);
+		assert.equal(isValidNumber(-12), true);
+		assert.equal(isValidNumber(1.25), true);
+	});
+
+	it("rejects non-numeric and non-finite values", () => {
+		for (const value of [NaN, Infinity, -Infinity, "12", null, undefined, {}]) {
+			assert.equal(isValidNumber(value), false, `Expected ${String(value)} to be rejected.`);
+		}
+	});
+
+	it("applies inclusive minimum and maximum bounds", () => {
+		assert.equal(isValidNumber(5, { min: 5, max: 10 }), true);
+		assert.equal(isValidNumber(10, { min: 5, max: 10 }), true);
+		assert.equal(isValidNumber(4.99, { min: 5 }), false);
+		assert.equal(isValidNumber(10.01, { max: 10 }), false);
+	});
+
+	it("can require integer values", () => {
+		assert.equal(isValidNumber(5, { integer: true }), true);
+		assert.equal(isValidNumber(5.5, { integer: true }), false);
+		assert.equal(isValidNumber(5.5, { integer: false }), true);
+	});
+
+	it("combines integer and range constraints", () => {
+		assert.equal(isValidNumber(4, { integer: true, min: 0, max: 4 }), true);
+		assert.equal(isValidNumber(4.5, { integer: true, min: 0, max: 4 }), false);
+		assert.equal(isValidNumber(5, { integer: true, min: 0, max: 4 }), false);
+	});
+});
