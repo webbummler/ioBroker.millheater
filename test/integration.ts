@@ -1560,17 +1560,83 @@ tests.integration(path.join(__dirname, ".."), {
 					value: ioBroker.StateValue;
 					expected: ioBroker.StateValue;
 				}> = [
-					{ endpoint: "/child-lock", readEndpoint: "/child-lock", state: "settings.child_lock", value: true, expected: false },
-					{ endpoint: "/cloud-communication", readEndpoint: "/cloud-communication", state: "system.cloud_communication", value: false, expected: true },
-					{ endpoint: "/commercial-lock", readEndpoint: "/commercial-lock", state: "settings.commercial_lock", value: true, expected: false },
-					{ endpoint: "/controller-type", readEndpoint: "/controller-type", state: "settings.controller_type", value: "hysteresis_or_slow_pid", expected: "pid" },
-					{ endpoint: "/set-custom-name", readEndpoint: "/status", state: "status.custom_name", value: "Changed name", expected: "Test Heater" },
-					{ endpoint: "/operation-mode", readEndpoint: "/control-status", state: "control-status.operation_mode", value: "Control individually", expected: "Independent device" },
-					{ endpoint: "/set-temperature", readEndpoint: "/control-status", state: "control-status.set_temperature", value: 27, expected: 22 },
-					{ endpoint: "/set-temperature", readEndpoint: "/set-temperature", state: "settings.temperature.comfort", value: 29, expected: 22 },
-					{ endpoint: "/timezone-offset", readEndpoint: "/timezone-offset", state: "system.timezone_offset", value: 120, expected: 60 },
-					{ endpoint: "/predictive-heating-type", readEndpoint: "/predictive-heating-type", state: "settings.predictive_heating_type", value: "Advanced", expected: "Off" },
-					{ endpoint: "/temperature-calibration-offset", readEndpoint: "/temperature-calibration-offset", state: "settings.temperature_calibration_offset", value: 9, expected: 2 },
+					{
+						endpoint: "/child-lock",
+						readEndpoint: "/child-lock",
+						state: "settings.child_lock",
+						value: true,
+						expected: false,
+					},
+					{
+						endpoint: "/cloud-communication",
+						readEndpoint: "/cloud-communication",
+						state: "system.cloud_communication",
+						value: false,
+						expected: true,
+					},
+					{
+						endpoint: "/commercial-lock",
+						readEndpoint: "/commercial-lock",
+						state: "settings.commercial_lock",
+						value: true,
+						expected: false,
+					},
+					{
+						endpoint: "/controller-type",
+						readEndpoint: "/controller-type",
+						state: "settings.controller_type",
+						value: "hysteresis_or_slow_pid",
+						expected: "pid",
+					},
+					{
+						endpoint: "/set-custom-name",
+						readEndpoint: "/status",
+						state: "status.custom_name",
+						value: "Changed name",
+						expected: "Test Heater",
+					},
+					{
+						endpoint: "/operation-mode",
+						readEndpoint: "/control-status",
+						state: "control-status.operation_mode",
+						value: "Control individually",
+						expected: "Independent device",
+					},
+					{
+						endpoint: "/set-temperature",
+						readEndpoint: "/control-status",
+						state: "control-status.set_temperature",
+						value: 27,
+						expected: 22,
+					},
+					{
+						endpoint: "/set-temperature",
+						readEndpoint: "/set-temperature",
+						state: "settings.temperature.comfort",
+						value: 29,
+						expected: 22,
+					},
+					{
+						endpoint: "/timezone-offset",
+						readEndpoint: "/timezone-offset",
+						state: "system.timezone_offset",
+						value: 120,
+						expected: 60,
+					},
+					{
+						endpoint: "/predictive-heating-type",
+						readEndpoint: "/predictive-heating-type",
+						state: "settings.predictive_heating_type",
+						value: "Advanced",
+						expected: "Off",
+					},
+					{
+						endpoint: "/temperature-calibration-offset",
+						readEndpoint: "/temperature-calibration-offset",
+						state: "settings.temperature_calibration_offset",
+						value: 9,
+						expected: 2,
+					},
 				];
 
 				for (const testCase of cases) {
@@ -1600,16 +1666,16 @@ tests.integration(path.join(__dirname, ".."), {
 				const postPromise = mock.waitForRequest("POST", "/child-lock", requestOffset);
 				const readPromise = mock.waitForRequest("GET", "/child-lock", requestOffset + 1);
 				try {
-					await harness.states.setStateAsync(deviceState(MAC_A, "settings.child_lock"), { val: true, ack: false });
+					await harness.states.setStateAsync(deviceState(MAC_A, "settings.child_lock"), {
+						val: true,
+						ack: false,
+					});
 					await postPromise;
 					await readPromise;
 					const state = await harness.states.getStateAsync(deviceState(MAC_A, "settings.child_lock"));
 					assert.strictEqual(state?.val, true);
 					assert.strictEqual(state?.ack, false);
-					assert.ok(
-						harness.hasLog(/HTTP 500/, "error"),
-						"A failed recovery GET must be logged.",
-					);
+					assert.ok(harness.hasLog(/HTTP 500/, "error"), "A failed recovery GET must be logged.");
 				} finally {
 					failPostPaths.splice(failPostPaths.indexOf("/child-lock"), 1);
 					failGetPaths.splice(failGetPaths.indexOf("/child-lock"), 1);
