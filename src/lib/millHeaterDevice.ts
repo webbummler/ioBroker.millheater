@@ -2573,7 +2573,7 @@ export class MillHeaterDevice {
 			return;
 		}
 
-		//max 12 switching points per day, 7 days a week = 84
+		// Limit the weekly program to 84 switching points (7 days × an estimated average of 12 per day).
 		if (parsed.length > 84) {
 			await rejectValue("maximum of 84 switching points allowed");
 			return;
