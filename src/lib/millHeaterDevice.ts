@@ -2002,13 +2002,10 @@ export class MillHeaterDevice {
 				return;
 			}
 		} else {
-			if (!isValidNumber(value)) {
-				this.adapter.log.warn(`Invalid value for ${stateId}: expected a number.`);
-				return;
-			}
-
-			if (isIntegerSetting && !Number.isInteger(value)) {
-				this.adapter.log.warn(`Invalid value for ${stateId}: expected an integer.`);
+			if (!isValidNumber(value, { integer: isIntegerSetting })) {
+				this.adapter.log.warn(
+					`Invalid value for ${stateId}: expected a ${isIntegerSetting ? "finite integer" : "finite number"}.`,
+				);
 				return;
 			}
 		}
