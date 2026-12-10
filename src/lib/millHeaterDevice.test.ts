@@ -431,5 +431,4 @@ describe("MillHeaterDevice initialization recovery", () => {
 		assert.equal(internals.isObjectsCreated, true);
 		assert.equal(internals.isInitialized, true);
 	});
-
 });
