@@ -4729,6 +4729,13 @@ tests.integration(path.join(__dirname, ".."), {
 				this.timeout(15000);
 				const harness = getTestHarness(getHarness);
 				const stateId = deviceState(MAC_A, "system.timezone_offset");
+
+				// An invalid write intentionally remains unacknowledged. Refresh from the API
+				// before taking the previous value for this independent failed-write test.
+				const refreshPromise = mock.waitForRequest("GET", "/timezone-offset", mock.requests.length);
+				await refreshPromise;
+				await waitForState(harness, stateId, state => state.ack === true && state.val === 65);
+
 				const previousState = await harness.states.getStateAsync(stateId);
 				assert.ok(previousState && typeof previousState.val === "number");
 				const previousValue = previousState.val;
