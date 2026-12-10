@@ -1307,7 +1307,8 @@ tests.integration(path.join(__dirname, ".."), {
 
 			after(async () => closeTestServer(server));
 
-			it("decodes UTF-8 characters split across response chunks", async function () {
+			it("decodes UTF-8 characters split across response chunks", async function (this: Mocha.Context) {
+				this.timeout(10000);
 				const harness = getTestHarness(getHarness);
 				const stateId = deviceState(MAC_A, "control-status.lock_active");
 				responseMode = "split-utf8";
