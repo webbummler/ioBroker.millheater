@@ -4375,6 +4375,7 @@ tests.integration(path.join(__dirname, ".."), {
 		suite("27 - Open window", getHarness => {
 			let server: http.Server | undefined;
 			let mock: TrackedServer;
+			const failPostPaths: string[] = [];
 
 			const initialSettings = {
 				enabled: true,
@@ -4392,6 +4393,7 @@ tests.integration(path.join(__dirname, ".."), {
 				const harness = getTestHarness(getHarness);
 
 				mock = createDeviceMock({
+					failPostPaths,
 					macAddress: MAC_A,
 					modelName: "generic",
 					openWindow: {
@@ -4571,9 +4573,25 @@ tests.integration(path.join(__dirname, ".."), {
 
 				assert.strictEqual(
 					mock.countRequests("POST", endpoint),
-					changes.length,
-					"Only valid configuration changes must reach the Mill API.",
+					changes.length + 1,
+					"All valid changes plus the failed rollback request must reach the Mill API.",
 				);
+
+				// A failed POST must release the mutex before re-reading the complete configuration.
+				const stateId = deviceState(MAC_A, "settings.open_window.drop_temperature_threshold");
+				const previousValue = expectedSettings.drop_temperature_threshold;
+				const requestOffset = mock.requests.length;
+				failPostPaths.push(endpoint);
+				const writePromise = mock.waitForRequest("POST", endpoint, requestOffset);
+				const readBackPromise = mock.waitForRequest("GET", endpoint, requestOffset + 1);
+				try {
+					await harness.states.setStateAsync(stateId, { val: 6.5, ack: false });
+					await writePromise;
+					await readBackPromise;
+					await waitForState(harness, stateId, state => state.ack === true && state.val === previousValue);
+				} finally {
+					failPostPaths.splice(failPostPaths.indexOf(endpoint), 1);
+				}
 			});
 		});
 		suite("28 - Timezone offset", getHarness => {
@@ -4668,6 +4686,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let genericServer: http.Server | undefined;
 			let panelMock: TrackedServer;
 			let genericMock: TrackedServer;
+			const failPostPaths: string[] = [];
 
 			const initialParameters = {
 				kp: 70,
@@ -4683,6 +4702,7 @@ tests.integration(path.join(__dirname, ".."), {
 				const harness = getTestHarness(getHarness);
 
 				panelMock = createDeviceMock({
+					failPostPaths,
 					macAddress: MAC_A,
 					modelName: "Mill Panel Heater",
 					customName: "PID panel",
@@ -4840,6 +4860,23 @@ tests.integration(path.join(__dirname, ".."), {
 						deviceState(MAC_A, `settings.pid_parameters.${update.key}`),
 						state => state.val === update.value && state.ack === true,
 					);
+				}
+
+				// A failed POST must release the mutex before re-reading the complete PID parameter set.
+				const kpStateId = deviceState(MAC_A, "settings.pid_parameters.kp");
+				const previousKp = expectedParameters.kp;
+				const requestOffset = panelMock.requests.length;
+				failPostPaths.push("/pid-parameters");
+				const failedWritePromise = panelMock.waitForRequest("POST", "/pid-parameters", requestOffset);
+				const recoveryReadPromise = panelMock.waitForRequest("GET", "/pid-parameters", requestOffset + 1);
+				try {
+					await harness.states.setStateAsync(kpStateId, { val: 75, ack: false });
+					const failedWrite = await failedWritePromise;
+					assert.strictEqual((failedWrite.body as Record<string, unknown>).kp, 75);
+					await recoveryReadPromise;
+					await waitForState(harness, kpStateId, state => state.ack === true && state.val === previousKp);
+				} finally {
+					failPostPaths.splice(failPostPaths.indexOf("/pid-parameters"), 1);
 				}
 
 				const postsBeforeInvalidValue = panelMock.countRequests("POST", "/pid-parameters");
