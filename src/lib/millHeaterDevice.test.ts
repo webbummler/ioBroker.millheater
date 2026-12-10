@@ -290,30 +290,24 @@ describe("MillHeaterDevice initialization recovery", () => {
 	} {
 		const adapter = {
 			log: { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined },
-			getObjectAsync: async () => ({
-				_id: "aabbccddeeff",
-				type: "device",
-				common: {},
-				native: {},
-			}),
-			extendObject: async () => ({ id: "aabbccddeeff" }),
-			setStateChanged: async () => ({ id: "aabbccddeeff.info.connection", notChanged: false }),
+			getObjectAsync: () =>
+				Promise.resolve({
+					_id: "aabbccddeeff",
+					type: "device",
+					common: {},
+					native: {},
+				}),
+			extendObject: () => Promise.resolve({ id: "aabbccddeeff" }),
+			setStateChanged: () => Promise.resolve({ id: "aabbccddeeff.info.connection", notChanged: false }),
 			setTimeout: options?.setTimeout ?? ((callback: () => void) => setTimeout(callback, 10)),
 			clearTimeout: (timer: NodeJS.Timeout) => clearTimeout(timer),
 		} as unknown as ioBroker.Adapter;
 		const callbacks: MillHeaterDeviceCallbacks = {
-			onIdentified: async () => true,
-			createObjects: options?.createObjects ?? (async () => undefined),
+			onIdentified: () => Promise.resolve(true),
+			createObjects: options?.createObjects ?? (() => Promise.resolve()),
 			onConnectionChanged: () => undefined,
 		};
-		const device = new MillHeaterDevice(
-			adapter,
-			{ host: "192.168.1.2", pollWhenOff: true },
-			callbacks,
-			5,
-			10,
-			60,
-		);
+		const device = new MillHeaterDevice(adapter, { host: "192.168.1.2", pollWhenOff: true }, callbacks, 5, 10, 60);
 		const internals = device as unknown as InitializationInternals;
 		return { device, internals };
 	}
@@ -322,26 +316,27 @@ describe("MillHeaterDevice initialization recovery", () => {
 		let createAttempts = 0;
 		const scheduledCallbacks: Array<() => void> = [];
 		const { internals } = createInitializationDevice({
-			createObjects: async () => {
+			createObjects: () => {
 				createAttempts++;
-				if (createAttempts === 1) {
-					throw new Error("temporary object database failure");
-				}
+				return createAttempts === 1
+					? Promise.reject(new Error("temporary object database failure"))
+					: Promise.resolve();
 			},
 			setTimeout: callback => {
 				scheduledCallbacks.push(callback);
 				return {} as NodeJS.Timeout;
 			},
 		});
-		internals.getStatus = async () => ({
-			modelName: "generic",
-			customName: "Test heater",
-			version: "1.0.0",
-			operationKey: "test",
-			macAddress: "AA:BB:CC:DD:EE:FF",
-		});
-		internals.updateFastData = async () => undefined;
-		internals.updateSlowData = async () => undefined;
+		internals.getStatus = () =>
+			Promise.resolve({
+				modelName: "generic",
+				customName: "Test heater",
+				version: "1.0.0",
+				operationKey: "test",
+				macAddress: "AA:BB:CC:DD:EE:FF",
+			});
+		internals.updateFastData = () => Promise.resolve();
+		internals.updateSlowData = () => Promise.resolve();
 		internals.startPolling = () => undefined;
 
 		await internals.tryInitialize();
@@ -364,33 +359,22 @@ describe("MillHeaterDevice initialization recovery", () => {
 	it("resumes API requests when a MAC-change setup step fails", async () => {
 		const adapter = {
 			log: { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined },
-			getObjectAsync: async () => ({
-				_id: "aabbccddeeff",
-				type: "device",
-				common: {},
-				native: {},
-			}),
-			extendObject: async () => ({ id: "aabbccddeeff" }),
-			setStateChanged: async () => ({ id: "aabbccddeeff.info.connection", notChanged: false }),
+			getObjectAsync: () =>
+				Promise.resolve({
+					_id: "aabbccddeeff",
+					type: "device",
+					common: {},
+					native: {},
+				}),
+			extendObject: () => Promise.resolve({ id: "aabbccddeeff" }),
+			setStateChanged: () => Promise.resolve({ id: "aabbccddeeff.info.connection", notChanged: false }),
 		} as unknown as ioBroker.Adapter;
 		const callbacks: MillHeaterDeviceCallbacks = {
-			onIdentified: async target => {
-				await target.pauseApiRequests();
-				return true;
-			},
-			createObjects: async () => {
-				throw new Error("temporary object creation failure");
-			},
+			onIdentified: target => target.pauseApiRequests().then(() => true),
+			createObjects: () => Promise.reject(new Error("temporary object creation failure")),
 			onConnectionChanged: () => undefined,
 		};
-		const device = new MillHeaterDevice(
-			adapter,
-			{ host: "192.168.1.2", pollWhenOff: true },
-			callbacks,
-			5,
-			10,
-			60,
-		);
+		const device = new MillHeaterDevice(adapter, { host: "192.168.1.2", pollWhenOff: true }, callbacks, 5, 10, 60);
 		const internals = device as unknown as InitializationInternals;
 		internals.deviceId = "aabbccddeeff";
 		internals.isObjectsCreated = true;
