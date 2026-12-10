@@ -1272,7 +1272,9 @@ tests.integration(path.join(__dirname, ".."), {
 								const character = Buffer.from("ö", "utf8");
 								const characterOffset = bytes.indexOf(character);
 								if (characterOffset < 0) {
-									throw new Error("The UTF-8 regression response does not contain its split character.");
+									throw new Error(
+										"The UTF-8 regression response does not contain its split character.",
+									);
 								}
 								const splitOffset = characterOffset + 1;
 								return {
@@ -1312,11 +1314,7 @@ tests.integration(path.join(__dirname, ".."), {
 
 				await mock.waitForRequest("GET", "/control-status", mock.requests.length);
 
-				await waitForState(
-					harness,
-					stateId,
-					state => state.ack === true && state.val === "Fenster geöffnet",
-				);
+				await waitForState(harness, stateId, state => state.ack === true && state.val === "Fenster geöffnet");
 			});
 
 			it("keeps the last valid value after malformed and unsuccessful responses", async function (this: Mocha.Context) {

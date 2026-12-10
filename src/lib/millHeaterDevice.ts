@@ -971,7 +971,7 @@ export class MillHeaterDevice {
 					if (settled) {
 						return;
 					}
-				data += decoder.end();
+					data += decoder.end();
 					const statusCode = response.statusCode;
 					this.adapter.log.debug(`HTTP status for ${path} at ${this.host}: ${statusCode ?? "undefined"}`);
 
