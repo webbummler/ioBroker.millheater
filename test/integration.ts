@@ -1666,10 +1666,13 @@ tests.integration(path.join(__dirname, ".."), {
 					for (const invalidType of ["Invalid", ""]) {
 						await mock.assertNoRequestAfter(
 							async () => {
-								await harness.states.setStateAsync(deviceState(MAC_A, "settings.predictive_heating_type"), {
-									val: invalidType,
-									ack: false,
-								});
+								await harness.states.setStateAsync(
+									deviceState(MAC_A, "settings.predictive_heating_type"),
+									{
+										val: invalidType,
+										ack: false,
+									},
+								);
 							},
 							"POST",
 							"/predictive-heating-type",
@@ -2022,7 +2025,11 @@ tests.integration(path.join(__dirname, ".."), {
 					const postsBefore = mock.countRequests("POST", "/non-repeatable-timers");
 
 					for (const invalidProgram of invalidPrograms) {
-						const restoreRequest = mock.waitForRequest("GET", "/non-repeatable-timers", mock.requests.length);
+						const restoreRequest = mock.waitForRequest(
+							"GET",
+							"/non-repeatable-timers",
+							mock.requests.length,
+						);
 
 						await mock.assertNoRequestAfter(
 							async () => {
@@ -2213,7 +2220,11 @@ tests.integration(path.join(__dirname, ".."), {
 
 					await waitForState(harness, stateId, state => state.ack === true && state.val === false);
 
-					assert.strictEqual(mock.countRequests("POST", "/reboot"), 1, "Reboot must be triggered exactly once.");
+					assert.strictEqual(
+						mock.countRequests("POST", "/reboot"),
+						1,
+						"Reboot must be triggered exactly once.",
+					);
 
 					assert.ok(
 						harness.hasLog(/Heater controller reboot completed/, "info"),
