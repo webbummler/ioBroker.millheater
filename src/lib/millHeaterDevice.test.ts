@@ -372,7 +372,7 @@ describe("MillHeaterDevice initialization recovery", () => {
 			}),
 			extendObject: async () => ({ id: "aabbccddeeff" }),
 			setStateChanged: async () => ({ id: "aabbccddeeff.info.connection", notChanged: false }),
-		} as unknown as ioBroker.Adapter);
+		} as unknown as ioBroker.Adapter;
 		const callbacks: MillHeaterDeviceCallbacks = {
 			onIdentified: async target => {
 				await target.pauseApiRequests();
