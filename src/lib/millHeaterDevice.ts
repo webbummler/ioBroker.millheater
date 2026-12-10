@@ -671,7 +671,7 @@ export class MillHeaterDevice {
 			this.startPolling();
 			this.adapter.log.info(
 				`Mill device ${this.userDefinedName} (${this.deviceId}) initialized at ${this.host}.`,
-				);
+			);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			this.adapter.log.error(
