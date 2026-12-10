@@ -731,8 +731,8 @@ export class MillHeaterDevice {
 			// The new MAC needs its own object tree, which is only considered created after successful setup.
 			this.isObjectsCreated = false;
 			await this.callbacks.createObjects(this);
-			this.isObjectsCreated = true;
 			await this.loadThermostatMode();
+			this.isObjectsCreated = true;
 
 			this.adapter.log.info(
 				identityChanged
