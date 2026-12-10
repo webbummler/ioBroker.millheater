@@ -4639,6 +4639,7 @@ tests.integration(path.join(__dirname, ".."), {
 		suite("28 - Timezone offset", getHarness => {
 			let server: http.Server | undefined;
 			let mock: TrackedServer;
+			const failPostPaths: string[] = [];
 
 			before(async function (this: Mocha.Context) {
 				this.timeout(15000);
@@ -4646,6 +4647,7 @@ tests.integration(path.join(__dirname, ".."), {
 				const harness = getTestHarness(getHarness);
 
 				mock = createDeviceMock({
+					failPostPaths,
 					macAddress: MAC_A,
 					modelName: "generic",
 					timezoneOffset: 60,
@@ -4720,6 +4722,33 @@ tests.integration(path.join(__dirname, ".."), {
 						1,
 						`Invalid value ${invalidValue} must not trigger a POST.`,
 					);
+				}
+			});
+
+			it("restores the timezone offset after a failed POST", async function (this: Mocha.Context) {
+				this.timeout(15000);
+				const harness = getTestHarness(getHarness);
+				const stateId = deviceState(MAC_A, "system.timezone_offset");
+				const previousState = await harness.states.getStateAsync(stateId);
+				assert.ok(previousState && typeof previousState.val === "number");
+				const previousValue = previousState.val;
+				const newValue = previousValue === 65 ? 70 : 65;
+				const requestOffset = mock.requests.length;
+				failPostPaths.push("/timezone-offset");
+				const writePromise = mock.waitForRequest("POST", "/timezone-offset", requestOffset);
+
+				try {
+					await harness.states.setStateAsync(stateId, { val: newValue, ack: false });
+					const writeRequest = await writePromise;
+					assert.deepStrictEqual(writeRequest.body, { timezone_offset: newValue });
+					await mock.waitForRequest(
+						"GET",
+						"/timezone-offset",
+						mock.requests.indexOf(writeRequest) + 1,
+					);
+					await waitForState(harness, stateId, state => state.ack === true && state.val === previousValue);
+				} finally {
+					failPostPaths.splice(failPostPaths.indexOf("/timezone-offset"), 1);
 				}
 			});
 		});
