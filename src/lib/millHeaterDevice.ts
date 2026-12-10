@@ -5,6 +5,7 @@
  */
 
 import * as http from "node:http";
+import { StringDecoder } from "node:string_decoder";
 import { E_ALREADY_LOCKED, E_CANCELED, Mutex, tryAcquire } from "async-mutex";
 import { sanitizeLogMessage, formatTimestamp, parseLocalDateTime } from "./utils";
 import { isThermostatMode } from "./deviceManagement";
@@ -940,6 +941,7 @@ export class MillHeaterDevice {
 				responseReceived = true;
 
 				let data = "";
+				const decoder = new StringDecoder("utf8");
 				let receivedBytes = 0;
 
 				response.on("data", chunk => {
@@ -953,7 +955,7 @@ export class MillHeaterDevice {
 						);
 						return;
 					}
-					data += chunk.toString("utf8");
+					data += decoder.write(chunk);
 				});
 
 				response.on("error", handleRequestError);
@@ -969,6 +971,7 @@ export class MillHeaterDevice {
 					if (settled) {
 						return;
 					}
+				data += decoder.end();
 					const statusCode = response.statusCode;
 					this.adapter.log.debug(`HTTP status for ${path} at ${this.host}: ${statusCode ?? "undefined"}`);
 
