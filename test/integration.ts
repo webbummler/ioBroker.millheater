@@ -1632,11 +1632,14 @@ tests.integration(path.join(__dirname, ".."), {
 					const requestOffset = mock.requests.length;
 					failPostPaths.push(testCase.endpoint);
 					const postPromise = mock.waitForRequest("POST", testCase.endpoint, requestOffset);
-					const readPromise = mock.waitForRequest("GET", testCase.readEndpoint, requestOffset + 1);
 					try {
 						await harness.states.setStateAsync(stateId, { val: testCase.value, ack: false });
-						await postPromise;
-						await readPromise;
+						const postRequest = await postPromise;
+						await mock.waitForRequest(
+							"GET",
+							testCase.readEndpoint,
+							mock.requests.indexOf(postRequest) + 1,
+						);
 						await waitForState(
 							harness,
 							stateId,
@@ -1652,14 +1655,13 @@ tests.integration(path.join(__dirname, ".."), {
 				failGetPaths.push("/child-lock");
 				const requestOffset = mock.requests.length;
 				const postPromise = mock.waitForRequest("POST", "/child-lock", requestOffset);
-				const readPromise = mock.waitForRequest("GET", "/child-lock", requestOffset + 1);
 				try {
 					await harness.states.setStateAsync(deviceState(MAC_A, "settings.child_lock"), {
 						val: true,
 						ack: false,
 					});
-					await postPromise;
-					await readPromise;
+					const postRequest = await postPromise;
+					await mock.waitForRequest("GET", "/child-lock", mock.requests.indexOf(postRequest) + 1);
 					const state = await harness.states.getStateAsync(deviceState(MAC_A, "settings.child_lock"));
 					assert.strictEqual(state?.val, true);
 					assert.strictEqual(state?.ack, false);
@@ -2410,11 +2412,14 @@ tests.integration(path.join(__dirname, ".."), {
 				const oilRequestOffset = mock.requests.length;
 				failPostPaths.push("/oil-heater-power");
 				const oilWritePromise = mock.waitForRequest("POST", "/oil-heater-power", oilRequestOffset);
-				const oilReadPromise = mock.waitForRequest("GET", "/oil-heater-power", oilRequestOffset + 1);
 				try {
 					await harness.states.setStateAsync(oilStateId, { val: 60, ack: false });
-					await oilWritePromise;
-					await oilReadPromise;
+					const oilWriteRequest = await oilWritePromise;
+					await mock.waitForRequest(
+						"GET",
+						"/oil-heater-power",
+						mock.requests.indexOf(oilWriteRequest) + 1,
+					);
 					await waitForState(harness, oilStateId, state => state.ack === true && state.val === 100);
 				} finally {
 					failPostPaths.splice(failPostPaths.indexOf("/oil-heater-power"), 1);
@@ -2743,15 +2748,14 @@ tests.integration(path.join(__dirname, ".."), {
 					"/additional-socket-mode",
 					additionalModeOffset,
 				);
-				const additionalModeRead = mock.waitForRequest(
-					"GET",
-					"/additional-socket-mode",
-					additionalModeOffset + 1,
-				);
 				try {
 					await harness.states.setStateAsync(additionalModeStateId, { val: 2, ack: false });
-					await additionalModeWrite;
-					await additionalModeRead;
+					const writeRequest = await additionalModeWrite;
+					await mock.waitForRequest(
+						"GET",
+						"/additional-socket-mode",
+						mock.requests.indexOf(writeRequest) + 1,
+					);
 					await waitForState(harness, additionalModeStateId, state => state.ack === true && state.val === 4);
 				} finally {
 					failPostPaths.splice(failPostPaths.indexOf("/additional-socket-mode"), 1);
@@ -4630,11 +4634,10 @@ tests.integration(path.join(__dirname, ".."), {
 				const requestOffset = mock.requests.length;
 				failPostPaths.push(endpoint);
 				const writePromise = mock.waitForRequest("POST", endpoint, requestOffset);
-				const readBackPromise = mock.waitForRequest("GET", endpoint, requestOffset + 1);
 				try {
 					await harness.states.setStateAsync(stateId, { val: 6.5, ack: false });
-					await writePromise;
-					await readBackPromise;
+					const writeRequest = await writePromise;
+					await mock.waitForRequest("GET", endpoint, mock.requests.indexOf(writeRequest) + 1);
 					await waitForState(harness, stateId, state => state.ack === true && state.val === previousValue);
 				} finally {
 					failPostPaths.splice(failPostPaths.indexOf(endpoint), 1);
@@ -4915,12 +4918,15 @@ tests.integration(path.join(__dirname, ".."), {
 				const requestOffset = panelMock.requests.length;
 				failPostPaths.push("/pid-parameters");
 				const failedWritePromise = panelMock.waitForRequest("POST", "/pid-parameters", requestOffset);
-				const recoveryReadPromise = panelMock.waitForRequest("GET", "/pid-parameters", requestOffset + 1);
 				try {
 					await harness.states.setStateAsync(kpStateId, { val: 75, ack: false });
 					const failedWrite = await failedWritePromise;
 					assert.strictEqual((failedWrite.body as Record<string, unknown>).kp, 75);
-					await recoveryReadPromise;
+					await panelMock.waitForRequest(
+						"GET",
+						"/pid-parameters",
+						panelMock.requests.indexOf(failedWrite) + 1,
+					);
 					await waitForState(harness, kpStateId, state => state.ack === true && state.val === previousKp);
 				} finally {
 					failPostPaths.splice(failPostPaths.indexOf("/pid-parameters"), 1);
@@ -5048,11 +5054,14 @@ tests.integration(path.join(__dirname, ".."), {
 					const requestOffset = panelMock.requests.length;
 					failPostPaths.push(testCase.endpoint);
 					const writePromise = panelMock.waitForRequest("POST", testCase.endpoint, requestOffset);
-					const readPromise = panelMock.waitForRequest("GET", testCase.endpoint, requestOffset + 1);
 					try {
 						await harness.states.setStateAsync(stateId, { val: testCase.value, ack: false });
-						await writePromise;
-						await readPromise;
+						const writeRequest = await writePromise;
+						await panelMock.waitForRequest(
+							"GET",
+							testCase.endpoint,
+							panelMock.requests.indexOf(writeRequest) + 1,
+						);
 						await waitForState(
 							harness,
 							stateId,
