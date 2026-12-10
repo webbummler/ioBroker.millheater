@@ -1924,6 +1924,7 @@ export class MillHeaterDevice {
 
 		if (!data) {
 			this.adapter.log.error(`Failed to set child lock for ${this.userDefinedName} to ${value}.`);
+			await this.getChildLock();
 			return;
 		}
 
@@ -1943,6 +1944,7 @@ export class MillHeaterDevice {
 
 		if (!data) {
 			this.adapter.log.error(`Failed to set cloud communication for ${this.userDefinedName} to ${value}.`);
+			await this.getCloudCommunication();
 			return;
 		}
 
@@ -1957,6 +1959,7 @@ export class MillHeaterDevice {
 
 		if (!data) {
 			this.adapter.log.error(`Failed to set commercial lock for ${this.userDefinedName} to ${value}.`);
+			await this.getCommercialLock();
 			return;
 		}
 
@@ -1984,6 +1987,7 @@ export class MillHeaterDevice {
 
 		if (!data) {
 			this.adapter.log.error(`Failed to set controller type for ${this.userDefinedName} to "${value}".`);
+			await this.getControllerType();
 			return;
 		}
 
@@ -2003,6 +2007,7 @@ export class MillHeaterDevice {
 			this.adapter.log.error(
 				`Failed to set custom name for ${this.userDefinedName} to "${sanitizeLogMessage(value)}".`,
 			);
+			await this.updateSlowData();
 			return;
 		}
 		this.setStateChanged("status.custom_name", value.trim());
@@ -2049,6 +2054,7 @@ export class MillHeaterDevice {
 			}
 
 			// Serialize configuration changes to prevent concurrent writes from overwriting each other.
+			let writeFailed = false;
 			const updated = await this.apiMutex.runExclusive(async (): Promise<boolean> => {
 				if (this.isUnloading || this.isDisabled || this.apiRequestsPaused) {
 					return false;
@@ -2068,6 +2074,7 @@ export class MillHeaterDevice {
 
 				if (!data) {
 					this.adapter.log.error(`Failed to set open window setting ${key} for ${this.userDefinedName}.`);
+					writeFailed = true;
 					return false;
 				}
 
@@ -2077,7 +2084,7 @@ export class MillHeaterDevice {
 			});
 
 			// Read back the complete configuration after a successful write.
-			if (updated) {
+			if (updated || writeFailed) {
 				await this.getOpenWindow();
 			}
 		} catch (error) {
@@ -2114,6 +2121,7 @@ export class MillHeaterDevice {
 			this.adapter.log.error(
 				`Failed to set predictive heating type for ${this.userDefinedName} to "${sanitizeLogMessage(value)}".`,
 			);
+			await this.getPredictiveHeatingType();
 			return;
 		}
 
@@ -2165,6 +2173,7 @@ export class MillHeaterDevice {
 			}
 
 			// Serialize configuration changes to prevent concurrent writes from overwriting each other.
+			let writeFailed = false;
 			const updated = await this.apiMutex.runExclusive(async (): Promise<boolean> => {
 				if (this.isUnloading || this.isDisabled || this.apiRequestsPaused) {
 					return false;
@@ -2184,6 +2193,7 @@ export class MillHeaterDevice {
 
 				if (!data) {
 					this.adapter.log.error(`Failed to set PID parameter ${key} for ${this.userDefinedName}.`);
+					writeFailed = true;
 					return false;
 				}
 
@@ -2193,7 +2203,7 @@ export class MillHeaterDevice {
 			});
 
 			// Read back the complete configuration after a successful write.
-			if (updated) {
+			if (updated || writeFailed) {
 				await this.getPidParameters();
 			}
 		} catch (error) {
@@ -2338,6 +2348,7 @@ export class MillHeaterDevice {
 			this.adapter.log.error(
 				`Failed to set operation mode for ${this.userDefinedName} to "${sanitizeLogMessage(value)}".`,
 			);
+			await this.updateFastData();
 			return;
 		}
 		this.setStateChanged("control-status.operation_mode", value);
@@ -2400,6 +2411,7 @@ export class MillHeaterDevice {
 		const data = await this.callApi("/set-temperature", false, "POST", { type: "Normal", value });
 		if (!data) {
 			this.adapter.log.error(`Failed to set temperature for ${this.userDefinedName} to ${value} °C.`);
+			await this.updateFastData();
 			return;
 		}
 		this.setStateChanged("control-status.set_temperature", value);
@@ -2426,6 +2438,7 @@ export class MillHeaterDevice {
 
 		if (!data) {
 			this.adapter.log.error(`Failed to set ${type} temperature for ${this.userDefinedName} to ${value} °C.`);
+			await this.getTemperaturePreset(key);
 			return;
 		}
 
@@ -2457,6 +2470,7 @@ export class MillHeaterDevice {
 		const data = await this.callApi("/timezone-offset", false, "POST", { timezone_offset: value });
 		if (!data) {
 			this.adapter.log.error(`Failed to set timezone offset for ${this.userDefinedName} to ${value} minutes.`);
+			await this.getTimezoneOffset();
 			return;
 		}
 
@@ -2651,6 +2665,7 @@ export class MillHeaterDevice {
 		const data = await this.callApi("/oil-heater-power", false, "POST", { heating_level_percentage: value });
 		if (!data) {
 			this.adapter.log.error(`Failed to set heating level percentage for ${this.userDefinedName} to ${value}%.`);
+			await this.getHeatingLevelPercentage();
 			return;
 		}
 		this.setStateChanged("settings.heating_level_percentage", value);
@@ -2671,6 +2686,7 @@ export class MillHeaterDevice {
 		const data = await this.callApi("/limited-heating-power", false, "POST", { limited_heating_power: value });
 		if (!data) {
 			this.adapter.log.error(`Failed to set limited heating power for ${this.userDefinedName} to ${value}%.`);
+			await this.getLimitedHeatingPower();
 			return;
 		}
 		this.setStateChanged("settings.limited_heating_power", value);
@@ -2691,6 +2707,7 @@ export class MillHeaterDevice {
 		const data = await this.callApi("/additional-socket-mode", false, "POST", { additional_mode: value });
 		if (!data) {
 			this.adapter.log.error(`Failed to set additional mode for ${this.userDefinedName} to ${value}.`);
+			await this.getAdditionalMode();
 			return;
 		}
 		this.setStateChanged("settings.additional_mode", value);
@@ -2709,6 +2726,7 @@ export class MillHeaterDevice {
 			this.adapter.log.error(
 				`Failed to set temperature calibration offset for ${this.userDefinedName} to ${value} °C.`,
 			);
+			await this.getTemperatureCalibrationOffset();
 			return;
 		}
 		this.setStateChanged("settings.temperature_calibration_offset", value);
