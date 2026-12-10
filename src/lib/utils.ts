@@ -18,7 +18,9 @@ export interface NumberValidationOptions {
  * @param options - Optional numeric constraints.
  * @returns Whether the value satisfies all numeric constraints.
  */
-export function isValidNumber(value: unknown, options: NumberValidationOptions = {}): value is number {
+export function isValidNumber(value: unknown, options?: NumberValidationOptions): value is number;
+export function isValidNumber(value: number, options?: NumberValidationOptions): boolean;
+export function isValidNumber(value: unknown, options: NumberValidationOptions = {}): boolean {
 	if (typeof value !== "number" || !Number.isFinite(value)) {
 		return false;
 	}

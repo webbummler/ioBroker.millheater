@@ -9,8 +9,9 @@ describe("isValidNumber", () => {
 	});
 
 	it("rejects non-numeric and non-finite values", () => {
-		for (const value of [NaN, Infinity, -Infinity, "12", null, undefined, {}]) {
-			assert.equal(isValidNumber(value), false, `Expected ${String(value)} to be rejected.`);
+		const invalidValues: unknown[] = [NaN, Infinity, -Infinity, "12", null, undefined, {}];
+		for (const value of invalidValues) {
+			assert.equal(isValidNumber(value), false);
 		}
 	});
 
