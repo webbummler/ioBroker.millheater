@@ -43,7 +43,7 @@ interface TimezoneInternals {
 	updateFirmwareVersion: (version: string | undefined) => void;
 	getTimezoneOffset: () => Promise<void>;
 	setTimezoneOffset: (value: number) => Promise<void>;
-	httpAgent: http.Agent | undefined;
+	apiAgent: http.Agent | undefined;
 }
 
 /**
@@ -199,7 +199,7 @@ describe("MillHeaterDevice timezone offset", () => {
 		const internals = device as unknown as TimezoneInternals;
 		internals.deviceId = "aabbccddeeff";
 		internals.isObjectsCreated = true;
-		internals.httpAgent = new LocalTestAgent();
+		internals.apiAgent = new LocalTestAgent();
 		internals.updateFirmwareVersion("0x260422");
 		return {
 			internals,
@@ -207,7 +207,7 @@ describe("MillHeaterDevice timezone offset", () => {
 			logs,
 			states,
 			close: async () => {
-				internals.httpAgent?.destroy();
+				internals.apiAgent?.destroy();
 				await new Promise<void>(resolve => server.close(() => resolve()));
 			},
 		};
