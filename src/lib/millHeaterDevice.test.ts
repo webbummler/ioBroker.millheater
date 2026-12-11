@@ -402,9 +402,7 @@ describe("MillHeaterDevice initialization recovery", () => {
 				await target.pauseApiRequests();
 				throw new Error("temporary identity registration failure");
 			},
-			createObjects: async () => {
-				throw new Error("Object creation must not be reached.");
-			},
+			createObjects: () => Promise.reject(new Error("Object creation must not be reached.")),
 			onConnectionChanged: () => undefined,
 		};
 		const device = new MillHeaterDevice(adapter, { host: "192.168.1.2", pollWhenOff: true }, callbacks, 5, 10, 60);
