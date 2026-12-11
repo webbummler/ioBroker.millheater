@@ -397,7 +397,14 @@ export class MillHeaterDevice {
 		this.apiMutex.cancel();
 		await this.apiMutex.waitForUnlock();
 		if (this.deviceId) {
-			this.adapter.setStateChanged(`${this.deviceId}.info.connection`, false, true);
+			try {
+				await this.adapter.setState(`${this.deviceId}.info.connection`, false, true);
+			} catch (error) {
+				const message = error instanceof Error ? error.message : String(error);
+				this.adapter.log.warn(
+					`Could not set device offline during shutdown (${this.deviceId}): ${sanitizeLogMessage(message)}`,
+				);
+			}
 		}
 	}
 
@@ -443,6 +450,7 @@ export class MillHeaterDevice {
 						await this.setOperationMode(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a string.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "control-status.set_temperature":
@@ -450,6 +458,7 @@ export class MillHeaterDevice {
 						await this.setTemperature(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "settings.additional_mode":
@@ -457,6 +466,7 @@ export class MillHeaterDevice {
 						await this.setAdditionalMode(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "settings.child_lock":
@@ -464,6 +474,7 @@ export class MillHeaterDevice {
 						await this.setChildLock(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a boolean.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "settings.commercial_lock":
@@ -471,6 +482,7 @@ export class MillHeaterDevice {
 						await this.setCommercialLock(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a boolean.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "settings.controller_type":
@@ -478,6 +490,7 @@ export class MillHeaterDevice {
 						await this.setControllerType(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a string.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "settings.heating_level_percentage":
@@ -485,6 +498,7 @@ export class MillHeaterDevice {
 						await this.setHeatingLevelPercentage(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "settings.limited_heating_power":
@@ -492,6 +506,7 @@ export class MillHeaterDevice {
 						await this.setLimitedHeatingPower(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "settings.non_repeatable_timers.timers":
@@ -499,6 +514,7 @@ export class MillHeaterDevice {
 						await this.setNonRepeatableTimers(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a JSON string.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "settings.predictive_heating_type":
@@ -506,6 +522,7 @@ export class MillHeaterDevice {
 						await this.setPredictiveHeatingType(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a string.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "settings.temperature_calibration_offset":
@@ -513,6 +530,7 @@ export class MillHeaterDevice {
 						await this.setTemperatureCalibrationOffset(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "settings.open_window.enabled":
@@ -520,6 +538,7 @@ export class MillHeaterDevice {
 						await this.setOpenWindowSetting("enabled", state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a boolean.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "settings.open_window.drop_temperature_threshold":
@@ -532,6 +551,7 @@ export class MillHeaterDevice {
 						await this.setOpenWindowSetting(settingKey, state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "settings.pid_parameters.kp":
@@ -544,6 +564,7 @@ export class MillHeaterDevice {
 						await this.setPidParameter(parameterKey, state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "settings.temperature.comfort":
@@ -554,6 +575,7 @@ export class MillHeaterDevice {
 						await this.setTemperaturePreset(key, state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "settings.vacation_mode.reset":
@@ -563,6 +585,11 @@ export class MillHeaterDevice {
 						} finally {
 							this.setStateChanged("settings.vacation_mode.reset", false);
 						}
+					} else {
+						if (state.val !== false) {
+							this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a boolean.`);
+						}
+						this.setStateChanged(id, false);
 					}
 					break;
 				case "settings.vacation_mode.period":
@@ -570,6 +597,7 @@ export class MillHeaterDevice {
 						await this.setVacationMode(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a JSON string.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "settings.weekly_program.timers":
@@ -577,6 +605,7 @@ export class MillHeaterDevice {
 						await this.setWeeklyProgram(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a JSON string.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "status.custom_name":
@@ -584,6 +613,7 @@ export class MillHeaterDevice {
 						await this.setCustomName(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a string.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "system.cloud_communication":
@@ -591,6 +621,7 @@ export class MillHeaterDevice {
 						await this.setCloudCommunication(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a boolean.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 				case "system.reboot":
@@ -600,6 +631,11 @@ export class MillHeaterDevice {
 						} finally {
 							this.setStateChanged("system.reboot", false);
 						}
+					} else {
+						if (state.val !== false) {
+							this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a boolean.`);
+						}
+						this.setStateChanged(id, false);
 					}
 					break;
 				case "system.timezone_offset":
@@ -607,6 +643,7 @@ export class MillHeaterDevice {
 						await this.setTimezoneOffset(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
+						await this.restoreRejectedWrite(id);
 					}
 					break;
 
@@ -640,6 +677,98 @@ export class MillHeaterDevice {
 		this.apiRequestsPaused = false;
 	}
 
+	/**
+	 * Reads the current device value after a rejected write so an unaccepted value does not remain in ioBroker.
+	 *
+	 * @param id - State ID relative to the device root.
+	 */
+	private async restoreRejectedWrite(id: string): Promise<void> {
+		if (this.isUnloading || this.isDisabled || this.apiRequestsPaused) {
+			return;
+		}
+
+		try {
+			switch (id) {
+				case "control-status.operation_mode":
+				case "control-status.set_temperature":
+					await this.getControlStatus();
+					return;
+				case "settings.additional_mode":
+					await this.getAdditionalMode();
+					return;
+				case "settings.child_lock":
+					await this.getChildLock();
+					return;
+				case "settings.commercial_lock":
+					await this.getCommercialLock();
+					return;
+				case "settings.controller_type":
+					await this.getControllerType();
+					return;
+				case "settings.heating_level_percentage":
+					await this.getHeatingLevelPercentage();
+					return;
+				case "settings.limited_heating_power":
+					await this.getLimitedHeatingPower();
+					return;
+				case "settings.non_repeatable_timers.timers":
+					await this.getNonRepeatableTimers();
+					return;
+				case "settings.predictive_heating_type":
+					await this.getPredictiveHeatingType();
+					return;
+				case "settings.temperature_calibration_offset":
+					await this.getTemperatureCalibrationOffset();
+					return;
+				case "settings.temperature.comfort":
+					await this.getTemperaturePreset("comfort");
+					return;
+				case "settings.temperature.sleep":
+					await this.getTemperaturePreset("sleep");
+					return;
+				case "settings.temperature.away":
+					await this.getTemperaturePreset("away");
+					return;
+				case "settings.vacation_mode.period":
+					await this.getVacationMode();
+					return;
+				case "settings.weekly_program.timers":
+					await this.getWeeklyProgram();
+					return;
+				case "system.cloud_communication":
+					await this.getCloudCommunication();
+					return;
+				case "system.timezone_offset":
+					await this.getTimezoneOffset();
+					if (this.timezoneOffsetSupport !== TimezoneOffsetSupport.Supported) {
+						this.setStateChanged(id, null);
+					}
+					return;
+				case "status.custom_name": {
+					const status = await this.getStatus();
+					if (status) {
+						this.writeStatus(status);
+					}
+					return;
+				}
+				case "settings.vacation_mode.reset":
+				case "system.reboot":
+					this.setStateChanged(id, false);
+					return;
+				default:
+					if (id.startsWith("settings.open_window.")) {
+						await this.getOpenWindow();
+					} else if (id.startsWith("settings.pid_parameters.")) {
+						await this.getPidParameters();
+					}
+			}
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			this.adapter.log.warn(
+				`Could not restore rejected state ${this.getStateId(id)}: ${sanitizeLogMessage(message)}`,
+			);
+		}
+	}
 	private getStateId(id: string): string {
 		if (!this.deviceId) {
 			throw new Error("Cannot access a device state before the device has been identified.");
@@ -1981,6 +2110,7 @@ export class MillHeaterDevice {
 			this.adapter.log.warn(
 				`Invalid controller type for ${this.userDefinedName}: "${sanitizeLogMessage(value)}".`,
 			);
+			await this.restoreRejectedWrite("settings.controller_type");
 			return;
 		}
 
@@ -2003,6 +2133,7 @@ export class MillHeaterDevice {
 	private async setCustomName(value: string): Promise<void> {
 		if (typeof value !== "string" || !value.trim() || value.trim().length > 32) {
 			this.adapter.log.warn(`Invalid custom name for ${this.userDefinedName}: "${sanitizeLogMessage(value)}".`);
+			await this.restoreRejectedWrite("status.custom_name");
 			return;
 		}
 		const data = await this.callApi("/set-custom-name", false, "POST", { device_name: value.trim() });
@@ -2028,6 +2159,7 @@ export class MillHeaterDevice {
 		if (key === "enabled") {
 			if (typeof value !== "boolean") {
 				this.adapter.log.warn(`Invalid value for ${stateId}: expected a boolean.`);
+				await this.restoreRejectedWrite(`settings.open_window.${key}`);
 				return;
 			}
 		} else {
@@ -2035,6 +2167,7 @@ export class MillHeaterDevice {
 				this.adapter.log.warn(
 					`Invalid value for ${stateId}: expected a ${isIntegerSetting ? "finite integer" : "finite number"}.`,
 				);
+				await this.restoreRejectedWrite(`settings.open_window.${key}`);
 				return;
 			}
 		}
@@ -2114,6 +2247,7 @@ export class MillHeaterDevice {
 			this.adapter.log.warn(
 				`Invalid predictive heating type for ${this.userDefinedName}: "${sanitizeLogMessage(value)}".`,
 			);
+			await this.restoreRejectedWrite("settings.predictive_heating_type");
 			return;
 		}
 
@@ -2151,11 +2285,13 @@ export class MillHeaterDevice {
 		// Validate the requested value.
 		if (!isValidNumber(value, { min: 0 })) {
 			this.adapter.log.warn(`Invalid value for ${stateId}: expected a finite non-negative number.`);
+			await this.restoreRejectedWrite(`settings.pid_parameters.${key}`);
 			return;
 		}
 
 		if (key === "windup_limit_percentage" && value > 100) {
 			this.adapter.log.warn(`Invalid value for ${stateId}: expected a value between 0 and 100.`);
+			await this.restoreRejectedWrite(`settings.pid_parameters.${key}`);
 			return;
 		}
 
@@ -2345,6 +2481,7 @@ export class MillHeaterDevice {
 			this.adapter.log.warn(
 				`Invalid operation mode for ${this.userDefinedName}: "${sanitizeLogMessage(value)}".`,
 			);
+			await this.restoreRejectedWrite("control-status.operation_mode");
 			return;
 		}
 		const data = await this.callApi("/operation-mode", false, "POST", { mode: value });
@@ -2410,6 +2547,7 @@ export class MillHeaterDevice {
 	private async setTemperature(value: number): Promise<void> {
 		if (!isValidNumber(value, { min: 5, max: 35 })) {
 			this.adapter.log.warn(`Invalid temperature for ${this.userDefinedName}: ${value} °C (allowed: 5-35 °C).`);
+			await this.restoreRejectedWrite("control-status.set_temperature");
 			return;
 		}
 		const data = await this.callApi("/set-temperature", false, "POST", { type: "Normal", value });
@@ -2431,6 +2569,7 @@ export class MillHeaterDevice {
 	private async setTemperaturePreset(key: TemperaturePresetKey, value: number): Promise<void> {
 		if (!isValidNumber(value, { min: 5, max: 35 })) {
 			this.adapter.log.warn(`Invalid temperature for ${this.userDefinedName}: ${value} °C (allowed: 5-35 °C).`);
+			await this.restoreRejectedWrite(`settings.temperature.${key}`);
 			return;
 		}
 		const type = TEMPERATURE_PRESET_TYPES[key];
@@ -2457,6 +2596,7 @@ export class MillHeaterDevice {
 			this.adapter.log.warn(
 				`Invalid timezone offset for ${this.userDefinedName}: ${value} minutes (allowed: -840 to +720).`,
 			);
+			await this.restoreRejectedWrite("system.timezone_offset");
 			return;
 		}
 
@@ -2665,6 +2805,7 @@ export class MillHeaterDevice {
 			this.adapter.log.warn(
 				`Invalid heating level percentage for ${this.userDefinedName}: ${value}. Allowed values are 40, 60 or 100.`,
 			);
+			await this.restoreRejectedWrite("settings.heating_level_percentage");
 			return;
 		}
 		const data = await this.callApi("/oil-heater-power", false, "POST", { heating_level_percentage: value });
@@ -2686,6 +2827,7 @@ export class MillHeaterDevice {
 			this.adapter.log.warn(
 				`Invalid limited heating power for ${this.userDefinedName}: ${value}. Allowed values are 10 to 100.`,
 			);
+			await this.restoreRejectedWrite("settings.limited_heating_power");
 			return;
 		}
 		const data = await this.callApi("/limited-heating-power", false, "POST", { limited_heating_power: value });
@@ -2707,6 +2849,7 @@ export class MillHeaterDevice {
 			this.adapter.log.warn(
 				`Invalid additional mode for ${this.userDefinedName}: ${value}. Allowed values are 0 to 4.`,
 			);
+			await this.restoreRejectedWrite("settings.additional_mode");
 			return;
 		}
 		const data = await this.callApi("/additional-socket-mode", false, "POST", { additional_mode: value });
@@ -2724,6 +2867,7 @@ export class MillHeaterDevice {
 			this.adapter.log.warn(
 				`Invalid temperature calibration offset for ${this.userDefinedName}: ${value} °C (allowed: -30 - +30 °C).`,
 			);
+			await this.restoreRejectedWrite("settings.temperature_calibration_offset");
 			return;
 		}
 		const data = await this.callApi("/temperature-calibration-offset", false, "POST", { value });
