@@ -2779,8 +2779,7 @@ export class MillHeaterDevice {
 
 			const [hours, minutes] = time.split(":").map(Number);
 			const timestamp =
-				WEEKLY_PROGRAM_DAYS.indexOf(day as (typeof WEEKLY_PROGRAM_DAYS)[number]) * 1440 + hours * 60 +
-				minutes;
+				WEEKLY_PROGRAM_DAYS.indexOf(day as (typeof WEEKLY_PROGRAM_DAYS)[number]) * 1440 + hours * 60 + minutes;
 
 			if (usedTimestamps.has(timestamp)) {
 				await rejectValue(`duplicate switching time ${day} ${time}`);
