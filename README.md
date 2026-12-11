@@ -149,7 +149,7 @@ Temperature presets, the weekly program and one-time timers are described with t
 
 ## Device identification
 
-The adapter uses the MAC address to identify each physical Mill device. The IP address or hostname, is used to communicate with the device; it is not its identity.
+The adapter uses the MAC address to identify each physical Mill device. The IP address or hostname is used to communicate with the device; it is not its identity.
 
 - The same MAC address identifies the same physical device, even if its configured IP address changes.
 - A different MAC address at a configured address is treated as a different device.
