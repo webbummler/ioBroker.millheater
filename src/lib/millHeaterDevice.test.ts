@@ -35,6 +35,14 @@ interface InitializationInternals {
 	isObjectsCreated: boolean;
 }
 
+/** Private members used by the state-write queue overflow test. */
+interface StateWriteInternals {
+	pendingStateChanges: number;
+	storedThermostatMode: string | undefined;
+	deviceId: string | undefined;
+	callApi: (path: string) => Promise<Record<string, unknown> | undefined>;
+}
+
 /** Private members used by the time-zone tests. */
 interface TimezoneInternals {
 	deviceId: string | undefined;
@@ -517,6 +525,43 @@ describe("MillHeaterDevice initialization recovery", () => {
 		assert.equal(loadAttempts, 2);
 		assert.equal(internals.isObjectsCreated, true);
 		assert.equal(internals.isInitialized, true);
+	});
+});
+
+describe("MillHeaterDevice state-write queue overflow", () => {
+	it("restores the device value when a write is rejected because the queue is full", async () => {
+		const states: Array<[string, ioBroker.StateValue]> = [];
+		const warnings: string[] = [];
+		const adapter = {
+			log: {
+				debug: () => undefined,
+				info: () => undefined,
+				warn: (message: string) => warnings.push(message),
+				error: () => undefined,
+			},
+			setStateChanged: (id: string, value: ioBroker.StateValue) => states.push([id, value]),
+		} as unknown as ioBroker.Adapter;
+		const callbacks: MillHeaterDeviceCallbacks = {
+			onIdentified: () => Promise.resolve(true),
+			createObjects: () => Promise.resolve(),
+			onConnectionChanged: () => undefined,
+		};
+		const device = new MillHeaterDevice(adapter, { host: "test-host", pollWhenOff: true }, callbacks, 5, 10, 60);
+		const internals = device as unknown as StateWriteInternals;
+		internals.deviceId = "aabbccddeeff";
+		internals.pendingStateChanges = 10;
+		internals.storedThermostatMode = "Weekly program";
+		internals.callApi = async path => {
+			assert.equal(path, "/control-status");
+			return { status: "ok", operation_mode: "Weekly program" };
+		};
+
+		await device.handleStateChange("control-status.operation_mode", { val: "Off", ack: false } as ioBroker.State);
+
+		assert.deepEqual(states, [["aabbccddeeff.control-status.operation_mode", "Weekly program"]]);
+		assert.equal(warnings.length, 1);
+		assert.match(warnings[0], /too many pending state changes/);
+		assert.equal(internals.pendingStateChanges, 10, "The rejected write must not increase the pending count.");
 	});
 });
 
