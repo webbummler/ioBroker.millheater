@@ -5,7 +5,7 @@
         "devices": {
             "type": "table",
             "label": "Mill devices",
-            "help": "Add one entry for each Mill device. Enter its IP address or hostname. An optional TCP port can be added after a colon, for example 192.0.2.10:8080. The adapter automatically detects the MAC address and uses it as the device ID.<br>If \"Poll when device is switched off\" is unchecked, polling stops as soon as the adapter detects that the device is switched off. A subsequent switch-on performed outside ioBroker will not be detected. Polling resumes only after an adapter restart or when the device is switched on through ioBroker.",
+            "help": "Add one entry for each Mill device. Enter its IP address or hostname. The adapter automatically detects the MAC address and uses it as the device ID.<br>If \"Poll when device is switched off\" is unchecked, polling stops as soon as the adapter detects that the device is switched off. A subsequent switch-on performed outside ioBroker will not be detected. Polling resumes only after an adapter restart or when the device is switched on through ioBroker.",
             "items": [
                 {
                     "type": "text",
