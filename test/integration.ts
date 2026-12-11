@@ -1832,6 +1832,29 @@ tests.integration(path.join(__dirname, ".."), {
 						}
 					}
 
+					// A locally rejected write must immediately restore the value reported by the device.
+					const normalTemperatureStateId = deviceState(MAC_A, "control-status.set_temperature");
+					await waitForState(
+						harness,
+						normalTemperatureStateId,
+						state => state.ack === true && state.val === 35,
+					);
+					const readsBefore = mock.countRequests("GET", "/control-status");
+					const postCountBefore = mock.countRequests("POST", "/set-temperature");
+					const readback = mock.waitForRequest("GET", "/control-status", readsBefore);
+					await harness.states.setStateAsync(normalTemperatureStateId, { val: 4, ack: false });
+					await readback;
+					await waitForState(
+						harness,
+						normalTemperatureStateId,
+						state => state.ack === true && state.val === 35,
+					);
+					assert.strictEqual(
+						mock.countRequests("POST", "/set-temperature"),
+						postCountBefore,
+						"A locally rejected temperature must not be sent to the heater.",
+					);
+
 					for (const invalidType of ["Invalid", ""]) {
 						await mock.assertNoRequestAfter(
 							async () => {
