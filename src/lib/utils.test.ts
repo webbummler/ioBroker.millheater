@@ -1,5 +1,19 @@
 import * as assert from "node:assert/strict";
-import { isValidDeviceHost, isValidNumber } from "./utils";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { DEVICE_HOST_REGEX, isValidDeviceHost, isValidNumber } from "./utils";
+
+interface AdminConfig {
+	items: {
+		devices: {
+			items: Array<{ attr: string; validator?: string }>;
+		};
+	};
+}
+
+const adminConfig = JSON.parse(
+	fs.readFileSync(path.join(__dirname, "../../admin/jsonConfig.json"), "utf8"),
+) as AdminConfig;
 
 describe("isValidNumber", () => {
 	it("accepts finite integers and fractional numbers by default", () => {
@@ -36,14 +50,18 @@ describe("isValidNumber", () => {
 });
 
 describe("isValidDeviceHost", () => {
+	it("uses exactly the same host expression as the admin validator", () => {
+		const hostSetting = adminConfig.items.devices.items.find(item => item.attr === "host");
+		assert.equal(hostSetting?.validator, `!!data.host && ${DEVICE_HOST_REGEX.toString()}.test(data.host)`);
+	});
+
 	it("accepts IP addresses and hostnames using the admin UI format", () => {
 		for (const host of [
 			"192.0.2.10",
 			"mill-heater.local",
 			"heater01",
 			"a",
-			"127.0.0.1:8080",
-			"heater.local:65535",
+			"localhost",
 		]) {
 			assert.equal(isValidDeviceHost(host), true, `${host} should be accepted.`);
 		}
@@ -61,9 +79,9 @@ describe("isValidDeviceHost", () => {
 			"user@heater.local",
 			"heater.local?target=other",
 			"heater.local#fragment",
-			"heater.local:0",
-			"heater.local:65536",
-			"heater.local:abc",
+			"heater.local:80",
+			"127.0.0.1:8080",
+			"heater.local:65535",
 			null,
 			42,
 		]) {
