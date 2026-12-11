@@ -36,6 +36,28 @@ export function isValidNumber(value: unknown, options: NumberValidationOptions =
 	return true;
 }
 
+
+/**
+ * Checks whether a configured device host contains only a hostname/IP address and an optional numeric port.
+ *
+ * The admin UI accepts hostnames and IP addresses only. The optional port is retained for local HTTP test
+ * servers that inject their dynamically assigned port into the backend configuration.
+ *
+ * @param host - Trimmed IP address or hostname, optionally followed by a port.
+ * @returns Whether the host is safe to use as an HTTP authority.
+ */
+export function isValidDeviceHost(host: string): boolean {
+	const match = /^[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?(?::(\d{1,5}))?$/.exec(host);
+	if (!match) {
+		return false;
+	}
+	if (match[1] !== undefined) {
+		const port = Number(match[1]);
+		return port >= 1 && port <= 65535;
+	}
+	return true;
+}
+
 /**
  * Sanitizes untrusted data before writing it to the adapter log.
  *
