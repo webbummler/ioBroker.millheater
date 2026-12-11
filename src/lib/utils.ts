@@ -36,23 +36,20 @@ export function isValidNumber(value: unknown, options: NumberValidationOptions =
 	return true;
 }
 
+/** Regular expression shared with the Admin host validator. */
+export const DEVICE_HOST_REGEX = /^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$/;
+
 /**
  * Checks whether a configured device host matches the format accepted by the admin UI.
  *
- * The value must be an IP address or hostname containing only letters, digits, dots and hyphens,
- * optionally followed by a valid TCP port (1–65535). URL schemes, credentials, paths and query
- * strings are rejected before the host is used to construct an API URL.
+ * The value must be an IP address or hostname using only letters, digits, dots and hyphens.
+ * Ports, URL schemes, credentials, paths and query strings are rejected.
  *
  * @param value - Untrusted configured host value.
  * @returns Whether the value is a valid device host string.
  */
 export function isValidDeviceHost(value: unknown): value is string {
-	return (
-		typeof value === "string" &&
-		/^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$/.test(
-			value,
-		)
-	);
+	return typeof value === "string" && DEVICE_HOST_REGEX.test(value);
 }
 
 /**
