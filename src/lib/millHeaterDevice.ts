@@ -270,8 +270,6 @@ export class MillHeaterDevice {
 	 */
 	private static readonly MAX_PENDING_STATE_CHANGES = 10;
 	private readonly apiMutex = new Mutex();
-	/** Optional HTTP agent used to route API requests in local HTTP tests. */
-	private apiAgent: http.Agent | undefined;
 	private readonly apiTimeout: number;
 	private readonly host: string;
 	private readonly pollInterval1: number;
@@ -1060,7 +1058,7 @@ export class MillHeaterDevice {
 			let settled = false;
 			let responseReceived = false;
 
-			const request = http.request(url, { method, headers, agent: this.apiAgent });
+			const request = http.request(url, { method, headers });
 
 			const totalTimeout = this.adapter.setTimeout(() => {
 				request.destroy(new Error(`Total timeout calling ${path}.`));
