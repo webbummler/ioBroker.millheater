@@ -1345,6 +1345,12 @@ tests.integration(path.join(__dirname, ".."), {
 					const alive = await harness.states.getStateAsync("system.adapter.millheater.0.alive");
 					assert.strictEqual(alive?.val, true, `Adapter did not survive ${mode}.`);
 				}
+			});
+
+			it("recovers after request timeouts", async function (this: Mocha.Context) {
+				this.timeout(30000);
+				const harness = getTestHarness(getHarness);
+				const stateId = deviceState(MAC_A, "control-status.current_power");
 
 				currentPower = 900;
 				responseMode = "timeout";
@@ -1357,6 +1363,11 @@ tests.integration(path.join(__dirname, ".."), {
 				responseMode = "valid";
 				await waitForState(harness, stateId, state => state.val === 800, 8000);
 				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === true);
+			});
+
+			it("sanitizes line breaks in HTTP error responses", async function (this: Mocha.Context) {
+				this.timeout(30000);
+				const harness = getTestHarness(getHarness);
 
 				// CWE-117: External line breaks must not create forged log entries.
 				responseMode = "http-error-injection";
@@ -1372,6 +1383,12 @@ tests.integration(path.join(__dirname, ".."), {
 					false,
 					"The forged log entry must not appear as a separate log line.",
 				);
+			});
+
+			it("rejects oversized API responses and recovers", async function (this: Mocha.Context) {
+				this.timeout(30000);
+				const harness = getTestHarness(getHarness);
+				const stateId = deviceState(MAC_A, "control-status.current_power");
 
 				// CWE-770: Oversized responses must be aborted.
 				responseMode = "oversized";
@@ -1391,6 +1408,12 @@ tests.integration(path.join(__dirname, ".."), {
 
 				await waitForState(harness, stateId, state => state.val === 810, 8000);
 				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === true);
+			});
+
+			it("applies the absolute timeout to continuously streaming responses", async function (this: Mocha.Context) {
+				this.timeout(30000);
+				const harness = getTestHarness(getHarness);
+				const stateId = deviceState(MAC_A, "control-status.current_power");
 
 				// CWE-770: Continuous data must not prevent the absolute timeout.
 				responseMode = "slow-stream";
@@ -1418,6 +1441,7 @@ tests.integration(path.join(__dirname, ".."), {
 				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === true);
 			});
 		});
+
 		suite("05 - Type-independent write operations", getHarness => {
 			let server: http.Server | undefined;
 			let mock: TrackedServer;
@@ -1536,831 +1560,855 @@ tests.integration(path.join(__dirname, ".."), {
 
 			after(async () => closeTestServer(server));
 
-			it("reads the initial weekly program and non-repeatable timers", async () => {
-				const harness = getTestHarness(getHarness);
+			// 05.1 - Initial values and independent settings
+			describe("05.1 - Initial values and device settings", () => {
+				it("reads the initial weekly program and non-repeatable timers", async () => {
+					const harness = getTestHarness(getHarness);
 
-				const weeklyProgramObject = await harness.objects.getObjectAsync(weeklyProgramStateId);
-				assert.ok(weeklyProgramObject, "Weekly program state must exist.");
-				assert.strictEqual(weeklyProgramObject.common.type, "string");
-				assert.strictEqual(weeklyProgramObject.common.read, true);
-				assert.strictEqual(weeklyProgramObject.common.write, true);
+					const weeklyProgramObject = await harness.objects.getObjectAsync(weeklyProgramStateId);
+					assert.ok(weeklyProgramObject, "Weekly program state must exist.");
+					assert.strictEqual(weeklyProgramObject.common.type, "string");
+					assert.strictEqual(weeklyProgramObject.common.read, true);
+					assert.strictEqual(weeklyProgramObject.common.write, true);
 
-				const weeklyProgramState = await harness.states.getStateAsync(weeklyProgramStateId);
-				assert.strictEqual(weeklyProgramState?.val, initialWeeklyProgramJson);
-				assert.strictEqual(weeklyProgramState?.ack, true);
+					const weeklyProgramState = await harness.states.getStateAsync(weeklyProgramStateId);
+					assert.strictEqual(weeklyProgramState?.val, initialWeeklyProgramJson);
+					assert.strictEqual(weeklyProgramState?.ack, true);
 
-				assert.ok(
-					mock.countRequests("GET", "/weekly-program") >= 1,
-					"Weekly program must be read during initialization.",
-				);
+					assert.ok(
+						mock.countRequests("GET", "/weekly-program") >= 1,
+						"Weekly program must be read during initialization.",
+					);
 
-				const timersObject = await harness.objects.getObjectAsync(nonRepeatableTimersStateId);
-				assert.ok(timersObject, "Non-repeatable timers state must exist.");
-				assert.strictEqual(timersObject.common.type, "string");
-				assert.strictEqual(timersObject.common.read, true);
-				assert.strictEqual(timersObject.common.write, true);
+					const timersObject = await harness.objects.getObjectAsync(nonRepeatableTimersStateId);
+					assert.ok(timersObject, "Non-repeatable timers state must exist.");
+					assert.strictEqual(timersObject.common.type, "string");
+					assert.strictEqual(timersObject.common.read, true);
+					assert.strictEqual(timersObject.common.write, true);
 
-				const activeObject = await harness.objects.getObjectAsync(nonRepeatableActiveStateId);
-				assert.ok(activeObject, "Non-repeatable timers active state must exist.");
-				assert.strictEqual(activeObject.common.type, "boolean");
-				assert.strictEqual(activeObject.common.read, true);
-				assert.strictEqual(activeObject.common.write, false);
+					const activeObject = await harness.objects.getObjectAsync(nonRepeatableActiveStateId);
+					assert.ok(activeObject, "Non-repeatable timers active state must exist.");
+					assert.strictEqual(activeObject.common.type, "boolean");
+					assert.strictEqual(activeObject.common.read, true);
+					assert.strictEqual(activeObject.common.write, false);
 
-				const timersState = await harness.states.getStateAsync(nonRepeatableTimersStateId);
-				assert.strictEqual(timersState?.val, initialNonRepeatableTimersJson);
-				assert.strictEqual(timersState?.ack, true);
+					const timersState = await harness.states.getStateAsync(nonRepeatableTimersStateId);
+					assert.strictEqual(timersState?.val, initialNonRepeatableTimersJson);
+					assert.strictEqual(timersState?.ack, true);
 
-				const activeState = await harness.states.getStateAsync(nonRepeatableActiveStateId);
-				assert.strictEqual(activeState?.val, true);
-				assert.strictEqual(activeState?.ack, true);
+					const activeState = await harness.states.getStateAsync(nonRepeatableActiveStateId);
+					assert.strictEqual(activeState?.val, true);
+					assert.strictEqual(activeState?.ack, true);
 
-				assert.ok(
-					mock.countRequests("GET", "/non-repeatable-timers") >= 1,
-					"Non-repeatable timers must be read during initialization.",
-				);
-			});
+					assert.ok(
+						mock.countRequests("GET", "/non-repeatable-timers") >= 1,
+						"Non-repeatable timers must be read during initialization.",
+					);
+				});
 
-			it("restores device values after failed write requests", async function (this: Mocha.Context) {
-				this.timeout(30000);
-				const harness = getTestHarness(getHarness);
-				const cases: Array<{
-					endpoint: string;
-					readEndpoint: string;
-					state: string;
-					value: ioBroker.StateValue;
-					expected: ioBroker.StateValue;
-				}> = [
-					{
-						endpoint: "/child-lock",
-						readEndpoint: "/child-lock",
-						state: "settings.child_lock",
-						value: true,
-						expected: false,
-					},
-					{
-						endpoint: "/cloud-communication",
-						readEndpoint: "/cloud-communication",
-						state: "system.cloud_communication",
-						value: false,
-						expected: true,
-					},
-					{
-						endpoint: "/commercial-lock",
-						readEndpoint: "/commercial-lock",
-						state: "settings.commercial_lock",
-						value: true,
-						expected: false,
-					},
+				it("restores device values after failed write requests", async function (this: Mocha.Context) {
+					this.timeout(30000);
+					const harness = getTestHarness(getHarness);
+					const cases: Array<{
+						endpoint: string;
+						readEndpoint: string;
+						state: string;
+						value: ioBroker.StateValue;
+						expected: ioBroker.StateValue;
+					}> = [
+						{
+							endpoint: "/child-lock",
+							readEndpoint: "/child-lock",
+							state: "settings.child_lock",
+							value: true,
+							expected: false,
+						},
+						{
+							endpoint: "/cloud-communication",
+							readEndpoint: "/cloud-communication",
+							state: "system.cloud_communication",
+							value: false,
+							expected: true,
+						},
+						{
+							endpoint: "/commercial-lock",
+							readEndpoint: "/commercial-lock",
+							state: "settings.commercial_lock",
+							value: true,
+							expected: false,
+						},
 
-					{
-						endpoint: "/set-custom-name",
-						readEndpoint: "/status",
-						state: "status.custom_name",
-						value: "Changed name",
-						expected: "Test Heater",
-					},
-					{
-						endpoint: "/operation-mode",
-						readEndpoint: "/control-status",
-						state: "control-status.operation_mode",
-						value: "Control individually",
-						expected: "Independent device",
-					},
-					{
-						endpoint: "/set-temperature",
-						readEndpoint: "/control-status",
-						state: "control-status.set_temperature",
-						value: 27,
-						expected: 22,
-					},
-					{
-						endpoint: "/set-temperature",
-						readEndpoint: "/set-temperature",
-						state: "settings.temperature.comfort",
-						value: 29,
-						expected: 22,
-					},
+						{
+							endpoint: "/set-custom-name",
+							readEndpoint: "/status",
+							state: "status.custom_name",
+							value: "Changed name",
+							expected: "Test Heater",
+						},
+						{
+							endpoint: "/operation-mode",
+							readEndpoint: "/control-status",
+							state: "control-status.operation_mode",
+							value: "Control individually",
+							expected: "Independent device",
+						},
+						{
+							endpoint: "/set-temperature",
+							readEndpoint: "/control-status",
+							state: "control-status.set_temperature",
+							value: 27,
+							expected: 22,
+						},
+						{
+							endpoint: "/set-temperature",
+							readEndpoint: "/set-temperature",
+							state: "settings.temperature.comfort",
+							value: 29,
+							expected: 22,
+						},
 
-					{
-						endpoint: "/predictive-heating-type",
-						readEndpoint: "/predictive-heating-type",
-						state: "settings.predictive_heating_type",
-						value: "Advanced",
-						expected: "Off",
-					},
-					{
-						endpoint: "/temperature-calibration-offset",
-						readEndpoint: "/temperature-calibration-offset",
-						state: "settings.temperature_calibration_offset",
-						value: 9,
-						expected: 2,
-					},
-				];
+						{
+							endpoint: "/predictive-heating-type",
+							readEndpoint: "/predictive-heating-type",
+							state: "settings.predictive_heating_type",
+							value: "Advanced",
+							expected: "Off",
+						},
+						{
+							endpoint: "/temperature-calibration-offset",
+							readEndpoint: "/temperature-calibration-offset",
+							state: "settings.temperature_calibration_offset",
+							value: 9,
+							expected: 2,
+						},
+					];
 
-				for (const testCase of cases) {
-					const stateId = deviceState(MAC_A, testCase.state);
-					const requestOffset = mock.requests.length;
-					failPostPaths.push(testCase.endpoint);
-					const postPromise = mock.waitForRequest("POST", testCase.endpoint, requestOffset);
-					try {
-						await harness.states.setStateAsync(stateId, { val: testCase.value, ack: false });
-						const postRequest = await postPromise;
-						await mock.waitForRequest("GET", testCase.readEndpoint, mock.requests.indexOf(postRequest) + 1);
-						await waitForState(
-							harness,
-							stateId,
-							state => state.ack === true && state.val === testCase.expected,
-						);
-					} finally {
-						failPostPaths.splice(failPostPaths.indexOf(testCase.endpoint), 1);
+					for (const testCase of cases) {
+						const stateId = deviceState(MAC_A, testCase.state);
+						const requestOffset = mock.requests.length;
+						failPostPaths.push(testCase.endpoint);
+						const postPromise = mock.waitForRequest("POST", testCase.endpoint, requestOffset);
+						try {
+							await harness.states.setStateAsync(stateId, { val: testCase.value, ack: false });
+							const postRequest = await postPromise;
+							await mock.waitForRequest(
+								"GET",
+								testCase.readEndpoint,
+								mock.requests.indexOf(postRequest) + 1,
+							);
+							await waitForState(
+								harness,
+								stateId,
+								state => state.ack === true && state.val === testCase.expected,
+							);
+						} finally {
+							failPostPaths.splice(failPostPaths.indexOf(testCase.endpoint), 1);
+						}
 					}
-				}
 
-				// If both the POST and the recovery GET fail, the proposed value must remain unacknowledged.
-				failPostPaths.push("/child-lock");
-				failGetPaths.push("/child-lock");
-				const requestOffset = mock.requests.length;
-				const postPromise = mock.waitForRequest("POST", "/child-lock", requestOffset);
-				try {
-					await harness.states.setStateAsync(deviceState(MAC_A, "settings.child_lock"), {
-						val: true,
-						ack: false,
-					});
-					const postRequest = await postPromise;
-					await mock.waitForRequest("GET", "/child-lock", mock.requests.indexOf(postRequest) + 1);
-					const state = await harness.states.getStateAsync(deviceState(MAC_A, "settings.child_lock"));
-					assert.strictEqual(state?.val, true);
-					assert.strictEqual(state?.ack, false);
-					assert.ok(harness.hasLog(/HTTP 500/, "error"), "A failed recovery GET must be logged.");
-				} finally {
-					failPostPaths.splice(failPostPaths.indexOf("/child-lock"), 1);
-					failGetPaths.splice(failGetPaths.indexOf("/child-lock"), 1);
-				}
+					// If both the POST and the recovery GET fail, the proposed value must remain unacknowledged.
+					failPostPaths.push("/child-lock");
+					failGetPaths.push("/child-lock");
+					const requestOffset = mock.requests.length;
+					const postPromise = mock.waitForRequest("POST", "/child-lock", requestOffset);
+					try {
+						await harness.states.setStateAsync(deviceState(MAC_A, "settings.child_lock"), {
+							val: true,
+							ack: false,
+						});
+						const postRequest = await postPromise;
+						await mock.waitForRequest("GET", "/child-lock", mock.requests.indexOf(postRequest) + 1);
+						const state = await harness.states.getStateAsync(deviceState(MAC_A, "settings.child_lock"));
+						assert.strictEqual(state?.val, true);
+						assert.strictEqual(state?.ack, false);
+						assert.ok(harness.hasLog(/HTTP 500/, "error"), "A failed recovery GET must be logged.");
+					} finally {
+						failPostPaths.splice(failPostPaths.indexOf("/child-lock"), 1);
+						failGetPaths.splice(failGetPaths.indexOf("/child-lock"), 1);
+					}
+				});
+
+				it("writes temperature settings, predictive heating type, operation mode and calibration offset with validation", async function (this: Mocha.Context) {
+					this.timeout(20000);
+
+					const harness = getTestHarness(getHarness);
+
+					const testsToRun = [
+						{
+							id: "control-status.set_temperature",
+							endpoint: "/set-temperature",
+							value: 35,
+							body: { type: "Normal", value: 35 },
+						},
+						{
+							id: "settings.predictive_heating_type",
+							endpoint: "/predictive-heating-type",
+							value: "Off",
+							body: { predictive_heating_type: "Off" },
+						},
+						{
+							id: "settings.predictive_heating_type",
+							endpoint: "/predictive-heating-type",
+							value: "Simple",
+							body: { predictive_heating_type: "Simple" },
+						},
+						{
+							id: "settings.predictive_heating_type",
+							endpoint: "/predictive-heating-type",
+							value: "Advanced",
+							body: { predictive_heating_type: "Advanced" },
+						},
+						{
+							id: "settings.temperature.comfort",
+							endpoint: "/set-temperature",
+							value: 5,
+							body: { type: "Comfort", value: 5 },
+						},
+						{
+							id: "settings.temperature.sleep",
+							endpoint: "/set-temperature",
+							value: 20,
+							body: { type: "Sleep", value: 20 },
+						},
+						{
+							id: "settings.temperature.away",
+							endpoint: "/set-temperature",
+							value: 35,
+							body: { type: "Away", value: 35 },
+						},
+						{
+							id: "control-status.operation_mode",
+							endpoint: "/operation-mode",
+							value: "Weekly program",
+							body: { mode: "Weekly program" },
+						},
+						{
+							id: "control-status.operation_mode",
+							endpoint: "/operation-mode",
+							value: "Off",
+							body: { mode: "Off" },
+						},
+						{
+							id: "settings.temperature_calibration_offset",
+							endpoint: "/temperature-calibration-offset",
+							value: -30,
+							body: { value: -30 },
+						},
+					];
+
+					for (const test of testsToRun) {
+						const stateId = deviceState(MAC_A, test.id);
+						const requestPromise = mock.waitForRequest("POST", test.endpoint, mock.requests.length);
+
+						await harness.states.setStateAsync(stateId, {
+							val: test.value,
+							ack: false,
+						});
+
+						const request = await requestPromise;
+						assert.deepStrictEqual(request.body, test.body);
+
+						await waitForState(harness, stateId, state => state.ack === true && state.val === test.value);
+					}
+
+					// Temperatures outside the allowed range must be rejected.
+					for (const stateId of [
+						"control-status.set_temperature",
+						"settings.temperature.comfort",
+						"settings.temperature.sleep",
+						"settings.temperature.away",
+					]) {
+						for (const invalidTemperature of [4, 36]) {
+							await mock.assertNoRequestAfter(
+								async () => {
+									await harness.states.setStateAsync(deviceState(MAC_A, stateId), {
+										val: invalidTemperature,
+										ack: false,
+									});
+								},
+								"POST",
+								"/set-temperature",
+							);
+						}
+					}
+
+					for (const invalidType of ["Invalid", ""]) {
+						await mock.assertNoRequestAfter(
+							async () => {
+								await harness.states.setStateAsync(
+									deviceState(MAC_A, "settings.predictive_heating_type"),
+									{
+										val: invalidType,
+										ack: false,
+									},
+								);
+							},
+							"POST",
+							"/predictive-heating-type",
+						);
+					}
+
+					await mock.assertNoRequestAfter(
+						async () => {
+							await harness.states.setStateAsync(deviceState(MAC_A, "control-status.operation_mode"), {
+								val: "not-a-valid-mode",
+								ack: false,
+							});
+						},
+						"POST",
+						"/operation-mode",
+					);
+
+					for (const invalidOffset of [-31, 31]) {
+						await mock.assertNoRequestAfter(
+							async () => {
+								await harness.states.setStateAsync(
+									deviceState(MAC_A, "settings.temperature_calibration_offset"),
+									{
+										val: invalidOffset,
+										ack: false,
+									},
+								);
+							},
+							"POST",
+							"/temperature-calibration-offset",
+						);
+					}
+				});
+
+				// 05.2 - Weekly program
 			});
+			describe("05.2 - Weekly program", () => {
+				it("refreshes the weekly program during slow polling", async function (this: Mocha.Context) {
+					this.timeout(12000);
 
-			it("writes temperature settings, predictive heating type, operation mode and calibration offset with validation", async function (this: Mocha.Context) {
-				this.timeout(20000);
+					const harness = getTestHarness(getHarness);
 
-				const harness = getTestHarness(getHarness);
+					const expectedProgram = [
+						{ day: "Mon", time: "07:15", type: "Sleep" },
+						{ day: "Wed", time: "08:30", type: "Comfort" },
+					];
 
-				const testsToRun = [
-					{
-						id: "control-status.set_temperature",
-						endpoint: "/set-temperature",
-						value: 35,
-						body: { type: "Normal", value: 35 },
-					},
-					{
-						id: "settings.predictive_heating_type",
-						endpoint: "/predictive-heating-type",
-						value: "Off",
-						body: { predictive_heating_type: "Off" },
-					},
-					{
-						id: "settings.predictive_heating_type",
-						endpoint: "/predictive-heating-type",
-						value: "Simple",
-						body: { predictive_heating_type: "Simple" },
-					},
-					{
-						id: "settings.predictive_heating_type",
-						endpoint: "/predictive-heating-type",
-						value: "Advanced",
-						body: { predictive_heating_type: "Advanced" },
-					},
-					{
-						id: "settings.temperature.comfort",
-						endpoint: "/set-temperature",
-						value: 5,
-						body: { type: "Comfort", value: 5 },
-					},
-					{
-						id: "settings.temperature.sleep",
-						endpoint: "/set-temperature",
-						value: 20,
-						body: { type: "Sleep", value: 20 },
-					},
-					{
-						id: "settings.temperature.away",
-						endpoint: "/set-temperature",
-						value: 35,
-						body: { type: "Away", value: 35 },
-					},
-					{
-						id: "control-status.operation_mode",
-						endpoint: "/operation-mode",
-						value: "Weekly program",
-						body: { mode: "Weekly program" },
-					},
-					{
-						id: "control-status.operation_mode",
-						endpoint: "/operation-mode",
-						value: "Off",
-						body: { mode: "Off" },
-					},
-					{
-						id: "settings.temperature_calibration_offset",
-						endpoint: "/temperature-calibration-offset",
-						value: -30,
-						body: { value: -30 },
-					},
-				];
+					const readsBefore = mock.countRequests("GET", "/weekly-program");
+					const pollingRequest = mock.waitForRequest("GET", "/weekly-program", mock.requests.length, 10000);
 
-				for (const test of testsToRun) {
-					const stateId = deviceState(MAC_A, test.id);
-					const requestPromise = mock.waitForRequest("POST", test.endpoint, mock.requests.length);
+					// Simulate a change made directly on the heater.
+					weeklyProgram.value = [
+						{ name: "Sleep", timestamp: 435 },
+						{ name: "Comfort", timestamp: 3390 },
+					];
 
-					await harness.states.setStateAsync(stateId, {
-						val: test.value,
+					await pollingRequest;
+
+					assert.ok(mock.countRequests("GET", "/weekly-program") > readsBefore);
+
+					await waitForState(
+						harness,
+						weeklyProgramStateId,
+						state => state.ack === true && state.val === JSON.stringify(expectedProgram),
+					);
+				});
+
+				it("sets the weekly program and converts local entries to Mill timestamps", async function (this: Mocha.Context) {
+					this.timeout(15000);
+
+					const harness = getTestHarness(getHarness);
+
+					const program = [
+						{ day: "Mon", time: "06:30", type: "Comfort" },
+						{ day: "Mon", time: "08:00", type: "Away" },
+						{ day: "Tue", time: "06:30", type: "Sleep" },
+					];
+
+					const expectedTimers = [
+						{ name: "Comfort", timestamp: 390 },
+						{ name: "Away", timestamp: 480 },
+						{ name: "Sleep", timestamp: 1830 },
+					];
+
+					const requestPromise = mock.waitForRequest("POST", "/weekly-program", mock.requests.length);
+
+					await harness.states.setStateAsync(weeklyProgramStateId, {
+						val: JSON.stringify(program),
 						ack: false,
 					});
 
 					const request = await requestPromise;
-					assert.deepStrictEqual(request.body, test.body);
 
-					await waitForState(harness, stateId, state => state.ack === true && state.val === test.value);
-				}
+					assert.deepStrictEqual(request.body, { timers: expectedTimers });
 
-				// Temperatures outside the allowed range must be rejected.
-				for (const stateId of [
-					"control-status.set_temperature",
-					"settings.temperature.comfort",
-					"settings.temperature.sleep",
-					"settings.temperature.away",
-				]) {
-					for (const invalidTemperature of [4, 36]) {
+					await waitForState(
+						harness,
+						weeklyProgramStateId,
+						state => state.ack === true && state.val === JSON.stringify(program),
+					);
+				});
+
+				it("rejects invalid weekly programs without sending POST requests", async function (this: Mocha.Context) {
+					this.timeout(20000);
+
+					const harness = getTestHarness(getHarness);
+
+					const invalidPrograms = [
+						"invalid-json",
+						JSON.stringify({ day: "Mon", time: "06:30", type: "Comfort" }),
+						JSON.stringify([{ day: "Monday", time: "06:30", type: "Comfort" }]),
+						JSON.stringify([{ day: "Mon", time: "24:00", type: "Comfort" }]),
+						JSON.stringify([{ day: "Mon", time: "06:30", type: "Invalid" }]),
+						JSON.stringify([
+							{ day: "Mon", time: "06:30", type: "Comfort" },
+							{ day: "Mon", time: "06:30", type: "Away" },
+						]),
+						JSON.stringify(
+							Array.from({ length: 85 }, (_, index) => ({
+								day: "Mon",
+								time: `${String(Math.floor(index / 60)).padStart(2, "0")}:${String(index % 60).padStart(2, "0")}`,
+								type: "Comfort",
+							})),
+						),
+					];
+
+					const postsBefore = mock.countRequests("POST", "/weekly-program");
+
+					for (const invalidProgram of invalidPrograms) {
 						await mock.assertNoRequestAfter(
 							async () => {
-								await harness.states.setStateAsync(deviceState(MAC_A, stateId), {
-									val: invalidTemperature,
+								await harness.states.setStateAsync(weeklyProgramStateId, {
+									val: invalidProgram,
 									ack: false,
 								});
 							},
 							"POST",
-							"/set-temperature",
+							"/weekly-program",
 						);
 					}
-				}
 
-				for (const invalidType of ["Invalid", ""]) {
-					await mock.assertNoRequestAfter(
-						async () => {
-							await harness.states.setStateAsync(deviceState(MAC_A, "settings.predictive_heating_type"), {
-								val: invalidType,
-								ack: false,
-							});
-						},
-						"POST",
-						"/predictive-heating-type",
+					assert.strictEqual(
+						mock.countRequests("POST", "/weekly-program"),
+						postsBefore,
+						"Invalid weekly programs must never be sent to the Mill API.",
 					);
-				}
-
-				await mock.assertNoRequestAfter(
-					async () => {
-						await harness.states.setStateAsync(deviceState(MAC_A, "control-status.operation_mode"), {
-							val: "not-a-valid-mode",
-							ack: false,
-						});
-					},
-					"POST",
-					"/operation-mode",
-				);
-
-				for (const invalidOffset of [-31, 31]) {
-					await mock.assertNoRequestAfter(
-						async () => {
-							await harness.states.setStateAsync(
-								deviceState(MAC_A, "settings.temperature_calibration_offset"),
-								{
-									val: invalidOffset,
-									ack: false,
-								},
-							);
-						},
-						"POST",
-						"/temperature-calibration-offset",
-					);
-				}
-			});
-
-			it("refreshes the weekly program during slow polling", async function (this: Mocha.Context) {
-				this.timeout(12000);
-
-				const harness = getTestHarness(getHarness);
-
-				const expectedProgram = [
-					{ day: "Mon", time: "07:15", type: "Sleep" },
-					{ day: "Wed", time: "08:30", type: "Comfort" },
-				];
-
-				const readsBefore = mock.countRequests("GET", "/weekly-program");
-				const pollingRequest = mock.waitForRequest("GET", "/weekly-program", mock.requests.length, 10000);
-
-				// Simulate a change made directly on the heater.
-				weeklyProgram.value = [
-					{ name: "Sleep", timestamp: 435 },
-					{ name: "Comfort", timestamp: 3390 },
-				];
-
-				await pollingRequest;
-
-				assert.ok(mock.countRequests("GET", "/weekly-program") > readsBefore);
-
-				await waitForState(
-					harness,
-					weeklyProgramStateId,
-					state => state.ack === true && state.val === JSON.stringify(expectedProgram),
-				);
-			});
-
-			it("sets the weekly program and converts local entries to Mill timestamps", async function (this: Mocha.Context) {
-				this.timeout(15000);
-
-				const harness = getTestHarness(getHarness);
-
-				const program = [
-					{ day: "Mon", time: "06:30", type: "Comfort" },
-					{ day: "Mon", time: "08:00", type: "Away" },
-					{ day: "Tue", time: "06:30", type: "Sleep" },
-				];
-
-				const expectedTimers = [
-					{ name: "Comfort", timestamp: 390 },
-					{ name: "Away", timestamp: 480 },
-					{ name: "Sleep", timestamp: 1830 },
-				];
-
-				const requestPromise = mock.waitForRequest("POST", "/weekly-program", mock.requests.length);
-
-				await harness.states.setStateAsync(weeklyProgramStateId, {
-					val: JSON.stringify(program),
-					ack: false,
 				});
 
-				const request = await requestPromise;
+				it("accepts exactly 84 weekly program entries", async function (this: Mocha.Context) {
+					this.timeout(15000);
 
-				assert.deepStrictEqual(request.body, { timers: expectedTimers });
+					const harness = getTestHarness(getHarness);
+					const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-				await waitForState(
-					harness,
-					weeklyProgramStateId,
-					state => state.ack === true && state.val === JSON.stringify(program),
-				);
-			});
+					const program = Array.from({ length: 84 }, (_, index) => {
+						const dayIndex = Math.floor(index / 12);
+						const minuteOfDay = (index % 12) * 120;
 
-			it("rejects invalid weekly programs without sending POST requests", async function (this: Mocha.Context) {
-				this.timeout(20000);
-
-				const harness = getTestHarness(getHarness);
-
-				const invalidPrograms = [
-					"invalid-json",
-					JSON.stringify({ day: "Mon", time: "06:30", type: "Comfort" }),
-					JSON.stringify([{ day: "Monday", time: "06:30", type: "Comfort" }]),
-					JSON.stringify([{ day: "Mon", time: "24:00", type: "Comfort" }]),
-					JSON.stringify([{ day: "Mon", time: "06:30", type: "Invalid" }]),
-					JSON.stringify([
-						{ day: "Mon", time: "06:30", type: "Comfort" },
-						{ day: "Mon", time: "06:30", type: "Away" },
-					]),
-					JSON.stringify(
-						Array.from({ length: 85 }, (_, index) => ({
-							day: "Mon",
-							time: `${String(Math.floor(index / 60)).padStart(2, "0")}:${String(index % 60).padStart(2, "0")}`,
+						return {
+							day: days[dayIndex],
+							time: `${String(Math.floor(minuteOfDay / 60)).padStart(2, "0")}:${String(minuteOfDay % 60).padStart(2, "0")}`,
 							type: "Comfort",
-						})),
-					),
-				];
+						};
+					});
 
-				const postsBefore = mock.countRequests("POST", "/weekly-program");
+					const expectedTimers = program.map((entry, index) => ({
+						name: entry.type,
+						timestamp: Math.floor(index / 12) * 1440 + (index % 12) * 120,
+					}));
 
-				for (const invalidProgram of invalidPrograms) {
-					await mock.assertNoRequestAfter(
-						async () => {
-							await harness.states.setStateAsync(weeklyProgramStateId, {
-								val: invalidProgram,
-								ack: false,
-							});
-						},
-						"POST",
-						"/weekly-program",
-					);
-				}
+					const requestPromise = mock.waitForRequest("POST", "/weekly-program", mock.requests.length);
 
-				assert.strictEqual(
-					mock.countRequests("POST", "/weekly-program"),
-					postsBefore,
-					"Invalid weekly programs must never be sent to the Mill API.",
-				);
-			});
-
-			it("accepts exactly 84 weekly program entries", async function (this: Mocha.Context) {
-				this.timeout(15000);
-
-				const harness = getTestHarness(getHarness);
-				const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-				const program = Array.from({ length: 84 }, (_, index) => {
-					const dayIndex = Math.floor(index / 12);
-					const minuteOfDay = (index % 12) * 120;
-
-					return {
-						day: days[dayIndex],
-						time: `${String(Math.floor(minuteOfDay / 60)).padStart(2, "0")}:${String(minuteOfDay % 60).padStart(2, "0")}`,
-						type: "Comfort",
-					};
-				});
-
-				const expectedTimers = program.map((entry, index) => ({
-					name: entry.type,
-					timestamp: Math.floor(index / 12) * 1440 + (index % 12) * 120,
-				}));
-
-				const requestPromise = mock.waitForRequest("POST", "/weekly-program", mock.requests.length);
-
-				await harness.states.setStateAsync(weeklyProgramStateId, {
-					val: JSON.stringify(program),
-					ack: false,
-				});
-
-				const request = await requestPromise;
-
-				assert.deepStrictEqual(request.body, { timers: expectedTimers });
-
-				await waitForState(
-					harness,
-					weeklyProgramStateId,
-					state => state.ack === true && state.val === JSON.stringify(program),
-				);
-			});
-
-			it("refreshes non-repeatable timers during slow polling", async function (this: Mocha.Context) {
-				this.timeout(12000);
-
-				const harness = getTestHarness(getHarness);
-
-				const externalStart = new Date(2027, 2, 5, 9, 15);
-				const externalEnd = new Date(2027, 2, 8, 20, 0);
-
-				const expectedTimers = [
-					{
-						time: formatLocalDateTime(externalStart),
-						type: "Off",
-					},
-					{
-						time: formatLocalDateTime(externalEnd),
-						type: "Normal",
-					},
-				];
-
-				const readsBefore = mock.countRequests("GET", "/non-repeatable-timers");
-				const pollingRequest = mock.waitForRequest(
-					"GET",
-					"/non-repeatable-timers",
-					mock.requests.length,
-					10000,
-				);
-
-				// Simulate a change made directly on the heater.
-				nonRepeatableTimers.value = [
-					{
-						name: "Off",
-						timestamp: toUnixTimestampMinutes(externalStart),
-					},
-					{
-						name: "Normal",
-						timestamp: toUnixTimestampMinutes(externalEnd),
-					},
-				];
-
-				await pollingRequest;
-
-				assert.ok(mock.countRequests("GET", "/non-repeatable-timers") > readsBefore);
-
-				await waitForState(
-					harness,
-					nonRepeatableTimersStateId,
-					state => state.ack === true && state.val === JSON.stringify(expectedTimers),
-				);
-			});
-
-			it("sets non-repeatable timers using local date/time and reads them back", async function (this: Mocha.Context) {
-				this.timeout(15000);
-
-				const harness = getTestHarness(getHarness);
-
-				const firstDate = new Date(2027, 3, 10, 8, 30);
-				const secondDate = new Date(2027, 3, 12, 18, 45);
-
-				// Deliberately use reverse order to verify sorting before sending.
-				const timers = [
-					{
-						time: formatLocalDateTime(secondDate),
-						type: "Off",
-					},
-					{
-						time: formatLocalDateTime(firstDate),
-						type: "AlwaysHeating",
-					},
-				];
-
-				const expectedApiTimers = [
-					{
-						value_type: "AlwaysHeating",
-						time: toUnixTimestampMinutes(firstDate),
-					},
-					{
-						value_type: "Off",
-						time: toUnixTimestampMinutes(secondDate),
-					},
-				];
-
-				const requestOffset = mock.requests.length;
-				const writePromise = mock.waitForRequest("POST", "/non-repeatable-timers", requestOffset);
-
-				await harness.states.setStateAsync(nonRepeatableTimersStateId, {
-					val: JSON.stringify(timers),
-					ack: false,
-				});
-
-				const writeRequest = await writePromise;
-
-				assert.deepStrictEqual(writeRequest.body, {
-					non_repeatable_timers: expectedApiTimers,
-				});
-
-				const readBackPromise = mock.waitForRequest(
-					"GET",
-					"/non-repeatable-timers",
-					mock.requests.indexOf(writeRequest) + 1,
-				);
-
-				await readBackPromise;
-
-				const expectedState = JSON.stringify([
-					{
-						time: formatLocalDateTime(firstDate),
-						type: "AlwaysHeating",
-					},
-					{
-						time: formatLocalDateTime(secondDate),
-						type: "Off",
-					},
-				]);
-
-				await waitForState(
-					harness,
-					nonRepeatableTimersStateId,
-					state => state.ack === true && state.val === expectedState,
-				);
-
-				assert.deepStrictEqual(nonRepeatableTimers.value, [
-					{
-						name: "AlwaysHeating",
-						timestamp: expectedApiTimers[0].time,
-					},
-					{
-						name: "Off",
-						timestamp: expectedApiTimers[1].time,
-					},
-				]);
-			});
-
-			it("rejects invalid non-repeatable timer lists without sending POST requests", async function (this: Mocha.Context) {
-				this.timeout(30000);
-
-				const harness = getTestHarness(getHarness);
-
-				const duplicateTime = formatLocalDateTime(new Date(2027, 5, 10, 8, 30));
-
-				const invalidPrograms = [
-					"{",
-					"null",
-					"{}",
-					JSON.stringify({ time: duplicateTime, type: "Normal" }),
-					JSON.stringify([{ time: 123, type: "Normal" }]),
-					JSON.stringify([{ time: "31.02.2027 12:30", type: "Normal" }]),
-					JSON.stringify([{ time: "2027-06-10T08:30", type: "Normal" }]),
-					JSON.stringify([{ time: "10.06.2027 12:30", type: "Comfort" }]),
-					JSON.stringify([{ time: "31.12.1969 23:59", type: "Normal" }]),
-					JSON.stringify([{ time: duplicateTime, type: "Normal", extra: true }]),
-					JSON.stringify([
-						{ time: duplicateTime, type: "Normal" },
-						{ time: duplicateTime, type: "Off" },
-					]),
-					JSON.stringify(
-						Array.from({ length: 85 }, (_, index) => ({
-							time: formatLocalDateTime(new Date(2027, 5, 1, 0, index)),
-							type: "Normal",
-						})),
-					),
-				];
-
-				const postsBefore = mock.countRequests("POST", "/non-repeatable-timers");
-
-				for (const invalidProgram of invalidPrograms) {
-					const restoreRequest = mock.waitForRequest("GET", "/non-repeatable-timers", mock.requests.length);
-
-					await mock.assertNoRequestAfter(
-						async () => {
-							await harness.states.setStateAsync(nonRepeatableTimersStateId, {
-								val: invalidProgram,
-								ack: false,
-							});
-
-							// Invalid input must trigger a GET to restore the current API values.
-							await restoreRequest;
-						},
-						"POST",
-						"/non-repeatable-timers",
-					);
-				}
-
-				assert.strictEqual(
-					mock.countRequests("POST", "/non-repeatable-timers"),
-					postsBefore,
-					"Invalid non-repeatable timer lists must never be sent to the Mill API.",
-				);
-			});
-
-			it("accepts exactly 84 non-repeatable timers", async function (this: Mocha.Context) {
-				this.timeout(15000);
-
-				const harness = getTestHarness(getHarness);
-				const start = new Date(2027, 4, 1, 0, 0);
-
-				const timers = Array.from({ length: 84 }, (_, index) => {
-					const date = new Date(start.getTime() + index * 60_000);
-
-					return {
-						time: formatLocalDateTime(date),
-						type: "Normal",
-					};
-				});
-
-				const expectedApiTimers = timers.map((timer, index) => ({
-					value_type: timer.type,
-					time: toUnixTimestampMinutes(new Date(start.getTime() + index * 60_000)),
-				}));
-
-				const writePromise = mock.waitForRequest("POST", "/non-repeatable-timers", mock.requests.length);
-
-				await harness.states.setStateAsync(nonRepeatableTimersStateId, {
-					val: JSON.stringify(timers),
-					ack: false,
-				});
-
-				const request = await writePromise;
-
-				assert.deepStrictEqual(request.body, {
-					non_repeatable_timers: expectedApiTimers,
-				});
-
-				await waitForState(
-					harness,
-					nonRepeatableTimersStateId,
-					state => state.ack === true && state.val === JSON.stringify(timers),
-				);
-
-				assert.strictEqual(nonRepeatableTimers.value.length, 84);
-			});
-
-			it("clears all non-repeatable timers with an empty list", async function (this: Mocha.Context) {
-				this.timeout(15000);
-
-				const harness = getTestHarness(getHarness);
-
-				const writePromise = mock.waitForRequest("POST", "/non-repeatable-timers", mock.requests.length);
-
-				await harness.states.setStateAsync(nonRepeatableTimersStateId, {
-					val: "[]",
-					ack: false,
-				});
-
-				const request = await writePromise;
-
-				assert.deepStrictEqual(request.body, {
-					non_repeatable_timers: [],
-				});
-
-				await waitForState(
-					harness,
-					nonRepeatableTimersStateId,
-					state => state.ack === true && state.val === "[]",
-				);
-
-				assert.deepStrictEqual(nonRepeatableTimers.value, []);
-			});
-
-			it("sets a custom name and validates its length", async function (this: Mocha.Context) {
-				this.timeout(15000);
-
-				const harness = getTestHarness(getHarness);
-				const stateId = deviceState(MAC_A, "status.custom_name");
-				const endpoint = "/set-custom-name";
-				const postsBefore = mock.countRequests("POST", endpoint);
-
-				const stateObject = await harness.objects.getObjectAsync(stateId);
-				assert.ok(stateObject);
-				assert.strictEqual(stateObject.common.write, true);
-
-				// Test valid names, including the maximum allowed length.
-				for (const name of ["Wohnzimmer", "X".repeat(32)]) {
-					const requestPromise = mock.waitForRequest("POST", endpoint, mock.requests.length);
-
-					await harness.states.setStateAsync(stateId, {
-						val: name,
+					await harness.states.setStateAsync(weeklyProgramStateId, {
+						val: JSON.stringify(program),
 						ack: false,
 					});
 
 					const request = await requestPromise;
-					assert.deepStrictEqual(request.body, { device_name: name });
 
-					await waitForState(harness, stateId, state => state.ack === true && state.val === name);
-				}
+					assert.deepStrictEqual(request.body, { timers: expectedTimers });
 
-				// Empty and whitespace-only names must be rejected.
-				for (const invalidName of ["", "   "]) {
+					await waitForState(
+						harness,
+						weeklyProgramStateId,
+						state => state.ack === true && state.val === JSON.stringify(program),
+					);
+				});
+
+				// 05.3 - Non-repeatable timers and auxiliary settings
+			});
+			describe("05.3 - Non-repeatable timers and auxiliary settings", () => {
+				it("refreshes non-repeatable timers during slow polling", async function (this: Mocha.Context) {
+					this.timeout(12000);
+
+					const harness = getTestHarness(getHarness);
+
+					const externalStart = new Date(2027, 2, 5, 9, 15);
+					const externalEnd = new Date(2027, 2, 8, 20, 0);
+
+					const expectedTimers = [
+						{
+							time: formatLocalDateTime(externalStart),
+							type: "Off",
+						},
+						{
+							time: formatLocalDateTime(externalEnd),
+							type: "Normal",
+						},
+					];
+
+					const readsBefore = mock.countRequests("GET", "/non-repeatable-timers");
+					const pollingRequest = mock.waitForRequest(
+						"GET",
+						"/non-repeatable-timers",
+						mock.requests.length,
+						10000,
+					);
+
+					// Simulate a change made directly on the heater.
+					nonRepeatableTimers.value = [
+						{
+							name: "Off",
+							timestamp: toUnixTimestampMinutes(externalStart),
+						},
+						{
+							name: "Normal",
+							timestamp: toUnixTimestampMinutes(externalEnd),
+						},
+					];
+
+					await pollingRequest;
+
+					assert.ok(mock.countRequests("GET", "/non-repeatable-timers") > readsBefore);
+
+					await waitForState(
+						harness,
+						nonRepeatableTimersStateId,
+						state => state.ack === true && state.val === JSON.stringify(expectedTimers),
+					);
+				});
+
+				it("sets non-repeatable timers using local date/time and reads them back", async function (this: Mocha.Context) {
+					this.timeout(15000);
+
+					const harness = getTestHarness(getHarness);
+
+					const firstDate = new Date(2027, 3, 10, 8, 30);
+					const secondDate = new Date(2027, 3, 12, 18, 45);
+
+					// Deliberately use reverse order to verify sorting before sending.
+					const timers = [
+						{
+							time: formatLocalDateTime(secondDate),
+							type: "Off",
+						},
+						{
+							time: formatLocalDateTime(firstDate),
+							type: "AlwaysHeating",
+						},
+					];
+
+					const expectedApiTimers = [
+						{
+							value_type: "AlwaysHeating",
+							time: toUnixTimestampMinutes(firstDate),
+						},
+						{
+							value_type: "Off",
+							time: toUnixTimestampMinutes(secondDate),
+						},
+					];
+
+					const requestOffset = mock.requests.length;
+					const writePromise = mock.waitForRequest("POST", "/non-repeatable-timers", requestOffset);
+
+					await harness.states.setStateAsync(nonRepeatableTimersStateId, {
+						val: JSON.stringify(timers),
+						ack: false,
+					});
+
+					const writeRequest = await writePromise;
+
+					assert.deepStrictEqual(writeRequest.body, {
+						non_repeatable_timers: expectedApiTimers,
+					});
+
+					const readBackPromise = mock.waitForRequest(
+						"GET",
+						"/non-repeatable-timers",
+						mock.requests.indexOf(writeRequest) + 1,
+					);
+
+					await readBackPromise;
+
+					const expectedState = JSON.stringify([
+						{
+							time: formatLocalDateTime(firstDate),
+							type: "AlwaysHeating",
+						},
+						{
+							time: formatLocalDateTime(secondDate),
+							type: "Off",
+						},
+					]);
+
+					await waitForState(
+						harness,
+						nonRepeatableTimersStateId,
+						state => state.ack === true && state.val === expectedState,
+					);
+
+					assert.deepStrictEqual(nonRepeatableTimers.value, [
+						{
+							name: "AlwaysHeating",
+							timestamp: expectedApiTimers[0].time,
+						},
+						{
+							name: "Off",
+							timestamp: expectedApiTimers[1].time,
+						},
+					]);
+				});
+
+				it("rejects invalid non-repeatable timer lists without sending POST requests", async function (this: Mocha.Context) {
+					this.timeout(30000);
+
+					const harness = getTestHarness(getHarness);
+
+					const duplicateTime = formatLocalDateTime(new Date(2027, 5, 10, 8, 30));
+
+					const invalidPrograms = [
+						"{",
+						"null",
+						"{}",
+						JSON.stringify({ time: duplicateTime, type: "Normal" }),
+						JSON.stringify([{ time: 123, type: "Normal" }]),
+						JSON.stringify([{ time: "31.02.2027 12:30", type: "Normal" }]),
+						JSON.stringify([{ time: "2027-06-10T08:30", type: "Normal" }]),
+						JSON.stringify([{ time: "10.06.2027 12:30", type: "Comfort" }]),
+						JSON.stringify([{ time: "31.12.1969 23:59", type: "Normal" }]),
+						JSON.stringify([{ time: duplicateTime, type: "Normal", extra: true }]),
+						JSON.stringify([
+							{ time: duplicateTime, type: "Normal" },
+							{ time: duplicateTime, type: "Off" },
+						]),
+						JSON.stringify(
+							Array.from({ length: 85 }, (_, index) => ({
+								time: formatLocalDateTime(new Date(2027, 5, 1, 0, index)),
+								type: "Normal",
+							})),
+						),
+					];
+
+					const postsBefore = mock.countRequests("POST", "/non-repeatable-timers");
+
+					for (const invalidProgram of invalidPrograms) {
+						const restoreRequest = mock.waitForRequest(
+							"GET",
+							"/non-repeatable-timers",
+							mock.requests.length,
+						);
+
+						await mock.assertNoRequestAfter(
+							async () => {
+								await harness.states.setStateAsync(nonRepeatableTimersStateId, {
+									val: invalidProgram,
+									ack: false,
+								});
+
+								// Invalid input must trigger a GET to restore the current API values.
+								await restoreRequest;
+							},
+							"POST",
+							"/non-repeatable-timers",
+						);
+					}
+
+					assert.strictEqual(
+						mock.countRequests("POST", "/non-repeatable-timers"),
+						postsBefore,
+						"Invalid non-repeatable timer lists must never be sent to the Mill API.",
+					);
+				});
+
+				it("accepts exactly 84 non-repeatable timers", async function (this: Mocha.Context) {
+					this.timeout(15000);
+
+					const harness = getTestHarness(getHarness);
+					const start = new Date(2027, 4, 1, 0, 0);
+
+					const timers = Array.from({ length: 84 }, (_, index) => {
+						const date = new Date(start.getTime() + index * 60_000);
+
+						return {
+							time: formatLocalDateTime(date),
+							type: "Normal",
+						};
+					});
+
+					const expectedApiTimers = timers.map((timer, index) => ({
+						value_type: timer.type,
+						time: toUnixTimestampMinutes(new Date(start.getTime() + index * 60_000)),
+					}));
+
+					const writePromise = mock.waitForRequest("POST", "/non-repeatable-timers", mock.requests.length);
+
+					await harness.states.setStateAsync(nonRepeatableTimersStateId, {
+						val: JSON.stringify(timers),
+						ack: false,
+					});
+
+					const request = await writePromise;
+
+					assert.deepStrictEqual(request.body, {
+						non_repeatable_timers: expectedApiTimers,
+					});
+
+					await waitForState(
+						harness,
+						nonRepeatableTimersStateId,
+						state => state.ack === true && state.val === JSON.stringify(timers),
+					);
+
+					assert.strictEqual(nonRepeatableTimers.value.length, 84);
+				});
+
+				it("clears all non-repeatable timers with an empty list", async function (this: Mocha.Context) {
+					this.timeout(15000);
+
+					const harness = getTestHarness(getHarness);
+
+					const writePromise = mock.waitForRequest("POST", "/non-repeatable-timers", mock.requests.length);
+
+					await harness.states.setStateAsync(nonRepeatableTimersStateId, {
+						val: "[]",
+						ack: false,
+					});
+
+					const request = await writePromise;
+
+					assert.deepStrictEqual(request.body, {
+						non_repeatable_timers: [],
+					});
+
+					await waitForState(
+						harness,
+						nonRepeatableTimersStateId,
+						state => state.ack === true && state.val === "[]",
+					);
+
+					assert.deepStrictEqual(nonRepeatableTimers.value, []);
+				});
+
+				it("sets a custom name and validates its length", async function (this: Mocha.Context) {
+					this.timeout(15000);
+
+					const harness = getTestHarness(getHarness);
+					const stateId = deviceState(MAC_A, "status.custom_name");
+					const endpoint = "/set-custom-name";
+					const postsBefore = mock.countRequests("POST", endpoint);
+
+					const stateObject = await harness.objects.getObjectAsync(stateId);
+					assert.ok(stateObject);
+					assert.strictEqual(stateObject.common.write, true);
+
+					// Test valid names, including the maximum allowed length.
+					for (const name of ["Wohnzimmer", "X".repeat(32)]) {
+						const requestPromise = mock.waitForRequest("POST", endpoint, mock.requests.length);
+
+						await harness.states.setStateAsync(stateId, {
+							val: name,
+							ack: false,
+						});
+
+						const request = await requestPromise;
+						assert.deepStrictEqual(request.body, { device_name: name });
+
+						await waitForState(harness, stateId, state => state.ack === true && state.val === name);
+					}
+
+					// Empty and whitespace-only names must be rejected.
+					for (const invalidName of ["", "   "]) {
+						await mock.assertNoRequestAfter(
+							async () => {
+								await harness.states.setStateAsync(stateId, {
+									val: invalidName,
+									ack: false,
+								});
+							},
+							"POST",
+							endpoint,
+						);
+					}
+
+					// Names longer than 32 characters must be rejected.
 					await mock.assertNoRequestAfter(
 						async () => {
 							await harness.states.setStateAsync(stateId, {
-								val: invalidName,
+								val: "X".repeat(33),
 								ack: false,
 							});
 						},
 						"POST",
 						endpoint,
 					);
-				}
 
-				// Names longer than 32 characters must be rejected.
-				await mock.assertNoRequestAfter(
-					async () => {
-						await harness.states.setStateAsync(stateId, {
-							val: "X".repeat(33),
-							ack: false,
-						});
-					},
-					"POST",
-					endpoint,
-				);
-
-				assert.strictEqual(
-					mock.countRequests("POST", endpoint),
-					postsBefore + 2,
-					"Only the two valid names must reach the Mill API during this test.",
-				);
-			});
-
-			it("refreshes the predictive heating type during slow polling", async function (this: Mocha.Context) {
-				this.timeout(12000);
-
-				const harness = getTestHarness(getHarness);
-				const stateId = deviceState(MAC_A, "settings.predictive_heating_type");
-
-				// Simulate an external change on the heater.
-				const requestPromise = mock.waitForRequest(
-					"GET",
-					"/predictive-heating-type",
-					mock.requests.length,
-					10000,
-				);
-
-				predictiveHeatingType.value = "Simple";
-
-				await requestPromise;
-
-				await waitForState(harness, stateId, state => state.ack === true && state.val === "Simple");
-			});
-
-			it("reboots the heater controller without a request body and accepts an empty response", async function (this: Mocha.Context) {
-				this.timeout(10000);
-
-				const harness = getTestHarness(getHarness);
-				const stateId = deviceState(MAC_A, "system.reboot");
-
-				assert.ok(await harness.objects.getObjectAsync(stateId), "Reboot button must exist.");
-
-				const requestPromise = mock.waitForRequest("POST", "/reboot", mock.requests.length);
-
-				await harness.states.setStateAsync(stateId, {
-					val: true,
-					ack: false,
+					assert.strictEqual(
+						mock.countRequests("POST", endpoint),
+						postsBefore + 2,
+						"Only the two valid names must reach the Mill API during this test.",
+					);
 				});
 
-				const request = await requestPromise;
+				it("refreshes the predictive heating type during slow polling", async function (this: Mocha.Context) {
+					this.timeout(12000);
 
-				assert.strictEqual(request.body, undefined, "Reboot request must not contain a body.");
-				assert.strictEqual(request.rawBody, "", "Reboot request body must be empty.");
+					const harness = getTestHarness(getHarness);
+					const stateId = deviceState(MAC_A, "settings.predictive_heating_type");
 
-				await waitForState(harness, stateId, state => state.ack === true && state.val === false);
+					// Simulate an external change on the heater.
+					const requestPromise = mock.waitForRequest(
+						"GET",
+						"/predictive-heating-type",
+						mock.requests.length,
+						10000,
+					);
 
-				assert.strictEqual(mock.countRequests("POST", "/reboot"), 1, "Reboot must be triggered exactly once.");
+					predictiveHeatingType.value = "Simple";
 
-				assert.ok(
-					harness.hasLog(/Heater controller reboot completed/, "info"),
-					"An empty successful API response must be accepted as a successful reboot.",
-				);
+					await requestPromise;
+
+					await waitForState(harness, stateId, state => state.ack === true && state.val === "Simple");
+				});
+
+				it("reboots the heater controller without a request body and accepts an empty response", async function (this: Mocha.Context) {
+					this.timeout(10000);
+
+					const harness = getTestHarness(getHarness);
+					const stateId = deviceState(MAC_A, "system.reboot");
+
+					assert.ok(await harness.objects.getObjectAsync(stateId), "Reboot button must exist.");
+
+					const requestPromise = mock.waitForRequest("POST", "/reboot", mock.requests.length);
+
+					await harness.states.setStateAsync(stateId, {
+						val: true,
+						ack: false,
+					});
+
+					const request = await requestPromise;
+
+					assert.strictEqual(request.body, undefined, "Reboot request must not contain a body.");
+					assert.strictEqual(request.rawBody, "", "Reboot request body must be empty.");
+
+					await waitForState(harness, stateId, state => state.ack === true && state.val === false);
+
+					assert.strictEqual(
+						mock.countRequests("POST", "/reboot"),
+						1,
+						"Reboot must be triggered exactly once.",
+					);
+
+					assert.ok(
+						harness.hasLog(/Heater controller reboot completed/, "info"),
+						"An empty successful API response must be accepted as a successful reboot.",
+					);
+				});
 			});
 		});
 		suite("06 - Oil heater", getHarness => {
