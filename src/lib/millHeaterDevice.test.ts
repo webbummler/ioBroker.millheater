@@ -30,6 +30,7 @@ interface InitializationInternals {
 	isInitialized: boolean;
 	apiRequestsPaused: boolean;
 	discoveryRetryTimer: NodeJS.Timeout | undefined;
+	setStateChanged: (id: string, value: ioBroker.StateValue) => void;
 	deviceId: string | undefined;
 	isObjectsCreated: boolean;
 }
@@ -299,6 +300,40 @@ describe("readHeatingLevelPercentage", () => {
 });
 
 describe("MillHeaterDevice initialization recovery", () => {
+	it("logs errors reported by fire-and-forget state updates", () => {
+		const warnings: string[] = [];
+		const adapter = {
+			log: {
+				debug: () => undefined,
+				info: () => undefined,
+				warn: (message: string) => warnings.push(message),
+				error: () => undefined,
+			},
+			setStateChanged: (
+				_id: string,
+				_value: ioBroker.StateValue,
+				_ack: boolean,
+				callback?: (error?: Error | null) => void,
+			) => callback?.(new Error("temporary state database failure")),
+		} as unknown as ioBroker.Adapter;
+		const device = new MillHeaterDevice(
+			adapter,
+			{ host: "heater.local", pollWhenOff: true },
+			{} as MillHeaterDeviceCallbacks,
+			5,
+			10,
+			60,
+		);
+		const internals = device as unknown as InitializationInternals;
+		internals.deviceId = "aabbccddeeff";
+
+		internals.setStateChanged("control-status.current_power", 750);
+
+		assert.equal(warnings.length, 1);
+		assert.ok(warnings[0].includes("Failed to update state aabbccddeeff.control-status.current_power"));
+		assert.match(warnings[0], /temporary state database failure/);
+	});
+
 	function createInitializationDevice(options?: {
 		createObjects?: () => Promise<void>;
 		setTimeout?: (callback: () => void) => NodeJS.Timeout;
