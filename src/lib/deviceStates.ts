@@ -614,6 +614,7 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 	{
 		id: "settings.non_repeatable_timers.timers",
 		common: {
+			desc: {"en":"Use the local date/time format DD.MM.YYYY HH:mm in the ioBroker host's time zone.","de":"Zeitangaben im Format TT.MM.JJJJ HH:mm in der lokalen Zeitzone des ioBroker-Hosts angeben.","ru":"Используйте местный формат даты и времени ДД.ММ.ГГГГ ЧЧ:мм в часовом поясе хоста ioBroker.","pt":"Utilize o formato local de data/hora DD.MM.AAAA HH:mm no fuso horário do host ioBroker.","nl":"Gebruik de lokale datum-/tijdnotatie DD.MM.JJJJ HH:mm in de tijdzone van de ioBroker-host.","fr":"Utilisez le format local de date et d’heure JJ.MM.AAAA HH:mm dans le fuseau horaire de l’hôte ioBroker.","it":"Usare il formato locale di data/ora GG.MM.AAAA HH:mm nel fuso orario dell'host ioBroker.","es":"Use el formato local de fecha y hora DD.MM.AAAA HH:mm en la zona horaria del host ioBroker.","pl":"Używaj lokalnego formatu daty i czasu DD.MM.RRRR HH:mm w strefie czasowej hosta ioBroker.","uk":"Використовуйте місцевий формат дати й часу ДД.ММ.РРРР ГГ:хх у часовому поясі хоста ioBroker.","zh-cn":"请使用 ioBroker 主机时区的本地日期/时间格式 DD.MM.YYYY HH:mm。"},
 			name: {
 				en: "Non-repeatable timers (JSON)",
 				de: "Einmalige Timer (JSON)",
@@ -977,6 +978,7 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 		// Date format: DD.MM.YYYY HH:mm; null means disabled.
 		id: "settings.vacation_mode.period",
 		common: {
+			desc: {"en":"Use the local date/time format DD.MM.YYYY HH:mm in the ioBroker host's time zone.","de":"Zeitangaben im Format TT.MM.JJJJ HH:mm in der lokalen Zeitzone des ioBroker-Hosts angeben.","ru":"Используйте местный формат даты и времени ДД.ММ.ГГГГ ЧЧ:мм в часовом поясе хоста ioBroker.","pt":"Utilize o formato local de data/hora DD.MM.AAAA HH:mm no fuso horário do host ioBroker.","nl":"Gebruik de lokale datum-/tijdnotatie DD.MM.JJJJ HH:mm in de tijdzone van de ioBroker-host.","fr":"Utilisez le format local de date et d’heure JJ.MM.AAAA HH:mm dans le fuseau horaire de l’hôte ioBroker.","it":"Usare il formato locale di data/ora GG.MM.AAAA HH:mm nel fuso orario dell'host ioBroker.","es":"Use el formato local de fecha y hora DD.MM.AAAA HH:mm en la zona horaria del host ioBroker.","pl":"Używaj lokalnego formatu daty i czasu DD.MM.RRRR HH:mm w strefie czasowej hosta ioBroker.","uk":"Використовуйте місцевий формат дати й часу ДД.ММ.РРРР ГГ:хх у часовому поясі хоста ioBroker.","zh-cn":"请使用 ioBroker 主机时区的本地日期/时间格式 DD.MM.YYYY HH:mm。"},
 			name: {
 				en: "Vacation period (start and end)",
 				de: "Urlaubszeitraum (Start und Ende)",
