@@ -397,7 +397,14 @@ export class MillHeaterDevice {
 		this.apiMutex.cancel();
 		await this.apiMutex.waitForUnlock();
 		if (this.deviceId) {
-			this.adapter.setStateChanged(`${this.deviceId}.info.connection`, false, true);
+			try {
+				await this.adapter.setState(`${this.deviceId}.info.connection`, false, true);
+			} catch (error) {
+				const message = error instanceof Error ? error.message : String(error);
+				this.adapter.log.warn(
+					`Could not set device offline during shutdown (${this.deviceId}): ${sanitizeLogMessage(message)}`,
+				);
+			}
 		}
 	}
 
