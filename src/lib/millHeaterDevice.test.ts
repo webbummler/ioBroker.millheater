@@ -309,7 +309,7 @@ it("handles failed fire-and-forget state updates", async () => {
 	await new Promise<void>(resolve => setImmediate(resolve));
 
 	assert.equal(warnings.length, 1);
-	assert.match(warnings[0], /Failed to update state aabbccddeeff\\.control-status\\.current_power/);
+	assert.match(warnings[0], /Failed to update state aabbccddeeff\.control-status\.current_power/);
 	assert.match(warnings[0], /temporary state database failure/);
 });
 
