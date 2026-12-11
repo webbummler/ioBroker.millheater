@@ -2,6 +2,7 @@
   "common": {
     "name": "millheater",
     "version": "0.6.0",
+    "nogit": true,
     "news": {
       "0.6.0": {
         "en": "(@webbummler) Restore device values after failed writes, including queue overflow.\n(@webbummler) Improve initialization and resume API requests after MAC changes.\n(@webbummler) Allow optional TCP ports and validate device addresses consistently.\n(@webbummler) Strengthen numeric validation and fix streamed UTF-8 responses.\n(@webbummler) Reuse shared mode and weekly-program values; improve integration tests and date/time handling.\n(@webbummler) Fix VIS displays and add storage-heater support.\n(@webbummler) Update project dependencies.",
