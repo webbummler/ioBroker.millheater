@@ -10,6 +10,7 @@ import { Mutex } from "async-mutex";
 import * as utils from "@iobroker/adapter-core";
 import { MillHeaterDevice, type MillHeaterDeviceCallbacks, type MillHeaterDeviceConfig } from "./lib/millHeaterDevice";
 import { DEVICE_CHANNELS, DEVICE_STATES } from "./lib/deviceStates";
+import { isValidDeviceHost } from "./lib/utils";
 import { MillDeviceManagement } from "./lib/deviceManagement";
 
 // Maximum number of MAC-based device trees and configured devices.
@@ -176,7 +177,7 @@ class Millheater extends utils.Adapter {
 
 				const candidate = entry as Record<string, unknown>;
 				const host = typeof candidate.host === "string" ? candidate.host.trim() : "";
-				if (!host || /\s/.test(host) || /^https?:\/\//i.test(host)) {
+				if (!host || !isValidDeviceHost(host)) {
 					this.log.warn(`Ignoring Mill device entry ${index + 1}: invalid IP address or hostname.`);
 					continue;
 				}
