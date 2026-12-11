@@ -35,7 +35,6 @@ describe("isValidNumber", () => {
 	});
 });
 
-
 describe("isValidDeviceHost", () => {
 	it("accepts hostnames, IP addresses and the test server's optional port", () => {
 		for (const host of ["heater", "heater.local", "192.0.2.10", "127.0.0.1:12345"]) {
