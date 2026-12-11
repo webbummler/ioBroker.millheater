@@ -461,6 +461,7 @@ The availability of individual functions depends on the heater type and firmware
 ## Changelog
 ### **WORK IN PROGRESS**
 - (@webbummler) Improve state-write error handling and restore device values after failed writes.
+- (@webbummler) Restore device values when writes are rejected because the pending-write queue is full.
 - (@webbummler) Improve initialization recovery and ensure API requests resume after MAC changes, even when identity registration fails.
 - (@webbummler) Validate IP addresses and hostnames consistently; reject ports and unsupported syntax.
 - (@webbummler) Strengthen numeric validation and fix UTF-8 decoding of streamed API responses.
