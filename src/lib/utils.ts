@@ -70,16 +70,6 @@ const TIMESTAMP_UNIT_MS: Record<TimestampUnit, number> = {
 	minutes: 60_000,
 };
 
-/** Local date/time formatter using the German date format. */
-const LOCAL_DATE_TIME_FORMATTER = new Intl.DateTimeFormat("de-DE", {
-	day: "2-digit",
-	month: "2-digit",
-	year: "numeric",
-	hour: "2-digit",
-	minute: "2-digit",
-	hourCycle: "h23",
-});
-
 /**
  * Converts a Unix timestamp into a local date/time string.
  *
@@ -101,7 +91,16 @@ export function formatTimestamp(timestamp: number, unit: TimestampUnit): string 
 		return undefined;
 	}
 
-	return LOCAL_DATE_TIME_FORMATTER.format(date).replace(/,\s*/, " ");
+	const formatter = new Intl.DateTimeFormat("de-DE", {
+		day: "2-digit",
+		month: "2-digit",
+		year: "numeric",
+		hour: "2-digit",
+		minute: "2-digit",
+		hourCycle: "h23",
+	});
+
+	return formatter.format(date).replace(/,\s*/, " ");
 }
 
 /**
