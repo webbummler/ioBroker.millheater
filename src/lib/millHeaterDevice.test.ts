@@ -551,9 +551,9 @@ describe("MillHeaterDevice state-write queue overflow", () => {
 		internals.deviceId = "aabbccddeeff";
 		internals.pendingStateChanges = 10;
 		internals.storedThermostatMode = "Weekly program";
-		internals.callApi = async path => {
+		internals.callApi = path => {
 			assert.equal(path, "/control-status");
-			return { status: "ok", operation_mode: "Weekly program" };
+			return Promise.resolve({ status: "ok", operation_mode: "Weekly program" });
 		};
 
 		await device.handleStateChange("control-status.operation_mode", { val: "Off", ack: false } as ioBroker.State);
