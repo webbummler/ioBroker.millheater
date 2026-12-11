@@ -384,6 +384,39 @@ describe("MillHeaterDevice initialization recovery", () => {
 		await assert.rejects(internals.acceptMacAddress("00:11:22:33:44:55"), /temporary object creation failure/);
 		assert.equal(internals.apiRequestsPaused, false, "API requests must resume even when object creation fails.");
 	});
+	it("resumes API requests when MAC identity registration fails", async () => {
+		const adapter = {
+			log: { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined },
+			getObjectAsync: () =>
+				Promise.resolve({
+					_id: "aabbccddeeff",
+					type: "device",
+					common: {},
+					native: {},
+				}),
+			extendObject: () => Promise.resolve({ id: "aabbccddeeff" }),
+			setStateChanged: () => Promise.resolve({ id: "aabbccddeeff.info.connection", notChanged: false }),
+		} as unknown as ioBroker.Adapter;
+		const callbacks: MillHeaterDeviceCallbacks = {
+			onIdentified: async target => {
+				await target.pauseApiRequests();
+				throw new Error("temporary identity registration failure");
+			},
+			createObjects: () => Promise.reject(new Error("Object creation must not be reached.")),
+			onConnectionChanged: () => undefined,
+		};
+		const device = new MillHeaterDevice(adapter, { host: "192.168.1.2", pollWhenOff: true }, callbacks, 5, 10, 60);
+		const internals = device as unknown as InitializationInternals;
+		internals.deviceId = "aabbccddeeff";
+		internals.isObjectsCreated = true;
+
+		await assert.rejects(
+			internals.acceptMacAddress("00:11:22:33:44:55"),
+			/temporary identity registration failure/,
+		);
+		assert.equal(internals.apiRequestsPaused, false, "API requests must resume when MAC registration fails.");
+	});
+
 	it("retries initialization when loading the stored thermostat mode fails", async () => {
 		let createAttempts = 0;
 		let loadAttempts = 0;
