@@ -1,5 +1,5 @@
 import * as assert from "node:assert/strict";
-import { isValidNumber } from "./utils";
+import { isValidDeviceHost, isValidNumber } from "./utils";
 
 describe("isValidNumber", () => {
 	it("accepts finite integers and fractional numbers by default", () => {
@@ -32,5 +32,42 @@ describe("isValidNumber", () => {
 		assert.equal(isValidNumber(4, { integer: true, min: 0, max: 4 }), true);
 		assert.equal(isValidNumber(4.5, { integer: true, min: 0, max: 4 }), false);
 		assert.equal(isValidNumber(5, { integer: true, min: 0, max: 4 }), false);
+	});
+});
+
+describe("isValidDeviceHost", () => {
+	it("accepts IP addresses and hostnames using the admin UI format", () => {
+		for (const host of [
+			"192.0.2.10",
+			"mill-heater.local",
+			"heater01",
+			"a",
+			"127.0.0.1:8080",
+			"heater.local:65535",
+		]) {
+			assert.equal(isValidDeviceHost(host), true, `${host} should be accepted.`);
+		}
+	});
+
+	it("rejects URL syntax, whitespace and unsupported values", () => {
+		for (const host of [
+			"",
+			" heater.local",
+			"heater.local ",
+			"heater local",
+			"http://heater.local",
+			"heater.local/path",
+			"heater\\local",
+			"user@heater.local",
+			"heater.local?target=other",
+			"heater.local#fragment",
+			"heater.local:0",
+			"heater.local:65536",
+			"heater.local:abc",
+			null,
+			42,
+		]) {
+			assert.equal(isValidDeviceHost(host), false, `${String(host)} should be rejected.`);
+		}
 	});
 });
