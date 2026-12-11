@@ -169,7 +169,7 @@ describe("MillHeaterDevice timezone offset", () => {
 				return net.connect({ host: "127.0.0.1", port });
 			}
 		}
-		http.globalAgent = new LocalTestAgent();
+		Object.defineProperty(http, "globalAgent", { value: new LocalTestAgent() });
 
 		const logs = { debug: [] as string[], info: [] as string[], warn: [] as string[], error: [] as string[] };
 		const states: Array<[string, ioBroker.StateValue]> = [];
@@ -207,7 +207,7 @@ describe("MillHeaterDevice timezone offset", () => {
 			states,
 			close: async () => {
 				await new Promise<void>(resolve => server.close(() => resolve()));
-				http.globalAgent = previousAgent;
+				Object.defineProperty(http, "globalAgent", { value: previousAgent });
 			},
 		};
 	}
