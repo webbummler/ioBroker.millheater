@@ -1,6 +1,6 @@
 import * as assert from "node:assert/strict";
 import * as http from "node:http";
-import type { AddressInfo } from "node:net";
+import * as net from "node:net";
 import {
 	classifyTimezoneOffset,
 	MillHeaterDevice,
@@ -162,7 +162,19 @@ describe("MillHeaterDevice timezone offset", () => {
 			res.end(answer.body);
 		});
 		await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
-		const port = (server.address() as AddressInfo).port;
+		const port = (server.address() as net.AddressInfo).port;
+		const previousAgentDescriptor = Object.getOwnPropertyDescriptor(http, "globalAgent");
+		class LocalTestAgent extends http.Agent {
+			public override createConnection(_options: http.ClientRequestArgs): net.Socket {
+				return net.connect({ host: "127.0.0.1", port });
+			}
+		}
+		Object.defineProperty(http, "globalAgent", {
+			value: new LocalTestAgent(),
+			enumerable: true,
+			configurable: true,
+			writable: true,
+		});
 
 		const logs = { debug: [] as string[], info: [] as string[], warn: [] as string[], error: [] as string[] };
 		const states: Array<[string, ioBroker.StateValue]> = [];
@@ -183,7 +195,7 @@ describe("MillHeaterDevice timezone offset", () => {
 		const callbacks = { onConnectionChanged: () => undefined } as unknown as MillHeaterDeviceCallbacks;
 		const device = new MillHeaterDevice(
 			adapter,
-			{ host: `127.0.0.1:${port}`, pollWhenOff: true },
+			{ host: "millheater-unit-test.test", pollWhenOff: true },
 			callbacks,
 			5,
 			10,
@@ -198,7 +210,12 @@ describe("MillHeaterDevice timezone offset", () => {
 			requests,
 			logs,
 			states,
-			close: () => new Promise<void>(resolve => server.close(() => resolve())),
+			close: async () => {
+				await new Promise<void>(resolve => server.close(() => resolve()));
+				if (previousAgentDescriptor) {
+					Object.defineProperty(http, "globalAgent", previousAgentDescriptor);
+				}
+			},
 		};
 	}
 

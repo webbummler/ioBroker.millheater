@@ -20,8 +20,8 @@
                     "title": "IP address or hostname",
                     "width": "40%",
                     "default": "",
-                    "validator": "!!data.host && /^[a-zA-Z0-9]([a-zA-Z0-9.\\-]*[a-zA-Z0-9])?$/.test(data.host)",
-                    "validatorErrorText": "A valid IP address or hostname (without spaces or http://) is required.",
+                    "validator": "!!data.host && /^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$/.test(data.host)",
+                    "validatorErrorText": "A valid IP address or hostname (without ports, URL schemes or paths) is required.",
                     "validatorNoSaveOnError": true
                 },
                 {
