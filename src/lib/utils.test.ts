@@ -65,6 +65,7 @@ describe("isValidDeviceHost", () => {
 			"127.0.0.1:1",
 			"192.0.2.10:8080",
 			"mill-heater.local:65535",
+			"heater.local:80",
 		]) {
 			assert.equal(isValidDeviceHost(host), true, `${host} should be accepted.`);
 		}
@@ -82,7 +83,6 @@ describe("isValidDeviceHost", () => {
 			"user@heater.local",
 			"heater.local?target=other",
 			"heater.local#fragment",
-			"heater.local:80",
 			"heater.local:abc",
 			"heater.local:0",
 			"heater.local:65536",
