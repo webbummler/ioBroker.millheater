@@ -6,7 +6,7 @@
 
 import * as http from "node:http";
 import { E_ALREADY_LOCKED, E_CANCELED, Mutex, tryAcquire } from "async-mutex";
-import { sanitizeLogMessage, formatTimestamp, parseLocalDateTime } from "./utils";
+import { sanitizeLogMessage, formatTimestamp, parseLocalDateTime, isValidNumber } from "./utils";
 import { isThermostatMode } from "./deviceManagement";
 
 /**
@@ -191,7 +191,7 @@ export enum TimezoneOffsetSupport {
  * @returns Whether the value is an integer between -840 and +720 minutes
  */
 export function isValidTimezoneOffset(value: unknown): value is number {
-	return typeof value === "number" && Number.isInteger(value) && value >= -840 && value <= 720;
+	return isValidNumber(value, { integer: true, min: -840, max: 720 });
 }
 
 /**
@@ -233,7 +233,7 @@ export function classifyTimezoneOffset(
  */
 export function readHeatingLevelPercentage(data: Record<string, unknown>): number | undefined {
 	for (const value of [data.value, data.heating_level_percentage]) {
-		if (typeof value === "number" && Number.isFinite(value)) {
+		if (isValidNumber(value)) {
 			return value;
 		}
 	}
@@ -445,14 +445,14 @@ export class MillHeaterDevice {
 					}
 					break;
 				case "control-status.set_temperature":
-					if (typeof state.val === "number") {
+					if (isValidNumber(state.val)) {
 						await this.setTemperature(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
 					}
 					break;
 				case "settings.additional_mode":
-					if (typeof state.val === "number") {
+					if (isValidNumber(state.val)) {
 						await this.setAdditionalMode(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
@@ -480,14 +480,14 @@ export class MillHeaterDevice {
 					}
 					break;
 				case "settings.heating_level_percentage":
-					if (typeof state.val === "number") {
+					if (isValidNumber(state.val)) {
 						await this.setHeatingLevelPercentage(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
 					}
 					break;
 				case "settings.limited_heating_power":
-					if (typeof state.val === "number") {
+					if (isValidNumber(state.val)) {
 						await this.setLimitedHeatingPower(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
@@ -508,7 +508,7 @@ export class MillHeaterDevice {
 					}
 					break;
 				case "settings.temperature_calibration_offset":
-					if (typeof state.val === "number") {
+					if (isValidNumber(state.val)) {
 						await this.setTemperatureCalibrationOffset(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
@@ -526,7 +526,7 @@ export class MillHeaterDevice {
 				case "settings.open_window.increase_temperature_threshold":
 				case "settings.open_window.increase_time_range":
 				case "settings.open_window.max_time":
-					if (typeof state.val === "number") {
+					if (isValidNumber(state.val)) {
 						const settingKey = id.substring("settings.open_window.".length) as OpenWindowSettingKey;
 						await this.setOpenWindowSetting(settingKey, state.val);
 					} else {
@@ -538,7 +538,7 @@ export class MillHeaterDevice {
 				case "settings.pid_parameters.kd":
 				case "settings.pid_parameters.kd_filter_N":
 				case "settings.pid_parameters.windup_limit_percentage":
-					if (typeof state.val === "number") {
+					if (isValidNumber(state.val)) {
 						const parameterKey = id.substring("settings.pid_parameters.".length) as PidParameterKey;
 						await this.setPidParameter(parameterKey, state.val);
 					} else {
@@ -548,7 +548,7 @@ export class MillHeaterDevice {
 				case "settings.temperature.comfort":
 				case "settings.temperature.sleep":
 				case "settings.temperature.away":
-					if (typeof state.val === "number") {
+					if (isValidNumber(state.val)) {
 						const key = id.slice("settings.temperature.".length) as TemperaturePresetKey;
 						await this.setTemperaturePreset(key, state.val);
 					} else {
@@ -602,7 +602,7 @@ export class MillHeaterDevice {
 					}
 					break;
 				case "system.timezone_offset":
-					if (typeof state.val === "number") {
+					if (isValidNumber(state.val)) {
 						await this.setTimezoneOffset(state.val);
 					} else {
 						this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a number.`);
@@ -1365,13 +1365,9 @@ export class MillHeaterDevice {
 		}
 
 		if (this.isStateSupported("control-status.humidity")) {
-			const humidity =
-				typeof data.humidity === "number" &&
-				Number.isFinite(data.humidity) &&
-				data.humidity >= 0 &&
-				data.humidity <= 100
-					? Math.round(data.humidity * 10) / 10
-					: undefined;
+			const humidity = isValidNumber(data.humidity, { min: 0, max: 100 })
+				? Math.round(data.humidity * 10) / 10
+				: undefined;
 
 			if (humidity !== undefined) {
 				this.setStateChanged("control-status.humidity", humidity);
@@ -1382,21 +1378,21 @@ export class MillHeaterDevice {
 			}
 		}
 
-		const ambientTemperature =
-			typeof data.ambient_temperature === "number" ? Math.round(data.ambient_temperature * 10) / 10 : undefined;
+		const ambientTemperature = isValidNumber(data.ambient_temperature)
+			? Math.round(data.ambient_temperature * 10) / 10
+			: undefined;
 		const connectedToCloud = typeof data.connected_to_cloud === "boolean" ? data.connected_to_cloud : undefined;
-		const controlSignal = typeof data.control_signal === "number" ? data.control_signal : undefined;
-		const currentPower = typeof data.current_power === "number" ? data.current_power : undefined;
+		const controlSignal = isValidNumber(data.control_signal) ? data.control_signal : undefined;
+		const currentPower = isValidNumber(data.current_power) ? data.current_power : undefined;
 		const lockActive = typeof data.lock_active === "string" ? data.lock_active : undefined;
 		const openWindowActiveNow =
 			typeof data.open_window_active_now === "string" ? data.open_window_active_now : undefined;
 		const operationMode =
 			typeof data.operation_mode === "string" ? data.operation_mode.replace(/^OFF$/i, "Off") : undefined;
-		const rawAmbientTemperature =
-			typeof data.raw_ambient_temperature === "number"
-				? Math.round(data.raw_ambient_temperature * 10) / 10
-				: undefined;
-		const setTemperature = typeof data.set_temperature === "number" ? data.set_temperature : undefined;
+		const rawAmbientTemperature = isValidNumber(data.raw_ambient_temperature)
+			? Math.round(data.raw_ambient_temperature * 10) / 10
+			: undefined;
+		const setTemperature = isValidNumber(data.set_temperature) ? data.set_temperature : undefined;
 		const switchedOn = typeof data.switched_on === "boolean" ? data.switched_on : undefined;
 
 		const values: Array<[string, ioBroker.StateValue | undefined]> = [
@@ -1522,19 +1518,15 @@ export class MillHeaterDevice {
 			return;
 		}
 
-		const dropTemperatureThreshold =
-			typeof data.drop_temperature_threshold === "number" ? data.drop_temperature_threshold : undefined;
-		const dropTimeRange =
-			typeof data.drop_time_range === "number" && Number.isInteger(data.drop_time_range)
-				? data.drop_time_range
-				: undefined;
-		const increaseTemperatureThreshold =
-			typeof data.increase_temperature_threshold === "number" &&
-			Number.isInteger(data.increase_temperature_threshold)
-				? data.increase_temperature_threshold
-				: undefined;
-		const increaseTimeRange = typeof data.increase_time_range === "number" ? data.increase_time_range : undefined;
-		const maxTime = typeof data.max_time === "number" ? data.max_time : undefined;
+		const dropTemperatureThreshold = isValidNumber(data.drop_temperature_threshold)
+			? data.drop_temperature_threshold
+			: undefined;
+		const dropTimeRange = isValidNumber(data.drop_time_range, { integer: true }) ? data.drop_time_range : undefined;
+		const increaseTemperatureThreshold = isValidNumber(data.increase_temperature_threshold, { integer: true })
+			? data.increase_temperature_threshold
+			: undefined;
+		const increaseTimeRange = isValidNumber(data.increase_time_range) ? data.increase_time_range : undefined;
+		const maxTime = isValidNumber(data.max_time) ? data.max_time : undefined;
 
 		if (
 			typeof data.enabled !== "boolean" ||
@@ -1586,16 +1578,13 @@ export class MillHeaterDevice {
 			return;
 		}
 
-		const kp = typeof data.kp === "number" ? data.kp : undefined;
-		const ki = typeof data.ki === "number" ? data.ki : undefined;
-		const kd = typeof data.kd === "number" ? data.kd : undefined;
-		const kdFilterN = typeof data.kd_filter_N === "number" ? data.kd_filter_N : undefined;
-		const windupLimitPercentage =
-			typeof data.windup_limit_percentage === "number" &&
-			data.windup_limit_percentage >= 0 &&
-			data.windup_limit_percentage <= 100
-				? data.windup_limit_percentage
-				: undefined;
+		const kp = isValidNumber(data.kp) ? data.kp : undefined;
+		const ki = isValidNumber(data.ki) ? data.ki : undefined;
+		const kd = isValidNumber(data.kd) ? data.kd : undefined;
+		const kdFilterN = isValidNumber(data.kd_filter_N) ? data.kd_filter_N : undefined;
+		const windupLimitPercentage = isValidNumber(data.windup_limit_percentage, { min: 0, max: 100 })
+			? data.windup_limit_percentage
+			: undefined;
 
 		if (
 			kp === undefined ||
@@ -1664,7 +1653,7 @@ export class MillHeaterDevice {
 		if (!data) {
 			return;
 		}
-		if (typeof data.value === "number") {
+		if (isValidNumber(data.value)) {
 			this.setStateChanged("settings.temperature_calibration_offset", data.value);
 		} else {
 			this.adapter.log.debug(
@@ -1699,7 +1688,7 @@ export class MillHeaterDevice {
 			return;
 		}
 
-		if (typeof data.value === "number") {
+		if (isValidNumber(data.value)) {
 			this.setStateChanged(`settings.temperature.${key}`, data.value);
 		} else {
 			this.adapter.log.debug(`${type} temperature not updated for ${this.host}: invalid or missing API value.`);
@@ -1847,10 +1836,7 @@ export class MillHeaterDevice {
 			if (
 				typeof name !== "string" ||
 				!WEEKLY_PROGRAM_TEMPERATURE_TYPES.has(name) ||
-				typeof timestamp !== "number" ||
-				!Number.isInteger(timestamp) ||
-				timestamp < 0 ||
-				timestamp >= 7 * 24 * 60
+				!isValidNumber(timestamp, { integer: true, min: 0, max: 7 * 24 * 60 - 1 })
 			) {
 				this.adapter.log.debug(`Weekly program timers not updated for ${this.host}: invalid timer values.`);
 				return undefined;
@@ -1892,7 +1878,7 @@ export class MillHeaterDevice {
 		if (!data) {
 			return;
 		}
-		if (typeof data.limited_heating_power === "number") {
+		if (isValidNumber(data.limited_heating_power)) {
 			this.setStateChanged("settings.limited_heating_power", data.limited_heating_power);
 		} else {
 			this.adapter.log.debug(`Limited heating power not updated for ${this.host}: invalid or missing API value.`);
@@ -1905,13 +1891,9 @@ export class MillHeaterDevice {
 		if (!data) {
 			return;
 		}
-		const additionalMode =
-			typeof data.additional_mode === "number" &&
-			Number.isInteger(data.additional_mode) &&
-			data.additional_mode >= 0 &&
-			data.additional_mode <= 4
-				? data.additional_mode
-				: undefined;
+		const additionalMode = isValidNumber(data.additional_mode, { integer: true, min: 0, max: 4 })
+			? data.additional_mode
+			: undefined;
 		if (additionalMode !== undefined) {
 			this.setStateChanged("settings.additional_mode", additionalMode);
 		} else {
@@ -2020,13 +2002,10 @@ export class MillHeaterDevice {
 				return;
 			}
 		} else {
-			if (typeof value !== "number" || !Number.isFinite(value)) {
-				this.adapter.log.warn(`Invalid value for ${stateId}: expected a number.`);
-				return;
-			}
-
-			if (isIntegerSetting && !Number.isInteger(value)) {
-				this.adapter.log.warn(`Invalid value for ${stateId}: expected an integer.`);
+			if (!isValidNumber(value, { integer: isIntegerSetting })) {
+				this.adapter.log.warn(
+					`Invalid value for ${stateId}: expected a ${isIntegerSetting ? "finite integer" : "finite number"}.`,
+				);
 				return;
 			}
 		}
@@ -2137,7 +2116,7 @@ export class MillHeaterDevice {
 		const stateId = this.getStateId(`settings.pid_parameters.${key}`);
 
 		// Validate the requested value.
-		if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+		if (!isValidNumber(value, { min: 0 })) {
 			this.adapter.log.warn(`Invalid value for ${stateId}: expected a finite non-negative number.`);
 			return;
 		}
@@ -2393,7 +2372,7 @@ export class MillHeaterDevice {
 	}
 
 	private async setTemperature(value: number): Promise<void> {
-		if (!Number.isFinite(value) || value < 5 || value > 35) {
+		if (!isValidNumber(value, { min: 5, max: 35 })) {
 			this.adapter.log.warn(`Invalid temperature for ${this.userDefinedName}: ${value} °C (allowed: 5-35 °C).`);
 			return;
 		}
@@ -2413,7 +2392,7 @@ export class MillHeaterDevice {
 	 * @param value - New temperature in degrees Celsius.
 	 */
 	private async setTemperaturePreset(key: TemperaturePresetKey, value: number): Promise<void> {
-		if (!Number.isFinite(value) || value < 5 || value > 35) {
+		if (!isValidNumber(value, { min: 5, max: 35 })) {
 			this.adapter.log.warn(`Invalid temperature for ${this.userDefinedName}: ${value} °C (allowed: 5-35 °C).`);
 			return;
 		}
@@ -2436,7 +2415,7 @@ export class MillHeaterDevice {
 	}
 
 	private async setTimezoneOffset(value: number): Promise<void> {
-		if (!Number.isInteger(value) || value < -840 || value > 720) {
+		if (!isValidNumber(value, { integer: true, min: -840, max: 720 })) {
 			this.adapter.log.warn(
 				`Invalid timezone offset for ${this.userDefinedName}: ${value} minutes (allowed: -840 to +720).`,
 			);
@@ -2663,7 +2642,7 @@ export class MillHeaterDevice {
 			this.adapter.log.warn(`Limited heating power can only be set for panel heaters (${this.userDefinedName}).`);
 			return;
 		}
-		if (!Number.isInteger(value) || value < 10 || value > 100) {
+		if (!isValidNumber(value, { integer: true, min: 10, max: 100 })) {
 			this.adapter.log.warn(
 				`Invalid limited heating power for ${this.userDefinedName}: ${value}. Allowed values are 10 to 100.`,
 			);
@@ -2683,7 +2662,7 @@ export class MillHeaterDevice {
 			this.adapter.log.warn(`Additional mode can only be set for socket heaters (${this.userDefinedName}).`);
 			return;
 		}
-		if (!Number.isInteger(value) || value < 0 || value > 4) {
+		if (!isValidNumber(value, { integer: true, min: 0, max: 4 })) {
 			this.adapter.log.warn(
 				`Invalid additional mode for ${this.userDefinedName}: ${value}. Allowed values are 0 to 4.`,
 			);
@@ -2699,7 +2678,7 @@ export class MillHeaterDevice {
 	}
 
 	private async setTemperatureCalibrationOffset(value: number): Promise<void> {
-		if (!Number.isFinite(value) || value < -30 || value > 30) {
+		if (!isValidNumber(value, { min: -30, max: 30 })) {
 			this.adapter.log.warn(
 				`Invalid temperature calibration offset for ${this.userDefinedName}: ${value} °C (allowed: -30 - +30 °C).`,
 			);
