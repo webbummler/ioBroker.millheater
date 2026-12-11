@@ -459,7 +459,7 @@ The adapter communicates directly with Mill devices through their local HTTP API
 The availability of individual functions depends on the heater type and firmware.
 
 ## Changelog
-### **WORK IN PROGRESS**
+### 0.6.0
 - (@webbummler) Improve state-write error handling and restore device values after failed writes.
 - (@webbummler) Restore device values when writes are rejected because the pending-write queue is full.
 - (@webbummler) Improve initialization recovery and ensure API requests resume after MAC changes, even when identity registration fails.
@@ -489,21 +489,6 @@ The availability of individual functions depends on the heater type and firmware
 ### 0.3.0
 
 - (@SmarthomeElektroniker) Add Device Manager cards for everyday operation: device status, on/off control, heating indicator, operating mode, target temperature and heating power.
-
-### 0.2.5
-
-- (@webbummler) Add child-lock, commercial-lock and cloud-communication controls.
-- (@webbummler) Add open-window detection and predictive heating configuration.
-- (@webbummler) Add Comfort, Sleep and Away temperature presets.
-- (@webbummler) Add PID controller settings for panel heaters.
-- (@webbummler) Add time-zone offset and vacation-period settings.
-- (@webbummler) Extend device information and status data points.
-- (@webbummler) Improve device management, communication reliability and data cleanup.
-- (@webbummler) Update project dependencies.
-
-### 0.2.4
-
-- Device custom names can now be changed directly via ioBroker. Input validation ensures names contain 1–32 characters.
 
 [Older changelogs can be found in CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 

@@ -1,4 +1,19 @@
 # Older changes
+## 0.2.5
+
+- (@webbummler) Add child-lock, commercial-lock and cloud-communication controls.
+- (@webbummler) Add open-window detection and predictive heating configuration.
+- (@webbummler) Add Comfort, Sleep and Away temperature presets.
+- (@webbummler) Add PID controller settings for panel heaters.
+- (@webbummler) Add time-zone offset and vacation-period settings.
+- (@webbummler) Extend device information and status data points.
+- (@webbummler) Improve device management, communication reliability and data cleanup.
+- (@webbummler) Update project dependencies.
+
+## 0.2.4
+
+- Device custom names can now be changed directly via ioBroker. Input validation ensures names contain 1–32 characters.
+
 ## 0.2.3
 
 - Improve security and reliability of API communication and logging.
