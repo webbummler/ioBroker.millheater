@@ -36,7 +36,6 @@ export function isValidNumber(value: unknown, options: NumberValidationOptions =
 	return true;
 }
 
-
 /**
  * Checks whether a configured device host contains only a hostname/IP address and an optional numeric port.
  *
@@ -51,11 +50,11 @@ export function isValidDeviceHost(host: string): boolean {
 	if (!match) {
 		return false;
 	}
-	if (match[1] !== undefined) {
-		const port = Number(match[1]);
-		return port >= 1 && port <= 65535;
+	if (!host.includes(":")) {
+		return true;
 	}
-	return true;
+	const port = Number(match[1]);
+	return port >= 1 && port <= 65535;
 }
 
 /**
