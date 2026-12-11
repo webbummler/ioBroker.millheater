@@ -2573,7 +2573,8 @@ export class MillHeaterDevice {
 			return;
 		}
 
-		//max 12 switching points per day, 7 days a week = 84
+		// The adapter allows up to 84 switching points in total. This is equivalent to an illustrative average of
+		// 12 points per day over seven days; there is no separate per-day limit.
 		if (parsed.length > 84) {
 			await rejectValue("maximum of 84 switching points allowed");
 			return;
