@@ -56,13 +56,7 @@ describe("isValidDeviceHost", () => {
 	});
 
 	it("accepts IP addresses and hostnames using the admin UI format", () => {
-		for (const host of [
-			"192.0.2.10",
-			"mill-heater.local",
-			"heater01",
-			"a",
-			"localhost",
-		]) {
+		for (const host of ["192.0.2.10", "mill-heater.local", "heater01", "a", "localhost"]) {
 			assert.equal(isValidDeviceHost(host), true, `${host} should be accepted.`);
 		}
 	});
