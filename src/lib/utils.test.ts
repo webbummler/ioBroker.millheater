@@ -80,6 +80,7 @@ describe("isValidDeviceHost", () => {
 			"heater.local?target=other",
 			"heater.local#fragment",
 			"heater.local:80",
+			"heater.local:abc",
 			"127.0.0.1:8080",
 			"heater.local:65535",
 			null,
