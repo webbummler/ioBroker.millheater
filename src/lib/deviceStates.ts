@@ -6,6 +6,7 @@ interface DeviceStateDefinition {
 	id: string;
 	common: {
 		name: string | ({ en: string } & Record<string, string>);
+		desc?: string | ({ en: string } & Record<string, string>);
 		type: "string" | "number" | "boolean";
 		role: string;
 		read: boolean;
@@ -626,6 +627,19 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 				uk: "Одноразові таймери (JSON)",
 				"zh-cn": "一次性定时器（JSON）",
 			},
+			desc: {
+				en: "Enter timer times in the host local time zone using DD.MM.YYYY HH:mm.",
+				de: "Timer-Zeitpunkte in der lokalen Zeitzone des Hosts im Format TT.MM.JJJJ HH:mm eingeben.",
+				ru: "Указывайте время таймеров в местном часовом поясе хоста в формате DD.MM.YYYY HH:mm.",
+				pt: "Insira os horários dos temporizadores no fuso horário local do host no formato DD.MM.YYYY HH:mm.",
+				nl: "Voer timertijden in de lokale tijdzone van de host in met de notatie DD.MM.YYYY HH:mm.",
+				fr: "Saisissez les heures des minuteries dans le fuseau horaire local de l’hôte au format DD.MM.YYYY HH:mm.",
+				it: "Inserisci gli orari dei timer nel fuso orario locale dell’host nel formato DD.MM.YYYY HH:mm.",
+				es: "Introduce las horas de los temporizadores en la zona horaria local del host con el formato DD.MM.YYYY HH:mm.",
+				pl: "Podaj godziny timerów w lokalnej strefie czasowej hosta w formacie DD.MM.YYYY HH:mm.",
+				uk: "Вказуйте час таймерів у місцевому часовому поясі хоста у форматі DD.MM.YYYY HH:mm.",
+				"zh-cn": "请使用主机本地时区，按 DD.MM.YYYY HH:mm 格式输入定时器时间。",
+			},
 			type: "string",
 			role: "json",
 			read: true,
@@ -975,6 +989,19 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 				pl: "Okres urlopu (początek i koniec)",
 				uk: "Період відпустки (початок і кінець)",
 				"zh-cn": "假期时间段（开始和结束）",
+			},
+			desc: {
+				en: "Use the host’s local time zone and DD.MM.YYYY HH:mm format. Set start or end to null to disable that boundary.",
+				de: "Die lokale Zeitzone des Hosts und das Format TT.MM.JJJJ HH:mm verwenden. Mit null wird der jeweilige Start- oder Endzeitpunkt deaktiviert.",
+				ru: "Используйте местный часовой пояс хоста и формат DD.MM.YYYY HH:mm. Установите start или end в null, чтобы отключить соответствующую границу.",
+				pt: "Use o fuso horário local do host e o formato DD.MM.YYYY HH:mm. Defina start ou end como null para desativar esse limite.",
+				nl: "Gebruik de lokale tijdzone van de host en de notatie DD.MM.YYYY HH:mm. Stel start of end in op null om die grens uit te schakelen.",
+				fr: "Utilisez le fuseau horaire local de l’hôte et le format DD.MM.YYYY HH:mm. Définissez start ou end sur null pour désactiver cette limite.",
+				it: "Usa il fuso orario locale dell’host e il formato DD.MM.YYYY HH:mm. Imposta start o end su null per disattivare quel limite.",
+				es: "Usa la zona horaria local del host y el formato DD.MM.YYYY HH:mm. Establece start o end en null para desactivar ese límite.",
+				pl: "Użyj lokalnej strefy czasowej hosta i formatu DD.MM.YYYY HH:mm. Ustaw start lub end na null, aby wyłączyć daną granicę.",
+				uk: "Використовуйте місцевий часовий пояс хоста та формат DD.MM.YYYY HH:mm. Встановіть start або end у null, щоб вимкнути відповідну межу.",
+				"zh-cn": "请使用主机本地时区和 DD.MM.YYYY HH:mm 格式。将 start 或 end 设为 null 可禁用对应的时间边界。",
 			},
 			type: "string",
 			role: "json",
