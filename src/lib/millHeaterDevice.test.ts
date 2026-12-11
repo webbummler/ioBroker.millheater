@@ -1,5 +1,5 @@
 import * as assert from "node:assert/strict";
-import http = require("node:http");
+import http from "node:http";
 import * as net from "node:net";
 import {
 	classifyTimezoneOffset,
