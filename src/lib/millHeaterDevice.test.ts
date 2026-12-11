@@ -1,6 +1,6 @@
 import * as assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import type { ClientRequestArgs } from "node:http";
+import type * as Http from "node:http";
 import * as net from "node:net";
 import {
 	classifyTimezoneOffset,
@@ -12,7 +12,7 @@ import {
 	type MillHeaterDeviceCallbacks,
 } from "./millHeaterDevice";
 
-const http = createRequire(__filename)("node:http") as typeof import("node:http");
+const http = createRequire(__filename)("node:http") as typeof Http;
 
 /** Private members used by the tests. */
 interface DeviceInternals {
@@ -178,7 +178,7 @@ describe("MillHeaterDevice timezone offset", () => {
 		const globalAgent = http.globalAgent;
 		const originalCreateConnection = globalAgent.createConnection;
 		const sockets: net.Socket[] = [];
-		globalAgent.createConnection = (_options: ClientRequestArgs): net.Socket => {
+		globalAgent.createConnection = (_options: Http.ClientRequestArgs): net.Socket => {
 			const socket = net.connect({ host: "127.0.0.1", port });
 			sockets.push(socket);
 			return socket;
