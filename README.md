@@ -67,7 +67,7 @@ Use a fixed IP address, a DHCP reservation or a hostname that reliably resolves 
 | Admin setting | Description | Default |
 | --- | --- | ---: |
 | Name | Optional name used to identify the device in ioBroker | — |
-| IP address or hostname | Network address used to communicate with the Mill device | — |
+| IP address or hostname | Network address used to communicate with the Mill device; an optional TCP port can be specified | — |
 | Poll when device is switched off | Continue polling while the device is switched off | Enabled |
 | HTTP timeout | Maximum time to wait for a local API response, in seconds | 5 |
 | Polling interval 1 | Fast polling interval for frequently changing values, in seconds | 30 |
@@ -463,7 +463,7 @@ The availability of individual functions depends on the heater type and firmware
 - (@webbummler) Improve state-write error handling and restore device values after failed writes.
 - (@webbummler) Restore device values when writes are rejected because the pending-write queue is full.
 - (@webbummler) Improve initialization recovery and ensure API requests resume after MAC changes, even when identity registration fails.
-- (@webbummler) Validate IP addresses and hostnames consistently; reject ports and unsupported syntax.
+- (@webbummler) Validate IP addresses and hostnames consistently; allow optional TCP ports and reject unsupported syntax or port values.
 - (@webbummler) Strengthen numeric validation and fix UTF-8 decoding of streamed API responses.
 - (@webbummler) Reuse shared mode and weekly-program values; reorganize integration tests.
 - (@webbummler) Test and document local date/time formats, including DST behavior.
