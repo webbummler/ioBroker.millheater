@@ -282,6 +282,7 @@ describe("readHeatingLevelPercentage", () => {
 	});
 });
 
+describe("MillHeaterDevice initialization recovery", () => {
 	it("logs errors reported by fire-and-forget state updates", () => {
 		const warnings: string[] = [];
 		const adapter = {
@@ -316,7 +317,6 @@ describe("readHeatingLevelPercentage", () => {
 		assert.match(warnings[0], /temporary state database failure/);
 	});
 
-describe("MillHeaterDevice initialization recovery", () => {
 	function createInitializationDevice(options?: {
 		createObjects?: () => Promise<void>;
 		setTimeout?: (callback: () => void) => NodeJS.Timeout;
