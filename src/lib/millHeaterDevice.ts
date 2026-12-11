@@ -2087,6 +2087,7 @@ export class MillHeaterDevice {
 			});
 
 			// Read back the complete configuration after a successful write.
+			/* eslint-disable-next-line @typescript-eslint/no-unnecessary-condition */
 			if (updated || writeFailed) {
 				await this.getOpenWindow();
 			}
@@ -2206,6 +2207,7 @@ export class MillHeaterDevice {
 			});
 
 			// Read back the complete configuration after a successful write.
+			/* eslint-disable-next-line @typescript-eslint/no-unnecessary-condition */
 			if (updated || writeFailed) {
 				await this.getPidParameters();
 			}
