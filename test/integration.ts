@@ -53,6 +53,10 @@ interface StatusResponseOptions {
 }
 
 interface DeviceMockOptions extends StatusResponseOptions {
+	/** API paths whose POST requests should return HTTP 500. */
+	failPostPaths?: string[];
+	/** API paths whose GET requests should return HTTP 500. */
+	failGetPaths?: string[];
 	setTemperature?: number;
 	operationMode?: string;
 	calibrationOffset?: number;
@@ -552,6 +556,12 @@ function createDeviceMock(options: DeviceMockOptions = {}): TrackedServer {
 
 	return createTrackedServer(request => {
 		const body = isRecord(request.body) ? request.body : {};
+		if (request.method === "POST" && options.failPostPaths?.includes(request.path)) {
+			return { statusCode: 500, body: { status: "error" } };
+		}
+		if (request.method === "GET" && options.failGetPaths?.includes(request.path)) {
+			return { statusCode: 500, body: { status: "error" } };
+		}
 		switch (request.path) {
 			case "/status": {
 				const response = createStatusResponse({ ...options, customName });
@@ -1382,6 +1392,9 @@ tests.integration(path.join(__dirname, ".."), {
 			let server: http.Server | undefined;
 			let mock: TrackedServer;
 
+			const failPostPaths: string[] = [];
+			const failGetPaths: string[] = [];
+
 			const predictiveHeatingType = { value: "Off" };
 
 			const weeklyProgram = {
@@ -1435,6 +1448,8 @@ tests.integration(path.join(__dirname, ".."), {
 				const harness = getTestHarness(getHarness);
 
 				mock = createDeviceMock({
+					failPostPaths,
+					failGetPaths,
 					macAddress: MAC_A,
 					modelName: "generic",
 					operationMode: "Independent device",
@@ -1533,6 +1548,124 @@ tests.integration(path.join(__dirname, ".."), {
 					mock.countRequests("GET", "/non-repeatable-timers") >= 1,
 					"Non-repeatable timers must be read during initialization.",
 				);
+			});
+
+			it("restores device values after failed write requests", async function (this: Mocha.Context) {
+				this.timeout(30000);
+				const harness = getTestHarness(getHarness);
+				const cases: Array<{
+					endpoint: string;
+					readEndpoint: string;
+					state: string;
+					value: ioBroker.StateValue;
+					expected: ioBroker.StateValue;
+				}> = [
+					{
+						endpoint: "/child-lock",
+						readEndpoint: "/child-lock",
+						state: "settings.child_lock",
+						value: true,
+						expected: false,
+					},
+					{
+						endpoint: "/cloud-communication",
+						readEndpoint: "/cloud-communication",
+						state: "system.cloud_communication",
+						value: false,
+						expected: true,
+					},
+					{
+						endpoint: "/commercial-lock",
+						readEndpoint: "/commercial-lock",
+						state: "settings.commercial_lock",
+						value: true,
+						expected: false,
+					},
+
+					{
+						endpoint: "/set-custom-name",
+						readEndpoint: "/status",
+						state: "status.custom_name",
+						value: "Changed name",
+						expected: "Test Heater",
+					},
+					{
+						endpoint: "/operation-mode",
+						readEndpoint: "/control-status",
+						state: "control-status.operation_mode",
+						value: "Control individually",
+						expected: "Independent device",
+					},
+					{
+						endpoint: "/set-temperature",
+						readEndpoint: "/control-status",
+						state: "control-status.set_temperature",
+						value: 27,
+						expected: 22,
+					},
+					{
+						endpoint: "/set-temperature",
+						readEndpoint: "/set-temperature",
+						state: "settings.temperature.comfort",
+						value: 29,
+						expected: 22,
+					},
+
+					{
+						endpoint: "/predictive-heating-type",
+						readEndpoint: "/predictive-heating-type",
+						state: "settings.predictive_heating_type",
+						value: "Advanced",
+						expected: "Off",
+					},
+					{
+						endpoint: "/temperature-calibration-offset",
+						readEndpoint: "/temperature-calibration-offset",
+						state: "settings.temperature_calibration_offset",
+						value: 9,
+						expected: 2,
+					},
+				];
+
+				for (const testCase of cases) {
+					const stateId = deviceState(MAC_A, testCase.state);
+					const requestOffset = mock.requests.length;
+					failPostPaths.push(testCase.endpoint);
+					const postPromise = mock.waitForRequest("POST", testCase.endpoint, requestOffset);
+					try {
+						await harness.states.setStateAsync(stateId, { val: testCase.value, ack: false });
+						const postRequest = await postPromise;
+						await mock.waitForRequest("GET", testCase.readEndpoint, mock.requests.indexOf(postRequest) + 1);
+						await waitForState(
+							harness,
+							stateId,
+							state => state.ack === true && state.val === testCase.expected,
+						);
+					} finally {
+						failPostPaths.splice(failPostPaths.indexOf(testCase.endpoint), 1);
+					}
+				}
+
+				// If both the POST and the recovery GET fail, the proposed value must remain unacknowledged.
+				failPostPaths.push("/child-lock");
+				failGetPaths.push("/child-lock");
+				const requestOffset = mock.requests.length;
+				const postPromise = mock.waitForRequest("POST", "/child-lock", requestOffset);
+				try {
+					await harness.states.setStateAsync(deviceState(MAC_A, "settings.child_lock"), {
+						val: true,
+						ack: false,
+					});
+					const postRequest = await postPromise;
+					await mock.waitForRequest("GET", "/child-lock", mock.requests.indexOf(postRequest) + 1);
+					const state = await harness.states.getStateAsync(deviceState(MAC_A, "settings.child_lock"));
+					assert.strictEqual(state?.val, true);
+					assert.strictEqual(state?.ack, false);
+					assert.ok(harness.hasLog(/HTTP 500/, "error"), "A failed recovery GET must be logged.");
+				} finally {
+					failPostPaths.splice(failPostPaths.indexOf("/child-lock"), 1);
+					failGetPaths.splice(failGetPaths.indexOf("/child-lock"), 1);
+				}
 			});
 
 			it("writes temperature settings, predictive heating type, operation mode and calibration offset with validation", async function (this: Mocha.Context) {
@@ -2095,6 +2228,7 @@ tests.integration(path.join(__dirname, ".."), {
 				const harness = getTestHarness(getHarness);
 				const stateId = deviceState(MAC_A, "status.custom_name");
 				const endpoint = "/set-custom-name";
+				const postsBefore = mock.countRequests("POST", endpoint);
 
 				const stateObject = await harness.objects.getObjectAsync(stateId);
 				assert.ok(stateObject);
@@ -2141,7 +2275,11 @@ tests.integration(path.join(__dirname, ".."), {
 					endpoint,
 				);
 
-				assert.strictEqual(mock.countRequests("POST", endpoint), 2);
+				assert.strictEqual(
+					mock.countRequests("POST", endpoint),
+					postsBefore + 2,
+					"Only the two valid names must reach the Mill API during this test.",
+				);
 			});
 
 			it("refreshes the predictive heating type during slow polling", async function (this: Mocha.Context) {
@@ -2198,12 +2336,14 @@ tests.integration(path.join(__dirname, ".."), {
 		suite("06 - Oil heater", getHarness => {
 			let server: http.Server | undefined;
 			let mock: TrackedServer;
+			const failPostPaths: string[] = [];
 
 			before(async function (this: Mocha.Context) {
 				this.timeout(15000);
 				logSuiteStart("06 - Oil heater");
 				const harness = getTestHarness(getHarness);
 				mock = createDeviceMock({
+					failPostPaths,
 					macAddress: MAC_A,
 					modelName: "Mill Oil Heater",
 					heatingLevelPercentage: 40,
@@ -2261,6 +2401,20 @@ tests.integration(path.join(__dirname, ".."), {
 						deviceState(MAC_A, "settings.heating_level_percentage"),
 						state => state.ack === true && state.val === value,
 					);
+				}
+
+				// A failed oil-power write must restore the last value reported by the device.
+				const oilStateId = deviceState(MAC_A, "settings.heating_level_percentage");
+				const oilRequestOffset = mock.requests.length;
+				failPostPaths.push("/oil-heater-power");
+				const oilWritePromise = mock.waitForRequest("POST", "/oil-heater-power", oilRequestOffset);
+				try {
+					await harness.states.setStateAsync(oilStateId, { val: 60, ack: false });
+					const oilWriteRequest = await oilWritePromise;
+					await mock.waitForRequest("GET", "/oil-heater-power", mock.requests.indexOf(oilWriteRequest) + 1);
+					await waitForState(harness, oilStateId, state => state.ack === true && state.val === 100);
+				} finally {
+					failPostPaths.splice(failPostPaths.indexOf("/oil-heater-power"), 1);
 				}
 
 				for (const value of [20, 80]) {
@@ -2506,6 +2660,7 @@ tests.integration(path.join(__dirname, ".."), {
 		suite("08 - Wi-Fi socket", getHarness => {
 			let server: http.Server | undefined;
 			let mock: TrackedServer;
+			const failPostPaths: string[] = [];
 			const controlStatusOverrides: Record<string, unknown> = { humidity: 45.6 };
 
 			before(async function (this: Mocha.Context) {
@@ -2513,6 +2668,7 @@ tests.integration(path.join(__dirname, ".."), {
 				logSuiteStart("08 - Wi-Fi socket");
 				const harness = getTestHarness(getHarness);
 				mock = createDeviceMock({
+					failPostPaths,
 					macAddress: MAC_A,
 					modelName: "Mill HeaterGen3Socket",
 					additionalMode: 3,
@@ -2573,6 +2729,28 @@ tests.integration(path.join(__dirname, ".."), {
 						deviceState(MAC_A, "settings.additional_mode"),
 						state => state.ack === true && state.val === value,
 					);
+				}
+
+				// A failed additional-mode write must restore the device value.
+				const additionalModeStateId = deviceState(MAC_A, "settings.additional_mode");
+				const additionalModeOffset = mock.requests.length;
+				failPostPaths.push("/additional-socket-mode");
+				const additionalModeWrite = mock.waitForRequest(
+					"POST",
+					"/additional-socket-mode",
+					additionalModeOffset,
+				);
+				try {
+					await harness.states.setStateAsync(additionalModeStateId, { val: 2, ack: false });
+					const writeRequest = await additionalModeWrite;
+					await mock.waitForRequest(
+						"GET",
+						"/additional-socket-mode",
+						mock.requests.indexOf(writeRequest) + 1,
+					);
+					await waitForState(harness, additionalModeStateId, state => state.ack === true && state.val === 4);
+				} finally {
+					failPostPaths.splice(failPostPaths.indexOf("/additional-socket-mode"), 1);
 				}
 
 				for (const value of [-1, 5, 2.5]) {
@@ -4240,6 +4418,7 @@ tests.integration(path.join(__dirname, ".."), {
 		suite("27 - Open window", getHarness => {
 			let server: http.Server | undefined;
 			let mock: TrackedServer;
+			const failPostPaths: string[] = [];
 
 			const initialSettings = {
 				enabled: true,
@@ -4257,6 +4436,7 @@ tests.integration(path.join(__dirname, ".."), {
 				const harness = getTestHarness(getHarness);
 
 				mock = createDeviceMock({
+					failPostPaths,
 					macAddress: MAC_A,
 					modelName: "generic",
 					openWindow: {
@@ -4439,11 +4619,27 @@ tests.integration(path.join(__dirname, ".."), {
 					changes.length,
 					"Only valid configuration changes must reach the Mill API.",
 				);
+
+				// A failed POST must release the mutex before re-reading the complete configuration.
+				const stateId = deviceState(MAC_A, "settings.open_window.drop_temperature_threshold");
+				const previousValue = expectedSettings.drop_temperature_threshold;
+				const requestOffset = mock.requests.length;
+				failPostPaths.push(endpoint);
+				const writePromise = mock.waitForRequest("POST", endpoint, requestOffset);
+				try {
+					await harness.states.setStateAsync(stateId, { val: 6.5, ack: false });
+					const writeRequest = await writePromise;
+					await mock.waitForRequest("GET", endpoint, mock.requests.indexOf(writeRequest) + 1);
+					await waitForState(harness, stateId, state => state.ack === true && state.val === previousValue);
+				} finally {
+					failPostPaths.splice(failPostPaths.indexOf(endpoint), 1);
+				}
 			});
 		});
 		suite("28 - Timezone offset", getHarness => {
 			let server: http.Server | undefined;
 			let mock: TrackedServer;
+			const failPostPaths: string[] = [];
 
 			before(async function (this: Mocha.Context) {
 				this.timeout(15000);
@@ -4451,6 +4647,7 @@ tests.integration(path.join(__dirname, ".."), {
 				const harness = getTestHarness(getHarness);
 
 				mock = createDeviceMock({
+					failPostPaths,
 					macAddress: MAC_A,
 					modelName: "generic",
 					timezoneOffset: 60,
@@ -4527,12 +4724,43 @@ tests.integration(path.join(__dirname, ".."), {
 					);
 				}
 			});
+
+			it("restores the timezone offset after a failed POST", async function (this: Mocha.Context) {
+				this.timeout(15000);
+				const harness = getTestHarness(getHarness);
+				const stateId = deviceState(MAC_A, "system.timezone_offset");
+
+				// An invalid write intentionally remains unacknowledged. Refresh from the API
+				// before taking the previous value for this independent failed-write test.
+				const refreshPromise = mock.waitForRequest("GET", "/timezone-offset", mock.requests.length);
+				await refreshPromise;
+				await waitForState(harness, stateId, state => state.ack === true && state.val === 65);
+
+				const previousState = await harness.states.getStateAsync(stateId);
+				assert.ok(previousState && typeof previousState.val === "number");
+				const previousValue = previousState.val;
+				const newValue = previousValue === 65 ? 70 : 65;
+				const requestOffset = mock.requests.length;
+				failPostPaths.push("/timezone-offset");
+				const writePromise = mock.waitForRequest("POST", "/timezone-offset", requestOffset);
+
+				try {
+					await harness.states.setStateAsync(stateId, { val: newValue, ack: false });
+					const writeRequest = await writePromise;
+					assert.deepStrictEqual(writeRequest.body, { timezone_offset: newValue });
+					await mock.waitForRequest("GET", "/timezone-offset", mock.requests.indexOf(writeRequest) + 1);
+					await waitForState(harness, stateId, state => state.ack === true && state.val === previousValue);
+				} finally {
+					failPostPaths.splice(failPostPaths.indexOf("/timezone-offset"), 1);
+				}
+			});
 		});
 		suite("29 - PID parameters", getHarness => {
 			let panelServer: http.Server | undefined;
 			let genericServer: http.Server | undefined;
 			let panelMock: TrackedServer;
 			let genericMock: TrackedServer;
+			const failPostPaths: string[] = [];
 
 			const initialParameters = {
 				kp: 70,
@@ -4548,6 +4776,7 @@ tests.integration(path.join(__dirname, ".."), {
 				const harness = getTestHarness(getHarness);
 
 				panelMock = createDeviceMock({
+					failPostPaths,
 					macAddress: MAC_A,
 					modelName: "Mill Panel Heater",
 					customName: "PID panel",
@@ -4707,6 +4936,26 @@ tests.integration(path.join(__dirname, ".."), {
 					);
 				}
 
+				// A failed POST must release the mutex before re-reading the complete PID parameter set.
+				const kpStateId = deviceState(MAC_A, "settings.pid_parameters.kp");
+				const previousKp = expectedParameters.kp;
+				const requestOffset = panelMock.requests.length;
+				failPostPaths.push("/pid-parameters");
+				const failedWritePromise = panelMock.waitForRequest("POST", "/pid-parameters", requestOffset);
+				try {
+					await harness.states.setStateAsync(kpStateId, { val: 75, ack: false });
+					const failedWrite = await failedWritePromise;
+					assert.strictEqual((failedWrite.body as Record<string, unknown>).kp, 75);
+					await panelMock.waitForRequest(
+						"GET",
+						"/pid-parameters",
+						panelMock.requests.indexOf(failedWrite) + 1,
+					);
+					await waitForState(harness, kpStateId, state => state.ack === true && state.val === previousKp);
+				} finally {
+					failPostPaths.splice(failPostPaths.indexOf("/pid-parameters"), 1);
+				}
+
 				const postsBeforeInvalidValue = panelMock.countRequests("POST", "/pid-parameters");
 
 				await panelMock.assertNoRequestAfter(
@@ -4805,6 +5054,47 @@ tests.integration(path.join(__dirname, ".."), {
 					0,
 					"Generic devices must never receive PID parameter writes.",
 				);
+			});
+			it("restores controller type and limited heating power after failed writes", async function (this: Mocha.Context) {
+				this.timeout(20000);
+				const harness = getTestHarness(getHarness);
+				const cases = [
+					{
+						endpoint: "/controller-type",
+						state: "settings.controller_type",
+						value: "hysteresis_or_slow_pid",
+						expected: "pid",
+					},
+					{
+						endpoint: "/limited-heating-power",
+						state: "settings.limited_heating_power",
+						value: 80,
+						expected: 100,
+					},
+				];
+
+				for (const testCase of cases) {
+					const stateId = deviceState(MAC_A, testCase.state);
+					const requestOffset = panelMock.requests.length;
+					failPostPaths.push(testCase.endpoint);
+					const writePromise = panelMock.waitForRequest("POST", testCase.endpoint, requestOffset);
+					try {
+						await harness.states.setStateAsync(stateId, { val: testCase.value, ack: false });
+						const writeRequest = await writePromise;
+						await panelMock.waitForRequest(
+							"GET",
+							testCase.endpoint,
+							panelMock.requests.indexOf(writeRequest) + 1,
+						);
+						await waitForState(
+							harness,
+							stateId,
+							state => state.ack === true && state.val === testCase.expected,
+						);
+					} finally {
+						failPostPaths.splice(failPostPaths.indexOf(testCase.endpoint), 1);
+					}
+				}
 			});
 		});
 		suite("30 - Cloud communication", getHarness => {
