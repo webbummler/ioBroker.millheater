@@ -1,5 +1,6 @@
 import * as assert from "node:assert/strict";
-import http = require("node:http");
+import { createRequire } from "node:module";
+import type * as Http from "node:http";
 import * as net from "node:net";
 import {
 	classifyTimezoneOffset,
@@ -10,6 +11,8 @@ import {
 	type HeaterStatus,
 	type MillHeaterDeviceCallbacks,
 } from "./millHeaterDevice";
+
+const http = createRequire(__filename)("node:http") as typeof Http;
 
 /** Private members used by the tests. */
 interface DeviceInternals {
@@ -172,18 +175,14 @@ describe("MillHeaterDevice timezone offset", () => {
 		});
 		await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
 		const port = (server.address() as net.AddressInfo).port;
-		const previousAgentDescriptor = Object.getOwnPropertyDescriptor(http, "globalAgent");
-		class LocalTestAgent extends http.Agent {
-			public override createConnection(_options: http.ClientRequestArgs): net.Socket {
-				return net.connect({ host: "127.0.0.1", port });
-			}
-		}
-		Object.defineProperty(http, "globalAgent", {
-			value: new LocalTestAgent(),
-			enumerable: true,
-			configurable: true,
-			writable: true,
-		});
+		const globalAgent = http.globalAgent;
+		const originalCreateConnection = globalAgent.createConnection;
+		const sockets: net.Socket[] = [];
+		globalAgent.createConnection = (_options: Http.ClientRequestArgs): net.Socket => {
+			const socket = net.connect({ host: "127.0.0.1", port });
+			sockets.push(socket);
+			return socket;
+		};
 
 		const logs = { debug: [] as string[], info: [] as string[], warn: [] as string[], error: [] as string[] };
 		const states: Array<[string, ioBroker.StateValue]> = [];
@@ -220,10 +219,11 @@ describe("MillHeaterDevice timezone offset", () => {
 			logs,
 			states,
 			close: async () => {
-				await new Promise<void>(resolve => server.close(() => resolve()));
-				if (previousAgentDescriptor) {
-					Object.defineProperty(http, "globalAgent", previousAgentDescriptor);
+				globalAgent.createConnection = originalCreateConnection;
+				for (const socket of sockets) {
+					socket.destroy();
 				}
+				await new Promise<void>(resolve => server.close(() => resolve()));
 			},
 		};
 	}
@@ -551,9 +551,9 @@ describe("MillHeaterDevice state-write queue overflow", () => {
 		internals.deviceId = "aabbccddeeff";
 		internals.pendingStateChanges = 10;
 		internals.storedThermostatMode = "Weekly program";
-		internals.callApi = async path => {
+		internals.callApi = path => {
 			assert.equal(path, "/control-status");
-			return { status: "ok", operation_mode: "Weekly program" };
+			return Promise.resolve({ status: "ok", operation_mode: "Weekly program" });
 		};
 
 		await device.handleStateChange("control-status.operation_mode", { val: "Off", ack: false } as ioBroker.State);
