@@ -3,6 +3,13 @@ import * as http from "node:http";
 import * as assert from "node:assert/strict";
 
 import { tests } from "@iobroker/testing";
+import { registerTestServer } from "./helpers/httpTestAgent.js";
+
+const testAgentPath = path.join(__dirname, "helpers", "httpTestAgent.js");
+const testAgentOption = `--require=${JSON.stringify(testAgentPath)}`;
+if (!process.env.NODE_OPTIONS?.includes(testAgentPath)) {
+	process.env.NODE_OPTIONS = [process.env.NODE_OPTIONS, testAgentOption].filter(Boolean).join(" ");
+}
 
 /**
  * Formats a date using the local date/time format expected by vacation mode.
@@ -275,6 +282,16 @@ function getServerPort(server: http.Server | undefined): number {
 }
 
 /**
+ * Returns the test-only hostname assigned to a running test server.
+ *
+ * @param server Local HTTP test server.
+ * @returns Hostname used by the adapter configuration.
+ */
+function getTestServerHost(server: http.Server | undefined): string {
+	return registerTestServer(getServerPort(server));
+}
+
+/**
  * Closes an HTTP server.
  *
  * @param server HTTP server
@@ -454,7 +471,7 @@ async function configureHarness(
 function deviceConfig(name: string, port: number, pollWhenOff = true): DeviceConfiguration {
 	return {
 		userDefinedName: name,
-		host: `127.0.0.1:${port}`,
+		host: registerTestServer(port),
 		pollWhenOff,
 	};
 }
@@ -843,7 +860,7 @@ async function seedDeviceTree(
 		type: "device",
 		common: { name: options.name ?? "Previously configured heater" },
 		native: {
-			host: options.host ?? "127.0.0.1:10000",
+			host: options.host ?? "previous-device.test",
 			...(options.ownerHost ? { ownerHost: options.ownerHost } : {}),
 			...(typeof options.retiredAt === "number" ? { retiredAt: options.retiredAt } : {}),
 		},
@@ -1014,7 +1031,7 @@ tests.integration(path.join(__dirname, ".."), {
 					"info.deviceType": "Unknown",
 					"info.connection": true,
 					"info.name": "Living room",
-					"info.host": `127.0.0.1:${getServerPort(serverA)}`,
+					"info.host": getTestServerHost(serverA),
 					"control-status.ambient_temperature": 20.1,
 					"control-status.connected_to_cloud": true,
 					"control-status.control_signal": 50,
@@ -1036,7 +1053,7 @@ tests.integration(path.join(__dirname, ".."), {
 					"info.deviceType": "Panel",
 					"info.connection": true,
 					"info.name": "Bedroom",
-					"info.host": `127.0.0.1:${getServerPort(serverB)}`,
+					"info.host": getTestServerHost(serverB),
 					"control-status.ambient_temperature": 19.4,
 					"control-status.current_power": 820,
 					"settings.temperature_calibration_offset": 2,
@@ -1067,11 +1084,11 @@ tests.integration(path.join(__dirname, ".."), {
 				);
 				assert.strictEqual(
 					(await harness.states.getStateAsync(deviceState(MAC_A, "info.host"))).val,
-					`127.0.0.1:${getServerPort(serverA)}`,
+					getTestServerHost(serverA),
 				);
 				assert.strictEqual(
 					(await harness.states.getStateAsync(deviceState(MAC_B, "info.host"))).val,
-					`127.0.0.1:${getServerPort(serverB)}`,
+					getTestServerHost(serverB),
 				);
 				assert.strictEqual((await harness.states.getStateAsync(`${INSTANCE}.info.connection`)).val, true);
 
@@ -1156,7 +1173,7 @@ tests.integration(path.join(__dirname, ".."), {
 				logSuiteStart("03 - One unavailable device does not block the others");
 				const harness = getTestHarness(getHarness);
 				await seedDeviceTree(harness, MAC_OLD, {
-					host: "127.0.0.1:10001",
+					host: "previous-unconfigured-heater.test",
 					connected: true,
 					operationKey: "keep-this-value",
 				});
@@ -2886,7 +2903,7 @@ tests.integration(path.join(__dirname, ".."), {
 					const harness = getTestHarness(getHarness);
 					await seedDeviceTree(harness, MAC_A, {
 						name: "Previously an oil heater",
-						host: "127.0.0.1:12002",
+						host: "previously-configured-heater.test",
 						seedAllModelStates: true,
 					});
 					mock = createDeviceMock({ macAddress: MAC_A, modelName: "Mill Convection Heater" });
@@ -3238,7 +3255,7 @@ tests.integration(path.join(__dirname, ".."), {
 				server = mock.server;
 				const port = await startTestServer(server);
 				await seedDeviceTree(harness, MAC_OLD, {
-					host: `127.0.0.1:${port}`,
+					host: registerTestServer(port),
 					name: "Replaced heater",
 					connected: true,
 					operationKey: "old-device-history",
@@ -3287,7 +3304,7 @@ tests.integration(path.join(__dirname, ".."), {
 				logSuiteStart("13 - Known MAC with changed IP and name");
 				const harness = getTestHarness(getHarness);
 				await seedDeviceTree(harness, MAC_A, {
-					host: "127.0.0.1:12001",
+					host: "old-room-heater.test",
 					name: "Old room name",
 					operationKey: "keep-existing-operation-key",
 				});
@@ -3304,7 +3321,7 @@ tests.integration(path.join(__dirname, ".."), {
 				await waitForState(
 					harness,
 					deviceState(MAC_A, "info.host"),
-					state => state.val === `127.0.0.1:${port}`,
+					state => state.val === registerTestServer(port),
 				);
 				await waitForState(harness, deviceState(MAC_A, "info.name"), state => state.val === "New room name");
 				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === true);
@@ -3316,7 +3333,7 @@ tests.integration(path.join(__dirname, ".."), {
 				const harness = getTestHarness(getHarness);
 				const object = await harness.objects.getObjectAsync(deviceRoot(MAC_A));
 				assert.strictEqual(object!.common.name, "New room name");
-				assert.strictEqual(object!.native.host, `127.0.0.1:${port}`);
+				assert.strictEqual(object!.native.host, registerTestServer(port));
 				assert.strictEqual(
 					(await harness.states.getStateAsync(deviceState(MAC_A, "status.operation_key"))).val,
 					"keep-existing-operation-key",
@@ -3370,13 +3387,13 @@ tests.integration(path.join(__dirname, ".."), {
 				assert.ok(root, "The first identified device tree must exist.");
 				const configuredHost = root.native.host;
 				assert.ok(
-					configuredHost === `127.0.0.1:${getServerPort(serverA)}` ||
-						configuredHost === `127.0.0.1:${getServerPort(serverB)}`,
+					configuredHost === getTestServerHost(serverA) ||
+						configuredHost === getTestServerHost(serverB),
 					"The MAC tree must retain exactly one of the configured hosts.",
 				);
 				assert.strictEqual(
 					root.common.name,
-					configuredHost === `127.0.0.1:${getServerPort(serverA)}`
+					configuredHost === getTestServerHost(serverA)
 						? "First configured device"
 						: "Second configured device",
 					"The duplicate IP must not overwrite the name of the MAC tree owner.",
@@ -3477,7 +3494,7 @@ tests.integration(path.join(__dirname, ".."), {
 				server = mock.server;
 				const port = await startTestServer(server);
 				await seedDeviceTree(harness, MAC_OLD, {
-					host: `127.0.0.1:${port}`,
+					host: registerTestServer(port),
 					connected: true,
 					operationKey: "preserve-without-mac",
 				});
@@ -4124,14 +4141,14 @@ tests.integration(path.join(__dirname, ".."), {
 				await closeTestServer(unavailableServer);
 
 				protectedMac = "02:00:00:00:FF:FF";
-				protectedHost = `127.0.0.1:${unavailablePort}`;
+				protectedHost = registerTestServer(unavailablePort);
 
 				// Create the server for the new device.
 				const mock = createDeviceMock({ macAddress: MAC_A, modelName: "generic" });
 				server = mock.server;
 
 				const port = await startTestServer(mock.server);
-				deviceHost = `127.0.0.1:${port}`;
+				deviceHost = registerTestServer(port);
 
 				// Historical trees belonging to a removed configuration.
 				const orphanHost = "192.0.2.200";
@@ -5590,7 +5607,7 @@ tests.integration(path.join(__dirname, ".."), {
 
 				const [portA, portB] = await Promise.all([startTestServer(serverA), startTestServer(serverB)]);
 
-				ownerHost = `127.0.0.1:${portA}`;
+				ownerHost = registerTestServer(portA);
 
 				// Seed a previously known MAC tree assigned to the genuine device.
 				await seedDeviceTree(harness, MAC_A, {
