@@ -1839,21 +1839,23 @@ tests.integration(path.join(__dirname, ".."), {
 						normalTemperatureStateId,
 						state => state.ack === true && state.val === 35,
 					);
-					const readsBefore = mock.countRequests("GET", "/control-status");
-					const postCountBefore = mock.countRequests("POST", "/set-temperature");
-					const readback = mock.waitForRequest("GET", "/control-status", readsBefore);
-					await harness.states.setStateAsync(normalTemperatureStateId, { val: 4, ack: false });
-					await readback;
-					await waitForState(
-						harness,
-						normalTemperatureStateId,
-						state => state.ack === true && state.val === 35,
-					);
-					assert.strictEqual(
-						mock.countRequests("POST", "/set-temperature"),
-						postCountBefore,
-						"A locally rejected temperature must not be sent to the heater.",
-					);
+					for (const invalidValue of [4, "invalid"] as const) {
+						const readsBefore = mock.countRequests("GET", "/control-status");
+						const postCountBefore = mock.countRequests("POST", "/set-temperature");
+						const readback = mock.waitForRequest("GET", "/control-status", readsBefore);
+						await harness.states.setStateAsync(normalTemperatureStateId, { val: invalidValue, ack: false });
+						await readback;
+						await waitForState(
+							harness,
+							normalTemperatureStateId,
+							state => state.ack === true && state.val === 35,
+						);
+						assert.strictEqual(
+							mock.countRequests("POST", "/set-temperature"),
+							postCountBefore,
+							"A locally rejected temperature must not be sent to the heater.",
+						);
+					}
 
 					for (const invalidType of ["Invalid", ""]) {
 						await mock.assertNoRequestAfter(
