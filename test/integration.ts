@@ -1637,7 +1637,7 @@ tests.integration(path.join(__dirname, ".."), {
 							value: true,
 							expected: false,
 						},
-	
+
 						{
 							endpoint: "/set-custom-name",
 							readEndpoint: "/status",
@@ -1666,7 +1666,7 @@ tests.integration(path.join(__dirname, ".."), {
 							value: 29,
 							expected: 22,
 						},
-	
+
 						{
 							endpoint: "/predictive-heating-type",
 							readEndpoint: "/predictive-heating-type",
@@ -1682,7 +1682,7 @@ tests.integration(path.join(__dirname, ".."), {
 							expected: 2,
 						},
 					];
-	
+
 					for (const testCase of cases) {
 						const stateId = deviceState(MAC_A, testCase.state);
 						const requestOffset = mock.requests.length;
@@ -1691,7 +1691,11 @@ tests.integration(path.join(__dirname, ".."), {
 						try {
 							await harness.states.setStateAsync(stateId, { val: testCase.value, ack: false });
 							const postRequest = await postPromise;
-							await mock.waitForRequest("GET", testCase.readEndpoint, mock.requests.indexOf(postRequest) + 1);
+							await mock.waitForRequest(
+								"GET",
+								testCase.readEndpoint,
+								mock.requests.indexOf(postRequest) + 1,
+							);
 							await waitForState(
 								harness,
 								stateId,
@@ -1701,7 +1705,7 @@ tests.integration(path.join(__dirname, ".."), {
 							failPostPaths.splice(failPostPaths.indexOf(testCase.endpoint), 1);
 						}
 					}
-	
+
 					// If both the POST and the recovery GET fail, the proposed value must remain unacknowledged.
 					failPostPaths.push("/child-lock");
 					failGetPaths.push("/child-lock");
@@ -1723,7 +1727,7 @@ tests.integration(path.join(__dirname, ".."), {
 						failGetPaths.splice(failGetPaths.indexOf("/child-lock"), 1);
 					}
 				});
-	
+
 				it("writes temperature settings, predictive heating type, operation mode and calibration offset with validation", async function (this: Mocha.Context) {
 					this.timeout(20000);
 
