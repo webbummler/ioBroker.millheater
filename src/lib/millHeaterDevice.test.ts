@@ -342,7 +342,8 @@ describe("MillHeaterDevice initialization recovery", () => {
 
 		await internals.tryInitialize();
 
-		assert.equal(internals.isInitialized, false);
+		const initializedAfterFirstAttempt = internals.isInitialized;
+		assert.equal(initializedAfterFirstAttempt, false);
 		assert.equal(createAttempts, 1);
 		assert.equal(scheduledCallbacks.length, 1, "A failed first initialization must schedule a retry.");
 
@@ -417,7 +418,8 @@ describe("MillHeaterDevice initialization recovery", () => {
 
 		await internals.tryInitialize();
 
-		assert.equal(internals.isInitialized, false);
+		const initializedAfterFirstAttempt = internals.isInitialized;
+		assert.equal(initializedAfterFirstAttempt, false);
 		assert.equal(internals.isObjectsCreated, false);
 		assert.equal(scheduledCallbacks.length, 1);
 
