@@ -137,7 +137,7 @@ interface MockResponse {
 	body?: unknown;
 	rawBody?: string;
 	delayMs?: number;
-	chunks?: string[];
+	chunks?: Array<string | Buffer>;
 	chunkIntervalMs?: number;
 }
 
@@ -171,6 +171,7 @@ interface TrackedServer {
 
 type ResponseMode =
 	| "valid"
+	| "split-utf8"
 	| "invalid-json"
 	| "empty"
 	| "api-error"
@@ -1273,6 +1274,24 @@ tests.integration(path.join(__dirname, ".."), {
 									chunkIntervalMs: 250,
 								};
 							}
+							case "split-utf8": {
+								const rawBody = JSON.stringify(
+									createControlStatusResponse({ lock_active: "Fenster geöffnet" }).body,
+								);
+								const bytes = Buffer.from(rawBody, "utf8");
+								const character = Buffer.from("ö", "utf8");
+								const characterOffset = bytes.indexOf(character);
+								if (characterOffset < 0) {
+									throw new Error(
+										"The UTF-8 regression response does not contain its split character.",
+									);
+								}
+								const splitOffset = characterOffset + 1;
+								return {
+									chunks: [bytes.subarray(0, splitOffset), bytes.subarray(splitOffset)],
+									chunkIntervalMs: 1,
+								};
+							}
 							case "valid":
 								return createControlStatusResponse({ current_power: currentPower });
 							default:
@@ -1297,6 +1316,17 @@ tests.integration(path.join(__dirname, ".."), {
 			});
 
 			after(async () => closeTestServer(server));
+
+			it("decodes UTF-8 characters split across response chunks", async function (this: Mocha.Context) {
+				this.timeout(10000);
+				const harness = getTestHarness(getHarness);
+				const stateId = deviceState(MAC_A, "control-status.lock_active");
+				responseMode = "split-utf8";
+
+				await mock.waitForRequest("GET", "/control-status", mock.requests.length);
+
+				await waitForState(harness, stateId, state => state.ack === true && state.val === "Fenster geöffnet");
+			});
 
 			it("keeps the last valid value after malformed and unsuccessful responses", async function (this: Mocha.Context) {
 				this.timeout(30000);
