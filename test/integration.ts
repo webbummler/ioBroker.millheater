@@ -1876,6 +1876,26 @@ tests.integration(path.join(__dirname, ".."), {
 					}
 				});
 
+				it("restores locally rejected temperature writes without sending a POST", async function (this: Mocha.Context) {
+					this.timeout(15000);
+					const harness = getTestHarness(getHarness);
+					const stateId = deviceState(MAC_A, "control-status.set_temperature");
+					const postCount = mock.countRequests("POST", "/set-temperature");
+
+					for (const value of [36, "invalid"] as const) {
+						const requestOffset = mock.requests.length;
+						const readback = mock.waitForRequest("GET", "/control-status", requestOffset);
+						await harness.states.setStateAsync(stateId, { val: value, ack: false });
+						await readback;
+						await waitForState(harness, stateId, state => state.ack === true && state.val === 22);
+					}
+
+					assert.strictEqual(
+						mock.countRequests("POST", "/set-temperature"),
+						postCount,
+						"Locally rejected temperatures must not be sent to the device.",
+					);
+				});
 				// 05.2 - Weekly program
 			});
 			describe("05.2 - Weekly program", () => {
@@ -3106,7 +3126,7 @@ tests.integration(path.join(__dirname, ".."), {
 				const recoveryWrite = await recoveryWritePromise;
 				assert.deepStrictEqual(recoveryWrite.body, { type: "Normal", value: 35 });
 
-				await waitForState(harness, stateId, state => state.ack === true && state.val === 35);
+				await waitForState(harness, stateId, state => state.ack === true && state.val === 22);
 			});
 		});
 

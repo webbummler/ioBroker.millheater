@@ -228,7 +228,10 @@ describe("MillHeaterDevice timezone offset", () => {
 			internals.updateFirmwareVersion("0x260601");
 			await internals.getTimezoneOffset();
 			assert.equal(internals.timezoneOffsetSupport, TimezoneOffsetSupport.Supported);
-			assert.ok(!states.some(([id]) => id.endsWith("system.timezone_offset")));
+			assert.deepEqual(
+				states.filter(([id]) => id.endsWith("system.timezone_offset")),
+				[["aabbccddeeff.system.timezone_offset", null]],
+			);
 
 			await internals.setTimezoneOffset(60);
 			assert.ok(requests.includes("POST /timezone-offset"));
@@ -465,5 +468,104 @@ describe("MillHeaterDevice initialization recovery", () => {
 		assert.equal(loadAttempts, 2);
 		assert.equal(internals.isObjectsCreated, true);
 		assert.equal(internals.isInitialized, true);
+	});
+});
+
+describe("MillHeaterDevice rejected writes", () => {
+	it("restores the current device value after a locally rejected temperature", async () => {
+		let controlStatusReads = 0;
+		const adapter = {
+			log: { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined },
+		} as unknown as ioBroker.Adapter;
+		const callbacks: MillHeaterDeviceCallbacks = {
+			onIdentified: () => Promise.resolve(true),
+			createObjects: () => Promise.resolve(),
+			onConnectionChanged: () => undefined,
+		};
+		const device = new MillHeaterDevice(adapter, { host: "test-host", pollWhenOff: true }, callbacks, 5, 10, 60);
+		const internals = device as unknown as {
+			deviceId: string | undefined;
+			setTemperature: (value: number) => Promise<void>;
+			getControlStatus: () => Promise<void>;
+		};
+		internals.deviceId = "aabbccddeeff";
+		internals.getControlStatus = () => {
+			controlStatusReads++;
+			return Promise.resolve();
+		};
+
+		await internals.setTemperature(4);
+		await device.handleStateChange("control-status.set_temperature", {
+			val: "invalid",
+			ack: false,
+		} as ioBroker.State);
+
+		assert.equal(
+			controlStatusReads,
+			2,
+			"Rejected values and wrong data types must immediately read back the current value.",
+		);
+	});
+
+	it("logs a failed offline state update during unload", async () => {
+		const warnings: string[] = [];
+		const adapter = {
+			log: {
+				debug: () => undefined,
+				info: () => undefined,
+				warn: (message: string) => warnings.push(message),
+				error: () => undefined,
+			},
+			setState: () => Promise.reject(new Error("state database unavailable")),
+		} as unknown as ioBroker.Adapter;
+		const callbacks: MillHeaterDeviceCallbacks = {
+			onIdentified: () => Promise.resolve(true),
+			createObjects: () => Promise.resolve(),
+			onConnectionChanged: () => undefined,
+		};
+		const device = new MillHeaterDevice(adapter, { host: "test-host", pollWhenOff: true }, callbacks, 5, 10, 60);
+		const internals = device as unknown as { deviceId: string | undefined };
+		internals.deviceId = "aabbccddeeff";
+
+		await device.unload();
+
+		assert.equal(warnings.length, 1);
+		assert.match(warnings[0], /Could not set device offline during shutdown .*state database unavailable/);
+	});
+	it("logs a rejected fire-and-forget state update", async () => {
+		const warnings: string[] = [];
+		const adapter = {
+			log: {
+				debug: () => undefined,
+				info: () => undefined,
+				warn: (message: string) => warnings.push(message),
+				error: () => undefined,
+			},
+			setStateChanged: (
+				id: string,
+				_value: ioBroker.StateValue,
+				_ack: boolean,
+				callback?: ioBroker.SetStateChangedCallback,
+			) => {
+				callback?.(new Error("database unavailable"), id, false);
+			},
+		} as unknown as ioBroker.Adapter;
+		const callbacks: MillHeaterDeviceCallbacks = {
+			onIdentified: () => Promise.resolve(true),
+			createObjects: () => Promise.resolve(),
+			onConnectionChanged: () => undefined,
+		};
+		const device = new MillHeaterDevice(adapter, { host: "test-host", pollWhenOff: true }, callbacks, 5, 10, 60);
+		const internals = device as unknown as {
+			deviceId: string | undefined;
+			setStateChanged: (id: string, value: ioBroker.StateValue) => void;
+		};
+		internals.deviceId = "aabbccddeeff";
+
+		internals.setStateChanged("control-status.set_temperature", 22);
+		await new Promise(resolve => setImmediate(resolve));
+
+		assert.equal(warnings.length, 1);
+		assert.match(warnings[0], /Failed to update state .*database unavailable/);
 	});
 });
