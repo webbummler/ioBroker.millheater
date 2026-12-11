@@ -179,7 +179,6 @@ describe("MillHeaterDevice timezone offset", () => {
 			}
 		}
 
-
 		const logs = { debug: [] as string[], info: [] as string[], warn: [] as string[], error: [] as string[] };
 		const states: Array<[string, ioBroker.StateValue]> = [];
 		const adapter = {
