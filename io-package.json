@@ -93,19 +93,6 @@
         "pl": "Ulepszenia bezpieczeństwa i niezawodności oraz bardziej niezawodne zarządzanie urządzeniami.",
         "uk": "Покращення безпеки та надійності, а також удосконалене керування пристроями.",
         "zh-cn": "提升了安全性和可靠性，并改进了设备管理。"
-      },
-      "0.2.2": {
-        "en": "Security and reliability improvements",
-        "de": "Verbesserungen bei Sicherheit und Zuverlässigkeit",
-        "ru": "Улучшения безопасности и надёжности",
-        "pt": "Melhorias de segurança e fiabilidade",
-        "nl": "Verbeteringen op het gebied van beveiliging en betrouwbaarheid",
-        "fr": "Améliorations de la sécurité et de la fiabilité",
-        "it": "Miglioramenti alla sicurezza e all'affidabilità",
-        "es": "Mejoras de seguridad y fiabilidad",
-        "pl": "Ulepszenia bezpieczeństwa i niezawodności",
-        "uk": "Покращення безпеки та надійності",
-        "zh-cn": "安全性和可靠性改进"
       }
     },
     "messages": [
