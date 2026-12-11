@@ -163,7 +163,7 @@ describe("MillHeaterDevice timezone offset", () => {
 		});
 		await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
 		const port = (server.address() as net.AddressInfo).port;
-		const previousAgent = http.globalAgent;
+		const previousAgentDescriptor = Object.getOwnPropertyDescriptor(http, "globalAgent");
 		class LocalTestAgent extends http.Agent {
 			public override createConnection(_options: http.ClientRequestArgs): net.Socket {
 				return net.connect({ host: "127.0.0.1", port });
