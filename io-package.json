@@ -206,7 +206,8 @@
       {
         "admin": ">=7.6.20"
       }
-    ]
+    ],
+    "nogit": true
   },
   "native": {
     "devices": [],
