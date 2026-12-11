@@ -2631,7 +2631,7 @@ export class MillHeaterDevice {
 			const timestamp = dayIndex * 1440 + hours * 60 + minutes;
 
 			if (usedTimestamps.has(timestamp)) {
-				await rejectValue(`duplicate switching time ${day} ${time}`);
+				await rejectValue(`duplicate switching time ${String(day)} ${time}`);
 				return;
 			}
 
