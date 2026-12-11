@@ -5,7 +5,7 @@ import * as assert from "node:assert/strict";
 import { tests } from "@iobroker/testing";
 import { registerTestServer } from "./helpers/httpTestAgent.js";
 
-const testAgentPath = path.join(__dirname, "helpers", "httpTestAgent.js");
+const testAgentPath = path.join(__dirname, "helpers", "httpTestAgent.js").replaceAll("\\", "/");
 const testAgentOption = `--require=${JSON.stringify(testAgentPath)}`;
 if (!process.env.NODE_OPTIONS?.includes(testAgentPath)) {
 	process.env.NODE_OPTIONS = [process.env.NODE_OPTIONS, testAgentOption].filter(Boolean).join(" ");
