@@ -37,13 +37,15 @@ export function isValidNumber(value: unknown, options: NumberValidationOptions =
 }
 
 /** Regular expression shared with the Admin host validator. */
-export const DEVICE_HOST_REGEX = /^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$/;
+export const DEVICE_HOST_REGEX =
+	/^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(?::(?:[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5]))?$/;
 
 /**
  * Checks whether a configured device host matches the format accepted by the admin UI.
  *
- * The value must be an IP address or hostname using only letters, digits, dots and hyphens.
- * Ports, URL schemes, credentials, paths and query strings are rejected.
+ * The value must be an IP address or hostname using only letters, digits, dots and hyphens,
+ * optionally followed by a TCP port from 1 to 65535. URL schemes, credentials, paths and
+ * query strings are rejected.
  *
  * @param value - Untrusted configured host value.
  * @returns Whether the value is a valid device host string.
