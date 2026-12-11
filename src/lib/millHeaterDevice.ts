@@ -8,7 +8,7 @@ import * as http from "node:http";
 import { StringDecoder } from "node:string_decoder";
 import { E_ALREADY_LOCKED, E_CANCELED, Mutex, tryAcquire } from "async-mutex";
 import { sanitizeLogMessage, formatTimestamp, parseLocalDateTime, isValidNumber } from "./utils";
-import { isThermostatMode } from "./deviceManagement";
+import { isThermostatMode, MODE_OFF } from "./deviceManagement";
 
 /**
  * Configuration settings for a Mill heater device.
@@ -2341,8 +2341,7 @@ export class MillHeaterDevice {
 	}
 
 	private async setOperationMode(value: string): Promise<void> {
-		const validModes = ["Off", "Weekly program", "Independent device", "Control individually"];
-		if (!validModes.includes(value)) {
+		if (value !== MODE_OFF && !isThermostatMode(value)) {
 			this.adapter.log.warn(
 				`Invalid operation mode for ${this.userDefinedName}: "${sanitizeLogMessage(value)}".`,
 			);
@@ -2599,8 +2598,6 @@ export class MillHeaterDevice {
 			return;
 		}
 
-		const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-		const temperatureTypes = ["Comfort", "Sleep", "Away", "Normal", "Off", "AlwaysHeating"];
 		const timers: Array<{ name: string; timestamp: number }> = [];
 		const usedTimestamps = new Set<number>();
 
@@ -2613,7 +2610,9 @@ export class MillHeaterDevice {
 			const timer = entry as Record<string, unknown>;
 			const { day, time, type } = timer;
 
-			if (typeof day !== "string" || !days.includes(day)) {
+			const dayIndex =
+				typeof day === "string" ? WEEKLY_PROGRAM_DAYS.indexOf(day as (typeof WEEKLY_PROGRAM_DAYS)[number]) : -1;
+			if (dayIndex < 0) {
 				await rejectValue(`invalid day "${sanitizeLogMessage(String(day))}"`);
 				return;
 			}
@@ -2623,16 +2622,16 @@ export class MillHeaterDevice {
 				return;
 			}
 
-			if (typeof type !== "string" || !temperatureTypes.includes(type)) {
+			if (typeof type !== "string" || !WEEKLY_PROGRAM_TEMPERATURE_TYPES.has(type)) {
 				await rejectValue(`invalid temperature type "${sanitizeLogMessage(String(type))}"`);
 				return;
 			}
 
 			const [hours, minutes] = time.split(":").map(Number);
-			const timestamp = days.indexOf(day) * 1440 + hours * 60 + minutes;
+			const timestamp = dayIndex * 1440 + hours * 60 + minutes;
 
 			if (usedTimestamps.has(timestamp)) {
-				await rejectValue(`duplicate switching time ${day} ${time}`);
+				await rejectValue(`duplicate switching time ${String(day)} ${time}`);
 				return;
 			}
 
