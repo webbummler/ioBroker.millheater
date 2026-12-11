@@ -1,7 +1,6 @@
 import * as assert from "node:assert/strict";
 import * as http from "node:http";
 import * as net from "node:net";
-import type { AddressInfo } from "node:net";
 import {
 	classifyTimezoneOffset,
 	MillHeaterDevice,
@@ -163,7 +162,7 @@ describe("MillHeaterDevice timezone offset", () => {
 			res.end(answer.body);
 		});
 		await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
-		const port = (server.address() as AddressInfo).port;
+		const port = (server.address() as net.AddressInfo).port;
 		const previousAgent = http.globalAgent;
 		class LocalTestAgent extends http.Agent {
 			public override createConnection(_options: http.ClientRequestArgs): net.Socket {
