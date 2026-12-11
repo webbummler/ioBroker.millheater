@@ -2,8 +2,6 @@ import * as assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import type { ClientRequestArgs } from "node:http";
 import * as net from "node:net";
-
-const http = createRequire(__filename)("node:http") as typeof import("node:http");
 import {
 	classifyTimezoneOffset,
 	MillHeaterDevice,
@@ -13,6 +11,8 @@ import {
 	type HeaterStatus,
 	type MillHeaterDeviceCallbacks,
 } from "./millHeaterDevice";
+
+const http = createRequire(__filename)("node:http") as typeof import("node:http");
 
 /** Private members used by the tests. */
 interface DeviceInternals {
