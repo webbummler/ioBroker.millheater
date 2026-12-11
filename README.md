@@ -460,8 +460,13 @@ The availability of individual functions depends on the heater type and firmware
 
 ## Changelog
 ### **WORK IN PROGRESS**
-- (@webbummler) Update project dependencies.
+- (@webbummler) Restructure integration tests into focused test cases and logical groups for improved readability and maintainability.
+- (@webbummler) Improve device initialization recovery: retry unexpected setup failures and ensure API requests resume after MAC address changes, even when setup fails.
+- (@webbummler) Fix UTF-8 decoding of streamed API responses when multi-byte characters are split across chunks.
+- (@webbummler) Restore the actual device values in ioBroker when a write operation fails, preventing incorrect or unconfirmed values from remaining in the states.
+- (@webbummler) Improve validation of numeric settings and values to prevent invalid configurations.
 - (@webbummler) Fix VIS weekly-program display and heating indicators; add storage-heater support to VIS widgets.
+- (@webbummler) Update project dependencies.
 
 ### 0.5.0
 - (@webbummler) Add storage heater support and selectable PID or Slow PID temperature control for panel and storage heaters.
