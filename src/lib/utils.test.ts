@@ -37,7 +37,7 @@ describe("isValidNumber", () => {
 
 describe("isValidDeviceHost", () => {
 	it("accepts hostnames, IP addresses and the test server's optional port", () => {
-		for (const host of ["heater", "heater.local", "192.0.2.10", "127.0.0.1:12345"]) {
+		for (const host of ["heater", "heater.local", "192.0.2.10", "127.0.0.1:12345", "heater:1", "heater:65535"]) {
 			assert.equal(isValidDeviceHost(host), true, host);
 		}
 	});
@@ -56,6 +56,10 @@ describe("isValidDeviceHost", () => {
 			"heater:",
 			" heater",
 			"heater ",
+			".heater",
+			"heater.",
+			"-heater",
+			"heater-",
 		]) {
 			assert.equal(isValidDeviceHost(host), false, host);
 		}
