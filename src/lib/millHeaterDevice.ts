@@ -651,7 +651,11 @@ export class MillHeaterDevice {
 		if (!this.deviceId || this.isUnloading) {
 			return;
 		}
-		void this.adapter.setStateChanged(`${this.deviceId}.${id}`, value, true);
+		const stateId = `${this.deviceId}.${id}`;
+		void this.adapter.setStateChanged(stateId, value, true).catch(error => {
+			const message = error instanceof Error ? error.message : String(error);
+			this.adapter.log.warn(`Failed to update state ${stateId}: ${sanitizeLogMessage(message)}`);
+		});
 	}
 
 	private async tryInitialize(): Promise<void> {
