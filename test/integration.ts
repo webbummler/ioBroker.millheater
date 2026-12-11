@@ -3,6 +3,7 @@ import * as http from "node:http";
 import * as assert from "node:assert/strict";
 
 import { tests } from "@iobroker/testing";
+
 /**
  * Formats a date using the local date/time format expected by vacation mode.
  *
@@ -274,10 +275,10 @@ function getServerPort(server: http.Server | undefined): number {
 }
 
 /**
- * Returns the test-only hostname assigned to a running test server.
+ * Returns the loopback host and port assigned to a running test server.
  *
  * @param server Local HTTP test server.
- * @returns Hostname used by the adapter configuration.
+ * @returns Host and port used by the adapter configuration.
  */
 function getTestServerHost(server: http.Server | undefined): string {
 	return `127.0.0.1:${getServerPort(server)}`;
