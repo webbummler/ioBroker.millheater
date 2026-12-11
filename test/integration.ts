@@ -2485,7 +2485,7 @@ tests.integration(path.join(__dirname, ".."), {
 				await configureHarness(harness, [deviceConfig("Panel heater", port)], {
 					apiTimeout: 1,
 					pollInterval1: 2,
-					pollInterval2: 4,
+					pollInterval2: 10,
 				});
 				await harness.startAdapterAndWait();
 				await waitForState(
@@ -2709,7 +2709,7 @@ tests.integration(path.join(__dirname, ".."), {
 				await configureHarness(harness, [deviceConfig("Socket", port)], {
 					apiTimeout: 1,
 					pollInterval1: 2,
-					pollInterval2: 4,
+					pollInterval2: 10,
 				});
 				await harness.startAdapterAndWait();
 				await waitForState(harness, deviceState(MAC_A, "settings.additional_mode"), state => state.val === 3);
