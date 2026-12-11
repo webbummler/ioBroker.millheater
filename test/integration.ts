@@ -3126,7 +3126,7 @@ tests.integration(path.join(__dirname, ".."), {
 				const recoveryWrite = await recoveryWritePromise;
 				assert.deepStrictEqual(recoveryWrite.body, { type: "Normal", value: 35 });
 
-				await waitForState(harness, stateId, state => state.ack === true && state.val === 22);
+				await waitForState(harness, stateId, state => state.ack === true && state.val === 35);
 			});
 		});
 
