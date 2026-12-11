@@ -2593,7 +2593,7 @@ tests.integration(path.join(__dirname, ".."), {
 				}
 			});
 			it("reads and changes the controller type with validation", async function (this: Mocha.Context) {
-				this.timeout(20000);
+				this.timeout(25000);
 				const harness = getTestHarness(getHarness);
 				const stateId = deviceState(MAC_A, "settings.controller_type");
 				const object = await harness.objects.getObjectAsync(stateId);
@@ -2653,11 +2653,12 @@ tests.integration(path.join(__dirname, ".."), {
 				const previousGetCount = mock.countRequests("GET", "/controller-type");
 				controllerType.value = "hysteresis_or_slow_pid";
 
+				// The slow polling interval is 10 seconds; allow time for the next cycle to start and finish.
 				await waitForState(
 					harness,
 					stateId,
 					state => state.ack === true && state.val === "hysteresis_or_slow_pid",
-					10000,
+					15000,
 				);
 
 				assert.ok(
