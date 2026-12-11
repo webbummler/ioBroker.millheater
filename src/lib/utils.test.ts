@@ -55,8 +55,17 @@ describe("isValidDeviceHost", () => {
 		assert.equal(hostSetting?.validator, `!!data.host && ${DEVICE_HOST_REGEX.toString()}.test(data.host)`);
 	});
 
-	it("accepts IP addresses and hostnames using the admin UI format", () => {
-		for (const host of ["192.0.2.10", "mill-heater.local", "heater01", "a", "localhost"]) {
+	it("accepts IP addresses and hostnames with optional valid ports", () => {
+		for (const host of [
+			"192.0.2.10",
+			"mill-heater.local",
+			"heater01",
+			"a",
+			"localhost",
+			"127.0.0.1:1",
+			"192.0.2.10:8080",
+			"mill-heater.local:65535",
+		]) {
 			assert.equal(isValidDeviceHost(host), true, `${host} should be accepted.`);
 		}
 	});
@@ -75,8 +84,11 @@ describe("isValidDeviceHost", () => {
 			"heater.local#fragment",
 			"heater.local:80",
 			"heater.local:abc",
-			"127.0.0.1:8080",
-			"heater.local:65535",
+			"heater.local:0",
+			"heater.local:65536",
+			"heater.local:",
+			"heater.local:00080",
+			"127.0.0.1:abc",
 			null,
 			42,
 		]) {
