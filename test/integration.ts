@@ -3,13 +3,6 @@ import * as http from "node:http";
 import * as assert from "node:assert/strict";
 
 import { tests } from "@iobroker/testing";
-import { registerTestServer } from "./helpers/httpTestAgent.js";
-
-const testAgentPath = path.join(__dirname, "helpers", "httpTestAgent.js").replaceAll("\\", "/");
-const testAgentOption = `--require=${JSON.stringify(testAgentPath)}`;
-if (!process.env.NODE_OPTIONS?.includes(testAgentPath)) {
-	process.env.NODE_OPTIONS = [process.env.NODE_OPTIONS, testAgentOption].filter(Boolean).join(" ");
-}
 
 /**
  * Formats a date using the local date/time format expected by vacation mode.
@@ -282,13 +275,13 @@ function getServerPort(server: http.Server | undefined): number {
 }
 
 /**
- * Returns the test-only hostname assigned to a running test server.
+ * Returns the loopback host and port assigned to a running test server.
  *
  * @param server Local HTTP test server.
- * @returns Hostname used by the adapter configuration.
+ * @returns Host and port used by the adapter configuration.
  */
 function getTestServerHost(server: http.Server | undefined): string {
-	return registerTestServer(getServerPort(server));
+	return `127.0.0.1:${getServerPort(server)}`;
 }
 
 /**
@@ -471,7 +464,7 @@ async function configureHarness(
 function deviceConfig(name: string, port: number, pollWhenOff = true): DeviceConfiguration {
 	return {
 		userDefinedName: name,
-		host: registerTestServer(port),
+		host: `127.0.0.1:${port}`,
 		pollWhenOff,
 	};
 }
@@ -3281,7 +3274,7 @@ tests.integration(path.join(__dirname, ".."), {
 				server = mock.server;
 				const port = await startTestServer(server);
 				await seedDeviceTree(harness, MAC_OLD, {
-					host: registerTestServer(port),
+					host: `127.0.0.1:${port}`,
 					name: "Replaced heater",
 					connected: true,
 					operationKey: "old-device-history",
@@ -3347,7 +3340,7 @@ tests.integration(path.join(__dirname, ".."), {
 				await waitForState(
 					harness,
 					deviceState(MAC_A, "info.host"),
-					state => state.val === registerTestServer(port),
+					state => state.val === `127.0.0.1:${port}`,
 				);
 				await waitForState(harness, deviceState(MAC_A, "info.name"), state => state.val === "New room name");
 				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === true);
@@ -3359,7 +3352,7 @@ tests.integration(path.join(__dirname, ".."), {
 				const harness = getTestHarness(getHarness);
 				const object = await harness.objects.getObjectAsync(deviceRoot(MAC_A));
 				assert.strictEqual(object!.common.name, "New room name");
-				assert.strictEqual(object!.native.host, registerTestServer(port));
+				assert.strictEqual(object!.native.host, `127.0.0.1:${port}`);
 				assert.strictEqual(
 					(await harness.states.getStateAsync(deviceState(MAC_A, "status.operation_key"))).val,
 					"keep-existing-operation-key",
@@ -3519,7 +3512,7 @@ tests.integration(path.join(__dirname, ".."), {
 				server = mock.server;
 				const port = await startTestServer(server);
 				await seedDeviceTree(harness, MAC_OLD, {
-					host: registerTestServer(port),
+					host: `127.0.0.1:${port}`,
 					connected: true,
 					operationKey: "preserve-without-mac",
 				});
@@ -4166,14 +4159,14 @@ tests.integration(path.join(__dirname, ".."), {
 				await closeTestServer(unavailableServer);
 
 				protectedMac = "02:00:00:00:FF:FF";
-				protectedHost = registerTestServer(unavailablePort);
+				protectedHost = `127.0.0.1:${unavailablePort}`;
 
 				// Create the server for the new device.
 				const mock = createDeviceMock({ macAddress: MAC_A, modelName: "generic" });
 				server = mock.server;
 
 				const port = await startTestServer(mock.server);
-				deviceHost = registerTestServer(port);
+				deviceHost = `127.0.0.1:${port}`;
 
 				// Historical trees belonging to a removed configuration.
 				const orphanHost = "192.0.2.200";
@@ -5632,7 +5625,7 @@ tests.integration(path.join(__dirname, ".."), {
 
 				const [portA, portB] = await Promise.all([startTestServer(serverA), startTestServer(serverB)]);
 
-				ownerHost = registerTestServer(portA);
+				ownerHost = `127.0.0.1:${portA}`;
 
 				// Seed a previously known MAC tree assigned to the genuine device.
 				await seedDeviceTree(harness, MAC_A, {

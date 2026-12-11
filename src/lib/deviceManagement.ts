@@ -32,7 +32,7 @@ export interface DmDevice {
 	readonly id: string | undefined;
 	/** User defined display name. */
 	readonly userDefinedName: string;
-	/** Configured IP address or hostname. */
+	/** Configured IP address or hostname, optionally including a TCP port. */
 	readonly configuredHost: string;
 	/** Last thermostat mode that was reported by or written to the device, kept across restarts. */
 	readonly lastThermostatMode: string | undefined;

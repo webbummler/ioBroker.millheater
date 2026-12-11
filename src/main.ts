@@ -178,7 +178,7 @@ class Millheater extends utils.Adapter {
 				const candidate = entry as Record<string, unknown>;
 				const host = typeof candidate.host === "string" ? candidate.host : "";
 				if (!isValidDeviceHost(host)) {
-					this.log.warn(`Ignoring Mill device entry ${index + 1}: invalid IP address or hostname.`);
+					this.log.warn(`Ignoring Mill device entry ${index + 1}: invalid IP address, hostname or port.`);
 					continue;
 				}
 
