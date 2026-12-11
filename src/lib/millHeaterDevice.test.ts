@@ -467,3 +467,31 @@ describe("MillHeaterDevice initialization recovery", () => {
 		assert.equal(internals.isInitialized, true);
 	});
 });
+
+describe("MillHeaterDevice shutdown", () => {
+	it("logs a failed offline state update during unload", async () => {
+		const warnings: string[] = [];
+		const adapter = {
+			log: {
+				debug: () => undefined,
+				info: () => undefined,
+				warn: (message: string) => warnings.push(message),
+				error: () => undefined,
+			},
+			setState: () => Promise.reject(new Error("state database unavailable")),
+		} as unknown as ioBroker.Adapter;
+		const callbacks: MillHeaterDeviceCallbacks = {
+			onIdentified: () => Promise.resolve(true),
+			createObjects: () => Promise.resolve(),
+			onConnectionChanged: () => undefined,
+		};
+		const device = new MillHeaterDevice(adapter, { host: "test-host", pollWhenOff: true }, callbacks, 5, 10, 60);
+		const internals = device as unknown as { deviceId: string | undefined };
+		internals.deviceId = "aabbccddeeff";
+
+		await device.unload();
+
+		assert.equal(warnings.length, 1);
+		assert.match(warnings[0], /Could not set device offline during shutdown .*state database unavailable/);
+	});
+});
