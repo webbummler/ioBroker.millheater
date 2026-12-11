@@ -760,6 +760,9 @@ export class MillHeaterDevice {
 					return;
 				case "system.timezone_offset":
 					await this.getTimezoneOffset();
+					if (this.timezoneOffsetSupport !== TimezoneOffsetSupport.Supported) {
+						this.setStateChanged(id, null);
+					}
 					return;
 				case "status.custom_name": {
 					const status = await this.getStatus();
