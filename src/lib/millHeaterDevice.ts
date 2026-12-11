@@ -16,7 +16,7 @@ import { isThermostatMode, MODE_OFF } from "./deviceManagement";
 export interface MillHeaterDeviceConfig {
 	/** Optional user defined device name for identification in the adapter. */
 	userDefinedName?: string;
-	/** IP address or hostname of the Mill heater. */
+	/** IP address or hostname of the Mill heater, optionally including a TCP port. */
 	host: string;
 	/** Whether polling should continue while the heater is switched off. */
 	pollWhenOff: boolean;
