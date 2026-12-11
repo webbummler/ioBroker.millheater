@@ -43,6 +43,7 @@ interface TimezoneInternals {
 	updateFirmwareVersion: (version: string | undefined) => void;
 	getTimezoneOffset: () => Promise<void>;
 	setTimezoneOffset: (value: number) => Promise<void>;
+	httpAgent: http.Agent | undefined;
 }
 
 /**
@@ -164,18 +165,11 @@ describe("MillHeaterDevice timezone offset", () => {
 		});
 		await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
 		const port = (server.address() as net.AddressInfo).port;
-		const previousAgentDescriptor = Object.getOwnPropertyDescriptor(http, "globalAgent");
 		class LocalTestAgent extends http.Agent {
 			public override createConnection(_options: http.ClientRequestArgs): net.Socket {
 				return net.connect({ host: "127.0.0.1", port });
 			}
 		}
-		Object.defineProperty(http, "globalAgent", {
-			value: new LocalTestAgent(),
-			enumerable: true,
-			configurable: true,
-			writable: true,
-		});
 
 		const logs = { debug: [] as string[], info: [] as string[], warn: [] as string[], error: [] as string[] };
 		const states: Array<[string, ioBroker.StateValue]> = [];
@@ -205,6 +199,7 @@ describe("MillHeaterDevice timezone offset", () => {
 		const internals = device as unknown as TimezoneInternals;
 		internals.deviceId = "aabbccddeeff";
 		internals.isObjectsCreated = true;
+		internals.httpAgent = new LocalTestAgent();
 		internals.updateFirmwareVersion("0x260422");
 		return {
 			internals,
@@ -212,10 +207,8 @@ describe("MillHeaterDevice timezone offset", () => {
 			logs,
 			states,
 			close: async () => {
+				internals.httpAgent?.destroy();
 				await new Promise<void>(resolve => server.close(() => resolve()));
-				if (previousAgentDescriptor) {
-					Object.defineProperty(http, "globalAgent", previousAgentDescriptor);
-				}
 			},
 		};
 	}
