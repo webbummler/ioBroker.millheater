@@ -36,7 +36,6 @@ describe("isValidNumber", () => {
 	});
 });
 
-
 describe("local date/time conversion", () => {
 	it("formats and parses local timestamps and handles daylight-saving transitions", () => {
 		const script = `
