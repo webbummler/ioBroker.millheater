@@ -1,4 +1,5 @@
 import * as assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { formatTimestamp, isValidNumber, parseLocalDateTime } from "./utils";
 
 describe("isValidNumber", () => {
@@ -37,52 +38,46 @@ describe("isValidNumber", () => {
 
 
 describe("local date/time conversion", () => {
-	const originalTimezone = process.env.TZ;
+	it("formats and parses local timestamps and handles daylight-saving transitions", () => {
+		const script = `
+const assert = require("node:assert/strict");
+const { formatTimestamp, parseLocalDateTime } = require("./src/lib/utils");
 
-	before(() => {
-		process.env.TZ = "Europe/Berlin";
-	});
+const utcMilliseconds = Date.UTC(2027, 0, 15, 11, 34);
+const expectedMinutes = utcMilliseconds / 60000;
 
-	after(() => {
-		if (originalTimezone === undefined) {
-			delete process.env.TZ;
-		} else {
-			process.env.TZ = originalTimezone;
-		}
-	});
+assert.equal(formatTimestamp(utcMilliseconds, "milliseconds"), "15.01.2027 12:34");
+assert.equal(formatTimestamp(utcMilliseconds / 1000, "seconds"), "15.01.2027 12:34");
+assert.equal(formatTimestamp(expectedMinutes, "minutes"), "15.01.2027 12:34");
+assert.equal(formatTimestamp(Number.NaN, "minutes"), undefined);
 
-	it("formats Unix timestamps in the host's local German date/time format", () => {
-		const utcMilliseconds = Date.UTC(2027, 0, 15, 11, 34);
+assert.equal(parseLocalDateTime("15.01.2027 12:34", "minutes"), expectedMinutes);
+assert.equal(formatTimestamp(expectedMinutes, "minutes"), "15.01.2027 12:34");
 
-		assert.equal(formatTimestamp(utcMilliseconds, "milliseconds"), "15.01.2027 12:34");
-		assert.equal(formatTimestamp(utcMilliseconds / 1000, "seconds"), "15.01.2027 12:34");
-		assert.equal(formatTimestamp(utcMilliseconds / 60000, "minutes"), "15.01.2027 12:34");
-		assert.equal(formatTimestamp(Number.NaN, "minutes"), undefined);
-	});
+assert.equal(parseLocalDateTime("31.02.2027 12:00", "minutes"), undefined);
+assert.equal(parseLocalDateTime("29.02.2027 12:00", "minutes"), undefined);
+assert.equal(parseLocalDateTime("28.03.2027 02:30", "minutes"), undefined);
+assert.equal(parseLocalDateTime("2027-03-28 02:30", "minutes"), undefined);
 
-	it("parses a local date/time and converts it to Unix timestamp minutes", () => {
-		const expected = Date.UTC(2027, 0, 15, 11, 34) / 60000;
+const beforeSpringChange = parseLocalDateTime("28.03.2027 01:30", "minutes");
+const afterSpringChange = parseLocalDateTime("28.03.2027 03:30", "minutes");
+assert.notEqual(beforeSpringChange, undefined);
+assert.notEqual(afterSpringChange, undefined);
+assert.equal(afterSpringChange - beforeSpringChange, 60);
 
-		assert.equal(parseLocalDateTime("15.01.2027 12:34", "minutes"), expected);
-		assert.equal(formatTimestamp(expected, "minutes"), "15.01.2027 12:34");
-	});
+const repeatedAutumnTime = parseLocalDateTime("31.10.2027 02:30", "minutes");
+assert.notEqual(repeatedAutumnTime, undefined);
+assert.equal(formatTimestamp(repeatedAutumnTime, "minutes"), "31.10.2027 02:30");
+`;
 
-	it("rejects invalid dates and local times skipped by the spring DST change", () => {
-		assert.equal(parseLocalDateTime("31.02.2027 12:00", "minutes"), undefined);
-		assert.equal(parseLocalDateTime("29.02.2027 12:00", "minutes"), undefined);
-		assert.equal(parseLocalDateTime("28.03.2027 02:30", "minutes"), undefined);
-		assert.equal(parseLocalDateTime("2027-03-28 02:30", "minutes"), undefined);
-	});
-
-	it("handles the spring and autumn DST transitions", () => {
-		const beforeSpringChange = parseLocalDateTime("28.03.2027 01:30", "minutes");
-		const afterSpringChange = parseLocalDateTime("28.03.2027 03:30", "minutes");
-		assert.notEqual(beforeSpringChange, undefined);
-		assert.notEqual(afterSpringChange, undefined);
-		assert.equal(afterSpringChange! - beforeSpringChange!, 60);
-
-		const repeatedAutumnTime = parseLocalDateTime("31.10.2027 02:30", "minutes");
-		assert.notEqual(repeatedAutumnTime, undefined);
-		assert.equal(formatTimestamp(repeatedAutumnTime!, "minutes"), "31.10.2027 02:30");
+		execFileSync(process.execPath, ["-r", "ts-node/register", "-e", script], {
+			encoding: "utf8",
+			env: {
+				...process.env,
+				TZ: "Europe/Berlin",
+				TS_NODE_PROJECT: "tsconfig.json",
+				TS_NODE_FILES: "true",
+			},
+		});
 	});
 });
