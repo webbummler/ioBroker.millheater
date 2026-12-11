@@ -1,5 +1,5 @@
 import * as assert from "node:assert/strict";
-import { isValidNumber } from "./utils";
+import { isValidDeviceHost, isValidNumber } from "./utils";
 
 describe("isValidNumber", () => {
 	it("accepts finite integers and fractional numbers by default", () => {
@@ -32,5 +32,33 @@ describe("isValidNumber", () => {
 		assert.equal(isValidNumber(4, { integer: true, min: 0, max: 4 }), true);
 		assert.equal(isValidNumber(4.5, { integer: true, min: 0, max: 4 }), false);
 		assert.equal(isValidNumber(5, { integer: true, min: 0, max: 4 }), false);
+	});
+});
+
+
+describe("isValidDeviceHost", () => {
+	it("accepts hostnames, IP addresses and the test server's optional port", () => {
+		for (const host of ["heater", "heater.local", "192.0.2.10", "127.0.0.1:12345"]) {
+			assert.equal(isValidDeviceHost(host), true, host);
+		}
+	});
+
+	it("rejects URL components and malformed or out-of-range ports", () => {
+		for (const host of [
+			"",
+			"http://heater",
+			"heater/path",
+			"user@heater",
+			"heater?query",
+			"heater#fragment",
+			"heater:abc",
+			"heater:0",
+			"heater:65536",
+			"heater:",
+			" heater",
+			"heater ",
+		]) {
+			assert.equal(isValidDeviceHost(host), false, host);
+		}
 	});
 });
