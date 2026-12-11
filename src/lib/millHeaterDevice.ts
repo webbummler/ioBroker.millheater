@@ -660,7 +660,6 @@ export class MillHeaterDevice {
 		this.apiRequestsPaused = false;
 	}
 
-
 	/**
 	 * Reads the current device value after a rejected write so an unaccepted value does not remain in ioBroker.
 	 *
