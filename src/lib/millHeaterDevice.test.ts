@@ -312,7 +312,7 @@ describe("readHeatingLevelPercentage", () => {
 		internals.setStateChanged("control-status.current_power", 750);
 
 		assert.equal(warnings.length, 1);
-		assert.match(warnings[0], /Failed to update state aabbccddeeff\\.control-status\\.current_power/);
+		assert.ok(warnings[0].includes("Failed to update state aabbccddeeff.control-status.current_power"));
 		assert.match(warnings[0], /temporary state database failure/);
 	});
 
