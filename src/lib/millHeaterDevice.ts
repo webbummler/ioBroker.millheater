@@ -428,6 +428,7 @@ export class MillHeaterDevice {
 					`Rejecting write to ${this.getStateId(id)}: too many pending state changes for ${this.userDefinedName}.`,
 				);
 			}
+			await this.restoreRejectedWrite(id);
 			return;
 		}
 
