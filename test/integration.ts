@@ -3387,8 +3387,7 @@ tests.integration(path.join(__dirname, ".."), {
 				assert.ok(root, "The first identified device tree must exist.");
 				const configuredHost = root.native.host;
 				assert.ok(
-					configuredHost === getTestServerHost(serverA) ||
-						configuredHost === getTestServerHost(serverB),
+					configuredHost === getTestServerHost(serverA) || configuredHost === getTestServerHost(serverB),
 					"The MAC tree must retain exactly one of the configured hosts.",
 				);
 				assert.strictEqual(
