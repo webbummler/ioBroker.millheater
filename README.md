@@ -460,13 +460,13 @@ The availability of individual functions depends on the heater type and firmware
 
 ## Changelog
 ### **WORK IN PROGRESS**
-- (@webbummler) Validate configured IP addresses and hostnames consistently in the Admin interface and backend; reject ports, URL schemes and unsupported host syntax.
-- (@webbummler) Restructure integration tests into focused test cases and logical groups for improved readability and maintainability.
-- (@webbummler) Improve device initialization recovery: retry unexpected setup failures and ensure API requests resume after MAC address changes, even when setup fails.
-- (@webbummler) Fix UTF-8 decoding of streamed API responses when multi-byte characters are split across chunks.
-- (@webbummler) Restore the actual device values in ioBroker when a write operation fails, preventing incorrect or unconfirmed values from remaining in the states.
-- (@webbummler) Improve validation of numeric settings and values to prevent invalid configurations.
-- (@webbummler) Fix VIS weekly-program display and heating indicators; add storage-heater support to VIS widgets.
+- (@webbummler) Improve state-write error handling and restore device values after failed writes.
+- (@webbummler) Improve initialization recovery and ensure API requests resume after MAC changes, even when identity registration fails.
+- (@webbummler) Validate IP addresses and hostnames consistently; reject ports and unsupported syntax.
+- (@webbummler) Strengthen numeric validation and fix UTF-8 decoding of streamed API responses.
+- (@webbummler) Reuse shared mode and weekly-program values; reorganize integration tests.
+- (@webbummler) Test and document local date/time formats, including DST behavior.
+- (@webbummler) Fix VIS weekly-program and heating displays; add storage-heater support.
 - (@webbummler) Update project dependencies.
 
 ### 0.5.0
