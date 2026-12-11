@@ -1,6 +1,6 @@
 import * as assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { formatTimestamp, isValidNumber, parseLocalDateTime } from "./utils";
+import { isValidNumber } from "./utils";
 
 describe("isValidNumber", () => {
 	it("accepts finite integers and fractional numbers by default", () => {
