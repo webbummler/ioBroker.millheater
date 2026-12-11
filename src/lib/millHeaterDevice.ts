@@ -654,9 +654,7 @@ export class MillHeaterDevice {
 		const stateId = `${this.deviceId}.${id}`;
 		this.adapter.setStateChanged(stateId, value, true, error => {
 			if (error) {
-				this.adapter.log.warn(
-					`Failed to update state ${stateId}: ${sanitizeLogMessage(error.message)}`,
-				);
+				this.adapter.log.warn(`Failed to update state ${stateId}: ${sanitizeLogMessage(error.message)}`);
 			}
 		});
 	}
