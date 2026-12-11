@@ -58,7 +58,7 @@ The adapter currently supports Millheat heater generation 3.
 
 ## Configuration
 
-Configure the Mill devices in the adapter's device list. Enter the IP address or hostname for each device. If necessary, append a port with a colon (for example, `mill-heater.local:8080`). Up to 84 devices can be managed by one adapter instance.
+Configure the Mill devices in the adapter's device list. Enter the IP address or hostname for each device. Up to 84 devices can be managed by one adapter instance.
 
 Use a fixed IP address, a DHCP reservation or a hostname that reliably resolves to the heater. The MAC address is used to identify the physical device independently of its network address. If the IP address changes, update the address in the adapter configuration; the adapter can then recognise the device by its MAC address.
 
@@ -67,7 +67,7 @@ Use a fixed IP address, a DHCP reservation or a hostname that reliably resolves 
 | Admin setting | Description | Default |
 | --- | --- | ---: |
 | Name | Optional name used to identify the device in ioBroker | — |
-| IP address or hostname (optional port) | Network address used to communicate with the Mill device | — |
+| IP address or hostname | Network address used to communicate with the Mill device | — |
 | Poll when device is switched off | Continue polling while the device is switched off | Enabled |
 | HTTP timeout | Maximum time to wait for a local API response, in seconds | 5 |
 | Polling interval 1 | Fast polling interval for frequently changing values, in seconds | 30 |
@@ -149,7 +149,7 @@ Temperature presets, the weekly program and one-time timers are described with t
 
 ## Device identification
 
-The adapter uses the MAC address to identify each physical Mill device. The IP address or hostname, optionally including a port, is used to communicate with the device; it is not its identity.
+The adapter uses the MAC address to identify each physical Mill device. The IP address or hostname, is used to communicate with the device; it is not its identity.
 
 - The same MAC address identifies the same physical device, even if its configured IP address changes.
 - A different MAC address at a configured address is treated as a different device.
@@ -257,7 +257,7 @@ The instance-level state `millheater.0.info.connection` is `true` when at least 
 | --- | --- |
 | `connection` | Connection to the heater's local API; independent of whether the heater is switched on |
 | `deviceType` | Detected type: `Convection`, `Oil`, `Panel`, `Storage`, `Unknown` or `Wi-Fi Socket` |
-| `host` | Configured IP address or hostname, optionally including a port |
+| `host` | Configured IP address or hostname |
 | `name` | Name configured for this device in the adapter |
 
 ### One-time timers – `settings.non_repeatable_timers`
@@ -460,6 +460,7 @@ The availability of individual functions depends on the heater type and firmware
 
 ## Changelog
 ### **WORK IN PROGRESS**
+- (@webbummler) Validate configured IP addresses and hostnames consistently in the Admin interface and backend; reject ports, URL schemes and unsupported host syntax.
 - (@webbummler) Restructure integration tests into focused test cases and logical groups for improved readability and maintainability.
 - (@webbummler) Improve device initialization recovery: retry unexpected setup failures and ensure API requests resume after MAC address changes, even when setup fails.
 - (@webbummler) Fix UTF-8 decoding of streamed API responses when multi-byte characters are split across chunks.
