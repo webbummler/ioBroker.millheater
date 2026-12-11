@@ -1,6 +1,9 @@
 import * as assert from "node:assert/strict";
-import * as http from "node:http";
+import { createRequire } from "node:module";
+import type { ClientRequestArgs } from "node:http";
 import * as net from "node:net";
+
+const http = createRequire(__filename)("node:http") as typeof import("node:http");
 import {
 	classifyTimezoneOffset,
 	MillHeaterDevice,
@@ -51,7 +54,6 @@ interface TimezoneInternals {
 	updateFirmwareVersion: (version: string | undefined) => void;
 	getTimezoneOffset: () => Promise<void>;
 	setTimezoneOffset: (value: number) => Promise<void>;
-	apiAgent: http.Agent | undefined;
 }
 
 /**
@@ -173,11 +175,14 @@ describe("MillHeaterDevice timezone offset", () => {
 		});
 		await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
 		const port = (server.address() as net.AddressInfo).port;
-		class LocalTestAgent extends http.Agent {
-			public override createConnection(_options: http.ClientRequestArgs): net.Socket {
-				return net.connect({ host: "127.0.0.1", port });
-			}
-		}
+		const globalAgent = http.globalAgent;
+		const originalCreateConnection = globalAgent.createConnection;
+		const sockets: net.Socket[] = [];
+		globalAgent.createConnection = (_options: ClientRequestArgs): net.Socket => {
+			const socket = net.connect({ host: "127.0.0.1", port });
+			sockets.push(socket);
+			return socket;
+		};
 
 		const logs = { debug: [] as string[], info: [] as string[], warn: [] as string[], error: [] as string[] };
 		const states: Array<[string, ioBroker.StateValue]> = [];
@@ -207,7 +212,6 @@ describe("MillHeaterDevice timezone offset", () => {
 		const internals = device as unknown as TimezoneInternals;
 		internals.deviceId = "aabbccddeeff";
 		internals.isObjectsCreated = true;
-		internals.apiAgent = new LocalTestAgent();
 		internals.updateFirmwareVersion("0x260422");
 		return {
 			internals,
@@ -215,7 +219,10 @@ describe("MillHeaterDevice timezone offset", () => {
 			logs,
 			states,
 			close: async () => {
-				internals.apiAgent?.destroy();
+				globalAgent.createConnection = originalCreateConnection;
+				for (const socket of sockets) {
+					socket.destroy();
+				}
 				await new Promise<void>(resolve => server.close(() => resolve()));
 			},
 		};
