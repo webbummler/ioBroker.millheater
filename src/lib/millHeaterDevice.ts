@@ -585,6 +585,11 @@ export class MillHeaterDevice {
 						} finally {
 							this.setStateChanged("settings.vacation_mode.reset", false);
 						}
+					} else {
+						if (state.val !== false) {
+							this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a boolean.`);
+						}
+						this.setStateChanged(id, false);
 					}
 					break;
 				case "settings.vacation_mode.period":
@@ -626,6 +631,11 @@ export class MillHeaterDevice {
 						} finally {
 							this.setStateChanged("system.reboot", false);
 						}
+					} else {
+						if (state.val !== false) {
+							this.adapter.log.warn(`Invalid value for ${this.getStateId(id)}: expected a boolean.`);
+						}
+						this.setStateChanged(id, false);
 					}
 					break;
 				case "system.timezone_offset":
@@ -673,75 +683,92 @@ export class MillHeaterDevice {
 	 * @param id - State ID relative to the device root.
 	 */
 	private async restoreRejectedWrite(id: string): Promise<void> {
-		switch (id) {
-			case "control-status.operation_mode":
-			case "control-status.set_temperature":
-				await this.getControlStatus();
-				return;
-			case "settings.additional_mode":
-				await this.getAdditionalMode();
-				return;
-			case "settings.child_lock":
-				await this.getChildLock();
-				return;
-			case "settings.commercial_lock":
-				await this.getCommercialLock();
-				return;
-			case "settings.controller_type":
-				await this.getControllerType();
-				return;
-			case "settings.heating_level_percentage":
-				await this.getHeatingLevelPercentage();
-				return;
-			case "settings.limited_heating_power":
-				await this.getLimitedHeatingPower();
-				return;
-			case "settings.non_repeatable_timers.timers":
-				await this.getNonRepeatableTimers();
-				return;
-			case "settings.predictive_heating_type":
-				await this.getPredictiveHeatingType();
-				return;
-			case "settings.temperature_calibration_offset":
-				await this.getTemperatureCalibrationOffset();
-				return;
-			case "settings.temperature.comfort":
-				await this.getTemperaturePreset("comfort");
-				return;
-			case "settings.temperature.sleep":
-				await this.getTemperaturePreset("sleep");
-				return;
-			case "settings.temperature.away":
-				await this.getTemperaturePreset("away");
-				return;
-			case "settings.vacation_mode.period":
-				await this.getVacationMode();
-				return;
-			case "settings.weekly_program.timers":
-				await this.getWeeklyProgram();
-				return;
-			case "system.cloud_communication":
-				await this.getCloudCommunication();
-				return;
-			case "system.timezone_offset":
-				await this.getTimezoneOffset();
-				return;
-			case "status.custom_name": {
-				const status = await this.getStatus();
-				if (status) {
-					this.writeStatus(status);
+		if (this.isUnloading || this.isDisabled || this.apiRequestsPaused) {
+			return;
+		}
+
+		try {
+			switch (id) {
+				case "control-status.operation_mode":
+				case "control-status.set_temperature":
+					await this.getControlStatus();
+					return;
+				case "settings.additional_mode":
+					await this.getAdditionalMode();
+					return;
+				case "settings.child_lock":
+					await this.getChildLock();
+					return;
+				case "settings.commercial_lock":
+					await this.getCommercialLock();
+					return;
+				case "settings.controller_type":
+					await this.getControllerType();
+					return;
+				case "settings.heating_level_percentage":
+					await this.getHeatingLevelPercentage();
+					return;
+				case "settings.limited_heating_power":
+					await this.getLimitedHeatingPower();
+					return;
+				case "settings.non_repeatable_timers.timers":
+					await this.getNonRepeatableTimers();
+					return;
+				case "settings.predictive_heating_type":
+					await this.getPredictiveHeatingType();
+					return;
+				case "settings.temperature_calibration_offset":
+					await this.getTemperatureCalibrationOffset();
+					return;
+				case "settings.temperature.comfort":
+					await this.getTemperaturePreset("comfort");
+					return;
+				case "settings.temperature.sleep":
+					await this.getTemperaturePreset("sleep");
+					return;
+				case "settings.temperature.away":
+					await this.getTemperaturePreset("away");
+					return;
+				case "settings.vacation_mode.period":
+					await this.getVacationMode();
+					return;
+				case "settings.weekly_program.timers":
+					await this.getWeeklyProgram();
+					return;
+				case "system.cloud_communication":
+					await this.getCloudCommunication();
+					return;
+				case "system.timezone_offset":
+					await this.getTimezoneOffset();
+					if (this.timezoneOffsetSupport !== TimezoneOffsetSupport.Supported) {
+						this.setStateChanged(id, null);
+					}
+					return;
+				case "status.custom_name": {
+					const status = await this.getStatus();
+					if (status) {
+						this.writeStatus(status);
+					}
+					return;
 				}
-				return;
+				case "settings.vacation_mode.reset":
+				case "system.reboot":
+					this.setStateChanged(id, false);
+					return;
+				default:
+					if (id.startsWith("settings.open_window.")) {
+						await this.getOpenWindow();
+					} else if (id.startsWith("settings.pid_parameters.")) {
+						await this.getPidParameters();
+					}
 			}
-			default:
-				if (id.startsWith("settings.open_window.")) {
-					await this.getOpenWindow();
-				} else if (id.startsWith("settings.pid_parameters.")) {
-					await this.getPidParameters();
-				}
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			this.adapter.log.warn(
+				`Could not restore rejected state ${this.getStateId(id)}: ${sanitizeLogMessage(message)}`,
+			);
 		}
 	}
-
 	private getStateId(id: string): string {
 		if (!this.deviceId) {
 			throw new Error("Cannot access a device state before the device has been identified.");
