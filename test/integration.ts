@@ -3651,9 +3651,9 @@ tests.integration(path.join(__dirname, ".."), {
 			after(async () => closeTestServer(server));
 
 			it("cancels API requests waiting for the mutex during shutdown", async function (this: Mocha.Context) {
-				this.timeout(10000);
+				this.timeout(30000);
 				const harness = getTestHarness(getHarness);
-				await mock.waitForRequest("GET", "/control-status");
+				await waitForPollingRequests(mock, "/control-status", 4);
 				const postCount = mock.countRequests("POST", "/set-temperature");
 				await harness.states.setStateAsync(deviceState(MAC_A, "control-status.set_temperature"), {
 					val: 23,
