@@ -3,7 +3,6 @@
     "Add one entry for each Mill device. Enter its IP address or hostname. The adapter automatically detects the MAC address and uses it as the device ID.<br>If \"Poll when device is switched off\" is unchecked, polling stops as soon as the adapter detects that the device is switched off. A subsequent switch-on performed outside ioBroker will not be detected. Polling resumes only after an adapter restart or when the device is switched on through ioBroker.": "Добавьте отдельную запись для каждого устройства Mill. Укажите его IP-адрес или имя хоста. Адаптер автоматически определяет MAC-адрес и использует его в качестве идентификатора устройства.<br>Если флажок «Опрос даже при выключенном устройстве» снят, опрос прекращается, как только адаптер обнаружит, что устройство выключено. Последующее включение устройства вне ioBroker не будет обнаружено. Опрос возобновится только после перезапуска адаптера или включения устройства через ioBroker.",
     "Name": "Имя",
     "IP address or hostname": "IP-адрес или имя хоста",
-    "A valid IP address or hostname (without spaces or http://) is required.": "Укажите действительный IP-адрес или имя хоста (без пробелов и без http://).",
     "Poll when device is switched off": "Опрос даже при выключенном устройстве",
     "HTTP timeout": "Тайм-аут HTTP",
     "Maximum wait time for a response from the local Mill API.": "Максимальное время ожидания ответа от локального API Mill.",
@@ -14,5 +13,6 @@
     "Polling interval 1 must be between ${data.apiTimeout + 1} and 3600 seconds.": "Интервал опроса 1 должен составлять от ${data.apiTimeout + 1} до 3600 секунд.",
     "Polling interval 2": "Интервал опроса 2",
     "Interval for the second, longer-term (slow) polling in seconds. Must be at least polling interval 1 (${data.pollInterval1}) + HTTP timeout (${data.apiTimeout}).": "Интервал второго, более редкого опроса в секундах. Он должен быть не меньше интервала опроса 1 (${data.pollInterval1}) + тайм-аута HTTP (${data.apiTimeout}).",
-    "Polling interval 2 must be between ${data.pollInterval1 + data.apiTimeout} and 86400 seconds.": "Интервал опроса 2 должен составлять от ${data.pollInterval1 + data.apiTimeout} до 86400 секунд."
+    "Polling interval 2 must be between ${data.pollInterval1 + data.apiTimeout} and 86400 seconds.": "Интервал опроса 2 должен составлять от ${data.pollInterval1 + data.apiTimeout} до 86400 секунд.",
+    "A valid IP address or hostname, optionally followed by a port from 1 to 65535, is required.": "Требуется действительный IP-адрес или имя хоста, при необходимости с портом от 1 до 65535."
 }
