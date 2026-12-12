@@ -3,7 +3,6 @@
     "Add one entry for each Mill device. Enter its IP address or hostname. The adapter automatically detects the MAC address and uses it as the device ID.<br>If \"Poll when device is switched off\" is unchecked, polling stops as soon as the adapter detects that the device is switched off. A subsequent switch-on performed outside ioBroker will not be detected. Polling resumes only after an adapter restart or when the device is switched on through ioBroker.": "Add one entry for each Mill device. Enter its IP address or hostname. The adapter automatically detects the MAC address and uses it as the device ID.<br>If \"Poll when device is switched off\" is unchecked, polling stops as soon as the adapter detects that the device is switched off. A subsequent switch-on performed outside ioBroker will not be detected. Polling resumes only after an adapter restart or when the device is switched on through ioBroker.",
     "Name": "Name",
     "IP address or hostname": "IP address or hostname",
-    "A valid IP address or hostname (without spaces or http://) is required.": "A valid IP address or hostname (without spaces or http://) is required.",
     "Poll when device is switched off": "Poll when device is switched off",
     "HTTP timeout": "HTTP timeout",
     "Maximum wait time for a response from the local Mill API.": "Maximum wait time for a response from the local Mill API.",
