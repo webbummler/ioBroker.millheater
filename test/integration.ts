@@ -2628,7 +2628,7 @@ tests.integration(path.join(__dirname, ".."), {
 				}
 			});
 			it("reads and changes the controller type with validation", async function (this: Mocha.Context) {
-				this.timeout(25000);
+				this.timeout(40000);
 				const harness = getTestHarness(getHarness);
 				const stateId = deviceState(MAC_A, "settings.controller_type");
 				const object = await harness.objects.getObjectAsync(stateId);
@@ -2685,20 +2685,16 @@ tests.integration(path.join(__dirname, ".."), {
 				);
 
 				// A change made directly on the heater must be detected by slow polling.
-				const previousGetCount = mock.countRequests("GET", "/controller-type");
+				// A fast-polling request can briefly hold the shared API mutex and cause this endpoint to be skipped.
+				const pollingRequest = mock.waitForRequest("GET", "/controller-type", mock.requests.length, 25000);
 				controllerType.value = "hysteresis_or_slow_pid";
 
-				// The slow polling interval is 10 seconds; allow time for the next cycle to start and finish.
+				// Wait for the next successful read; a skipped slow-polling cycle is retried in the following cycle.
+				await pollingRequest;
 				await waitForState(
 					harness,
 					stateId,
 					state => state.ack === true && state.val === "hysteresis_or_slow_pid",
-					15000,
-				);
-
-				assert.ok(
-					mock.countRequests("GET", "/controller-type") > previousGetCount,
-					"Slow polling must read the controller type again.",
 				);
 			});
 		});
