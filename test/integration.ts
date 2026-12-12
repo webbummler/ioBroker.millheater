@@ -3857,7 +3857,13 @@ tests.integration(path.join(__dirname, ".."), {
 					state => state.ack === true && state.val === "Control individually",
 				);
 
-				const [firstControlStatus] = await waitForPollingRequests(mock, "/control-status", 2, 1, controlStatusCount);
+				const [firstControlStatus] = await waitForPollingRequests(
+					mock,
+					"/control-status",
+					2,
+					1,
+					controlStatusCount,
+				);
 				const [firstOilPower] = await waitForPollingRequests(mock, "/oil-heater-power", 2, 1, oilPowerCount);
 				const firstOilPowerIndex = mock.requests.indexOf(firstOilPower);
 				await waitForPollingRequests(mock, "/oil-heater-power", 2, 1, firstOilPowerIndex + 1);
@@ -4882,8 +4888,7 @@ tests.integration(path.join(__dirname, ".."), {
 
 				// An invalid write intentionally remains unacknowledged. Refresh from the API
 				// before taking the previous value for this independent failed-write test.
-				const refreshPromise = mock.waitForRequest("GET", "/timezone-offset", mock.requests.length);
-				await refreshPromise;
+				await waitForPollingRequests(mock, "/timezone-offset", 3);
 				await waitForState(harness, stateId, state => state.ack === true && state.val === 65);
 
 				const previousState = await harness.states.getStateAsync(stateId);
