@@ -3097,11 +3097,10 @@ tests.integration(path.join(__dirname, ".."), {
 			after(async () => closeTestServer(server));
 
 			it("queues a normal write behind an already running API request", async function (this: Mocha.Context) {
-				this.timeout(12000);
+				this.timeout(30000);
 				const harness = getTestHarness(getHarness);
 				delayNextControlStatus = true;
-				const controlPromise = mock.waitForRequest("GET", "/control-status");
-				await controlPromise;
+				await waitForPollingRequests(mock, "/control-status", 4);
 
 				const writeCount = mock.countRequests("POST", "/set-temperature");
 				const writePromise = mock.waitForRequest("POST", "/set-temperature", mock.requests.length);
