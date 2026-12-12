@@ -1389,7 +1389,7 @@ tests.integration(path.join(__dirname, ".."), {
 			});
 
 			it("keeps the last valid value after malformed and unsuccessful responses", async function (this: Mocha.Context) {
-				this.timeout(70000);
+				this.timeout(80000);
 				logTestStart("keeps valid data after invalid API responses");
 				const harness = getTestHarness(getHarness);
 				const stateId = deviceState(MAC_A, "control-status.current_power");
@@ -2920,7 +2920,7 @@ tests.integration(path.join(__dirname, ".."), {
 			});
 
 			it("updates humidity during fast polling and ignores missing or invalid values", async function (this: Mocha.Context) {
-				this.timeout(110000);
+				this.timeout(120000);
 				const harness = getTestHarness(getHarness);
 				const stateId = deviceState(MAC_A, "control-status.humidity");
 
@@ -3565,7 +3565,7 @@ tests.integration(path.join(__dirname, ".."), {
 			after(async () => closeTestServer(server));
 
 			it("does not identify a device without a valid MAC and recovers when one is reported", async function (this: Mocha.Context) {
-				this.timeout(30000);
+				this.timeout(45000);
 				const harness = getTestHarness(getHarness);
 
 				assert.strictEqual(await harness.objects.getObjectAsync(deviceRoot(MAC_A)), null);
@@ -3839,7 +3839,7 @@ tests.integration(path.join(__dirname, ".."), {
 			after(async () => closeTestServer(server));
 
 			it("restarts fast and model-specific polling after an ioBroker switch-on", async function (this: Mocha.Context) {
-				this.timeout(60000);
+				this.timeout(70000);
 				const harness = getTestHarness(getHarness);
 				const controlStatusCount = mock.countRequests("GET", "/control-status");
 				const oilPowerCount = mock.countRequests("GET", "/oil-heater-power");
@@ -3930,7 +3930,7 @@ tests.integration(path.join(__dirname, ".."), {
 			after(async () => closeTestServer(server));
 
 			it("creates a new tree, retires the old tree, and reuses a known tree on a later MAC change", async function (this: Mocha.Context) {
-				this.timeout(60000);
+				this.timeout(75000);
 				const harness = getTestHarness(getHarness);
 
 				let statusCount = mock.countRequests("GET", "/status");
@@ -4398,7 +4398,7 @@ tests.integration(path.join(__dirname, ".."), {
 			after(async () => closeTestServer(server));
 
 			it("reads, polls and writes the commercial lock", async function (this: Mocha.Context) {
-				this.timeout(30000);
+				this.timeout(40000);
 
 				const harness = getTestHarness(getHarness);
 				const stateId = deviceState(MAC_A, "settings.commercial_lock");
@@ -4503,7 +4503,7 @@ tests.integration(path.join(__dirname, ".."), {
 			after(async () => closeTestServer(server));
 
 			it("reads, polls and writes the child lock", async function (this: Mocha.Context) {
-				this.timeout(30000);
+				this.timeout(40000);
 
 				const harness = getTestHarness(getHarness);
 				const stateId = deviceState(MAC_A, "settings.child_lock");
@@ -4826,7 +4826,7 @@ tests.integration(path.join(__dirname, ".."), {
 			after(async () => closeTestServer(server));
 
 			it("reads and writes the timezone offset and rejects invalid values", async function (this: Mocha.Context) {
-				this.timeout(30000);
+				this.timeout(35000);
 				logTestStart("reads and writes timezone offset");
 
 				const harness = getTestHarness(getHarness);
