@@ -118,6 +118,38 @@ describe("MillHeaterDevice last thermostat mode", () => {
 	});
 });
 
+interface ReachabilityInternals {
+	deviceId: string | undefined;
+	updateApiConnectionState: (connected: boolean, path?: string, error?: Error) => void;
+}
+
+describe("MillHeaterDevice reachability state", () => {
+	it("writes the legacy reachable state only after the official unreachable state", () => {
+		const states: Array<[string, ioBroker.StateValue]> = [];
+		const adapter = {
+			log: { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined },
+			setStateChanged: (id: string, value: ioBroker.StateValue) => states.push([id, value]),
+		} as unknown as ioBroker.Adapter;
+		const callbacks = { onConnectionChanged: () => undefined } as unknown as MillHeaterDeviceCallbacks;
+		const device = new MillHeaterDevice(adapter, { host: "192.168.1.2" }, callbacks, 5, 10, 60);
+		const internals = device as unknown as ReachabilityInternals;
+		internals.deviceId = "aabbccddeeff";
+
+		internals.updateApiConnectionState(false);
+		assert.deepEqual(states, [
+			["aabbccddeeff.info.unreachable", true],
+			["aabbccddeeff.info.connection", false],
+		]);
+
+		states.length = 0;
+		internals.updateApiConnectionState(true);
+		assert.deepEqual(states, [
+			["aabbccddeeff.info.unreachable", false],
+			["aabbccddeeff.info.connection", true],
+		]);
+	});
+});
+
 describe("MillHeaterDevice timezone offset", () => {
 	it("classifies the answers of GET /timezone-offset", () => {
 		assert.equal(
