@@ -74,8 +74,7 @@ export function isLocalMillAddress(address: string): boolean {
 		first === 10 ||
 		(first === 172 && second >= 16 && second <= 31) ||
 		(first === 192 && second === 168) ||
-		(first === 169 && second === 254) ||
-		(first === 100 && second >= 64 && second <= 127)
+		(first === 169 && second === 254)
 	);
 }
 
