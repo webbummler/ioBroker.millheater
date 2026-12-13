@@ -17,6 +17,27 @@ export const MAX_MDNS_CANDIDATES = 48;
 export const MAX_MDNS_VERIFICATIONS = 12;
 const MAX_STATUS_RESPONSE_SIZE = 64 * 1024;
 
+/**
+ * Normalizes an adapter host for duplicate checks.
+ *
+ * The Mill API uses port 80 by default, so an address with an explicit :80
+ * suffix must be treated as the same endpoint as the address without a port.
+ *
+ * @param host - Validated or configured host value.
+ * @returns Lowercase host key with the effective port included.
+ */
+function normalizeMillHost(host: string): string {
+	const normalized = host.trim().toLowerCase();
+	if (!isValidDeviceHost(normalized)) {
+		return normalized;
+	}
+	const separator = normalized.lastIndexOf(":");
+	if (separator > 0) {
+		return `${normalized.slice(0, separator)}:${normalized.slice(separator + 1)}`;
+	}
+	return `${normalized}:80`;
+}
+
 type BonjourInstance = InstanceType<typeof Bonjour>;
 type BonjourBrowser = ReturnType<BonjourInstance["find"]>;
 type BonjourFactory = (onError: (error: Error) => void) => BonjourInstance;
@@ -435,7 +456,7 @@ export async function verifyAndMergeMillDevices(
 		if (row && typeof row === "object") {
 			const host = (row as Record<string, unknown>).host;
 			if (typeof host === "string") {
-				configuredHosts.add(host.trim().toLowerCase());
+				configuredHosts.add(normalizeMillHost(host));
 			}
 		}
 	}
@@ -453,7 +474,7 @@ export async function verifyAndMergeMillDevices(
 		while (nextCandidate < candidates.length && devices.length < maxDevices && !signal?.aborted) {
 			const candidate = candidates[nextCandidate++];
 			const host = getMillDiscoveredHost(candidate);
-			const hostKey = host.toLowerCase();
+			const hostKey = normalizeMillHost(host);
 
 			if (configuredHosts.has(hostKey) || knownMacs.has(candidate.macAddress)) {
 				continue;
