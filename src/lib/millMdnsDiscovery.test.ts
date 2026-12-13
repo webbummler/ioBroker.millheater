@@ -17,6 +17,16 @@ import {
 const EXPECTED_MAC = "aabbccddeeff";
 type TestBrowser = EventEmitter & { stop(): void };
 
+const ioPackageConfig = JSON.parse(
+	fs.readFileSync(path.join(__dirname, "../../io-package.json"), "utf8"),
+) as {
+	instanceObjects: Array<{
+		_id: string;
+		type: string;
+		common: { role: string; type: string; read: boolean; write: boolean; def: boolean };
+	}>;
+};
+
 const adminConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../admin/jsonConfig.json"), "utf8")) as {
 	items: {
 		discoverDevices: { type: string; command: string; useNative: boolean; jsonData: string };
@@ -63,6 +73,14 @@ describe("Admin discovery configuration", () => {
 		assert.ok(adminConfig.items.devices.hidden.includes("_states.discoveryRunning"));
 		assert.equal(adminConfig.items.discoveryRunningInfo.dependsOnStates.discoveryRunning, ".info.discoveryRunning");
 		assert.ok(adminConfig.items.discoveryRunningInfo.text.includes("temporarily hidden"));
+
+		const discoveryState = ioPackageConfig.instanceObjects.find(obj => obj._id === "info.discoveryRunning");
+		assert.ok(discoveryState);
+		assert.equal(discoveryState.type, "state");
+		assert.equal(discoveryState.common.role, "indicator.working");
+		assert.equal(discoveryState.common.read, true);
+		assert.equal(discoveryState.common.write, false);
+		assert.equal(discoveryState.common.def, false);
 	});
 });
 
