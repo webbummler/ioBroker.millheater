@@ -259,7 +259,8 @@ class Millheater extends utils.Adapter {
 			await this.setState(unreachableId, unreachable, true);
 		}
 
-		// Always derive the legacy state from the new state, even for historical trees.
+		// For current trees, the legacy state is derived from info.unreachable.
+		// Historical trees without that state retain only the legacy compatibility value until normal setup recreates them.
 		await this.setState(`${deviceId}.info.connection`, !unreachable, true);
 	}
 
@@ -341,8 +342,8 @@ class Millheater extends utils.Adapter {
 			// Also reactivate an existing tree when its MAC address returns.
 			// Replace statusStates so only the official offline state remains configured.
 			const existingDeviceObject = await this.getObjectAsync(deviceId);
-			if (!existingDeviceObject) {
-				throw new Error(`Device object ${deviceId} disappeared during initialization.`);
+				if (!existingDeviceObject || existingDeviceObject.type !== "device") {
+				throw new Error(`Device object ${deviceId} is missing or is not a device during initialization.`);
 			}
 			await this.setObject(deviceId, {
 				...existingDeviceObject,
