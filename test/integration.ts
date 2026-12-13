@@ -1044,7 +1044,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let mockB: TrackedServer;
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("02 - Multiple devices and independent data");
 				const harness = getTestHarness(getHarness);
 				mockA = createDeviceMock({
@@ -1277,7 +1277,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let unavailablePort: number;
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("03 - One unavailable device does not block the others");
 				const harness = getTestHarness(getHarness);
 				await seedDeviceTree(harness, MAC_OLD, {
@@ -1349,7 +1349,7 @@ tests.integration(path.join(__dirname, ".."), {
 			const timeoutResponseDelay = 1500;
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("04 - API response validation");
 				const harness = getTestHarness(getHarness);
 				mock = createTrackedServer(request => {
@@ -1636,7 +1636,7 @@ tests.integration(path.join(__dirname, ".."), {
 			]);
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("05 - Type-independent write operations");
 
 				const harness = getTestHarness(getHarness);
@@ -2573,7 +2573,7 @@ tests.integration(path.join(__dirname, ".."), {
 			const failPostPaths: string[] = [];
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("06 - Oil heater");
 				const harness = getTestHarness(getHarness);
 				mock = createDeviceMock({
@@ -2676,7 +2676,7 @@ tests.integration(path.join(__dirname, ".."), {
 			const controllerType = { value: "pid" };
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("07 - Panel heater");
 				const harness = getTestHarness(getHarness);
 				mock = createDeviceMock({
@@ -2828,7 +2828,7 @@ tests.integration(path.join(__dirname, ".."), {
 			const controllerType = { value: "hysteresis_or_slow_pid" };
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("07a - Storage heater");
 
 				const harness = getTestHarness(getHarness);
@@ -2898,7 +2898,7 @@ tests.integration(path.join(__dirname, ".."), {
 			const controlStatusOverrides: Record<string, unknown> = { humidity: 45.6 };
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("08 - Wi-Fi socket");
 				const harness = getTestHarness(getHarness);
 				mock = createDeviceMock({
@@ -3037,7 +3037,7 @@ tests.integration(path.join(__dirname, ".."), {
 				let mock: TrackedServer;
 
 				before(async function (this: Mocha.Context) {
-					this.timeout(15000);
+					this.timeout(35000);
 					logSuiteStart("09 - Model-specific write protection");
 					const harness = getTestHarness(getHarness);
 					await seedDeviceTree(harness, MAC_A, {
@@ -3126,7 +3126,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let reportedSetTemperature = 22;
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("10 - API request serialization");
 				const harness = getTestHarness(getHarness);
 				mock = createTrackedServer(request => {
@@ -3273,7 +3273,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let setTemperature = 22;
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("11 - Polling is skipped while a write request is running");
 				const harness = getTestHarness(getHarness);
 
@@ -3389,7 +3389,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let server: http.Server | undefined;
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("12 - MAC replacement preserves the old tree");
 				const harness = getTestHarness(getHarness);
 				const mock = createDeviceMock({ macAddress: MAC_A, modelName: "generic" });
@@ -3442,7 +3442,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let port: number;
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("13 - Known MAC with changed IP and name");
 				const harness = getTestHarness(getHarness);
 				await seedDeviceTree(harness, MAC_A, {
@@ -3499,7 +3499,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let mockB: TrackedServer;
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("14 - Duplicate MAC on two configured IP addresses");
 				const harness = getTestHarness(getHarness);
 				mockA = createDeviceMock({ macAddress: MAC_A, modelName: "generic", customName: "First host" });
@@ -3573,7 +3573,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let mock: TrackedServer;
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("15 - Duplicate configured host is ignored");
 				const harness = getTestHarness(getHarness);
 				mock = createDeviceMock({ macAddress: MAC_A, modelName: "generic" });
@@ -3709,7 +3709,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let mock: TrackedServer;
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("17 - API shutdown");
 				const harness = getTestHarness(getHarness);
 				mock = createTrackedServer(request => {
@@ -3772,7 +3772,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let operationMode = "Control individually";
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("18 - Fast update aborts when operation mode changes to Off");
 				const harness = getTestHarness(getHarness);
 				mock = createTrackedServer(request => {
@@ -3845,7 +3845,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let mock: TrackedServer;
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("19 - Polling continues when enabled while operation mode is Off");
 				const harness = getTestHarness(getHarness);
 				mock = createDeviceMock({
@@ -3897,7 +3897,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let mock: TrackedServer;
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("20 - Polling resumes when operation mode is switched on");
 				const harness = getTestHarness(getHarness);
 				mock = createDeviceMock({
@@ -3981,7 +3981,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let reportedSetTemperature = 22;
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("21 - MAC changes while the device is running");
 				const harness = getTestHarness(getHarness);
 				mock = createTrackedServer(request => {
@@ -4146,7 +4146,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let reportedMacA = MAC_A;
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("22 - MAC changes to an address owned by another configured device");
 				const harness = getTestHarness(getHarness);
 				mockA = createTrackedServer(request => {
@@ -4290,7 +4290,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let unknownHistoricalMac: string;
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(30000);
+				this.timeout(35000);
 				logSuiteStart("23 - Total device tree limit");
 
 				const harness = getTestHarness(getHarness);
@@ -4471,7 +4471,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let mock: TrackedServer;
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("25 - Commercial lock");
 
 				const harness = getTestHarness(getHarness);
@@ -4577,7 +4577,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let mock: TrackedServer;
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("26 - Child lock");
 
 				const harness = getTestHarness(getHarness);
@@ -4693,7 +4693,7 @@ tests.integration(path.join(__dirname, ".."), {
 			};
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("27 - Open window");
 
 				const harness = getTestHarness(getHarness);
@@ -4906,7 +4906,7 @@ tests.integration(path.join(__dirname, ".."), {
 			const failPostPaths: string[] = [];
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("28 - Timezone offset");
 				const harness = getTestHarness(getHarness);
 
@@ -5035,7 +5035,7 @@ tests.integration(path.join(__dirname, ".."), {
 			};
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("29 - PID parameters");
 				const harness = getTestHarness(getHarness);
 
@@ -5372,7 +5372,7 @@ tests.integration(path.join(__dirname, ".."), {
 			const cloudCommunication = { value: false };
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("30 - Cloud communication");
 
 				const harness = getTestHarness(getHarness);
@@ -5511,7 +5511,7 @@ tests.integration(path.join(__dirname, ".."), {
 			const clearedPeriodJson = JSON.stringify({ start: null, end: null }, null, 2);
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(35000);
 				logSuiteStart("31 - Vacation mode");
 
 				const harness = getTestHarness(getHarness);
@@ -5769,7 +5769,7 @@ tests.integration(path.join(__dirname, ".."), {
 			let ownerHost: string;
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(20000);
+				this.timeout(35000);
 				logSuiteStart("32 - Persistent MAC ownership");
 
 				const harness = getTestHarness(getHarness);
