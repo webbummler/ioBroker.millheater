@@ -63,7 +63,8 @@ export function getConfiguredMillDeviceMacAddresses(
 		const owners = [tree.host, tree.ownerHost]
 			.filter((host): host is string => typeof host === "string" && isValidDeviceHost(host.trim()))
 			.map(normalizeMillHost);
-		if (owners.some(host => configured.has(host))) {
+		// Trees without ownership metadata cannot be claimed safely by the adapter.
+		if (owners.length === 0 || owners.some(host => configured.has(host))) {
 			result.add(tree.id.toLowerCase());
 		}
 	}
