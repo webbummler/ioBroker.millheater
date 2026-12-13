@@ -1,270 +1,270 @@
 {
-    "common": {
-        "name": "millheater",
-        "version": "0.7.0",
-        "news": {
-            "0.7.0": {
-                "en": "(@webbummler) Add the official ioBroker `info.unreachable` state to each device and use it in the Device Manager and VIS widgets. Keep `info.connection` for backward compatibility.\n(@webbummler) Synchronize Admin translations, including host validation messages, across all supported languages.",
-                "de": "(@webbummler) Ergänzt den offiziellen ioBroker-Status `info.unreachable` für jedes Gerät und verwendet ihn im Device Manager und in den VIS-Widgets. `info.connection` bleibt aus Gründen der Abwärtskompatibilität erhalten.\n(@webbummler) Vereinheitlicht die Admin-Übersetzungen einschließlich der Host-Validierungsmeldungen in allen unterstützten Sprachen.",
-                "ru": "(@webbummler) Добавьте официальное состояние ioBroker `info.unreachable` для каждого устройства и используйте его в Device Manager и виджетах VIS. Сохраните `info.connection` для обратной совместимости.\n(@webbummler) Синхронизируйте переводы интерфейса Admin, включая сообщения проверки хостов, для всех поддерживаемых языков.",
-                "pt": "(@webbummler) Adicione o estado oficial do ioBroker `info.unreachable` a cada dispositivo e utilize-o no Device Manager e nos widgets VIS. Mantenha `info.connection` para garantir a compatibilidade com versões anteriores.\n(@webbummler) Sincronize as traduções da interface Admin, incluindo as mensagens de validação de host, em todos os idiomas suportados.",
-                "nl": "(@webbummler) Voeg de officiële ioBroker-status `info.unreachable` toe aan elk apparaat en gebruik deze in Device Manager en de VIS-widgets. Behoud `info.connection` voor achterwaartse compatibiliteit.\n(@webbummler) Synchroniseer de Admin-vertalingen, inclusief hostvalidatiemeldingen, voor alle ondersteunde talen.",
-                "fr": "(@webbummler) Ajoutez l'état officiel ioBroker `info.unreachable` à chaque appareil et utilisez-le dans Device Manager et les widgets VIS. Conservez `info.connection` pour assurer la rétrocompatibilité.\n(@webbummler) Synchronisez les traductions de l'interface Admin, y compris les messages de validation des hôtes, dans toutes les langues prises en charge.",
-                "it": "(@webbummler) Aggiunga lo stato ufficiale di ioBroker `info.unreachable` a ogni dispositivo e lo utilizzi in Device Manager e nei widget VIS. Mantenga `info.connection` per garantire la compatibilità con le versioni precedenti.\n(@webbummler) Sincronizzi le traduzioni dell'interfaccia Admin, inclusi i messaggi di convalida degli host, in tutte le lingue supportate.",
-                "es": "(@webbummler) Añada el estado oficial de ioBroker `info.unreachable` a cada dispositivo y utilícelo en Device Manager y en los widgets VIS. Conserve `info.connection` para garantizar la compatibilidad con versiones anteriores.\n(@webbummler) Sincronice las traducciones de la interfaz Admin, incluidos los mensajes de validación del host, en todos los idiomas compatibles.",
-                "pl": "(@webbummler) Dodaj oficjalny stan ioBroker `info.unreachable` do każdego urządzenia i używaj go w Device Manager oraz widżetach VIS. Zachowaj `info.connection` dla kompatybilności wstecznej.\n(@webbummler) Synchronizuj tłumaczenia interfejsu Admin, w tym komunikaty walidacji hostów, we wszystkich obsługiwanych językach.",
-                "uk": "(@webbummler) Додайте офіційний стан ioBroker `info.unreachable` для кожного пристрою та використовуйте його в Device Manager і віджетах VIS. Збережіть `info.connection` для зворотної сумісності.\n(@webbummler) Синхронізуйте переклади інтерфейсу Admin, включно з повідомленнями перевірки хостів, для всіх підтримуваних мов.",
-                "zh-cn": "(@webbummler) 为每台设备添加 ioBroker 官方状态 `info.unreachable`，并在 Device Manager 和 VIS 小部件中使用该状态。保留 `info.connection` 以确保向后兼容。\n(@webbummler) 同步 Admin 界面的翻译，包括所有支持语言中的主机验证消息。"
-            },
-            "0.6.0": {
-                "en": "(@webbummler) Restore device values after failed writes, including queue overflow.\n(@webbummler) Improve initialization and resume API requests after MAC changes.\n(@webbummler) Allow optional TCP ports and validate device addresses consistently.\n(@webbummler) Strengthen numeric validation and fix streamed UTF-8 responses.\n(@webbummler) Reuse shared mode and weekly-program values; improve integration tests and date/time handling.\n(@webbummler) Fix VIS displays and add storage-heater support.\n(@webbummler) Update project dependencies.",
-                "de": "(@webbummler) Stellt Gerätewerte nach fehlgeschlagenen Schreibvorgängen wieder her, auch bei voller Warteschlange.\n(@webbummler) Verbessert die Initialisierung und setzt API-Abfragen nach MAC-Änderungen fort.\n(@webbummler) Erlaubt optionale TCP-Ports und validiert Geräteadressen einheitlich.\n(@webbummler) Verschärft die Zahlenprüfung und korrigiert UTF-8 bei gestreamten API-Antworten.\n(@webbummler) Verwendet gemeinsame Modus- und Wochenprogrammwerte wieder und verbessert Integrationstests sowie Datums-/Uhrzeitformate.\n(@webbummler) Korrigiert VIS-Anzeigen und ergänzt Unterstützung für Speicherheizungen.\n(@webbummler) Aktualisiert Projektabhängigkeiten.",
-                "ru": "(@webbummler) Восстанавливает значения устройств после ошибок записи, включая переполнение очереди.\n(@webbummler) Улучшает инициализацию и возобновление API-запросов после изменения MAC-адреса.\n(@webbummler) Разрешает дополнительные TCP-порты и унифицирует проверку адресов устройств.\n(@webbummler) Усиливает проверку числовых значений и исправляет обработку потоковых ответов UTF-8.\n(@webbummler) Повторно использует общие значения режимов и недельной программы; улучшает интеграционные тесты и обработку даты и времени.\n(@webbummler) Исправляет отображение VIS и добавляет поддержку накопительных обогревателей.\n(@webbummler) Обновляет зависимости проекта.",
-                "pt": "(@webbummler) Restaura os valores dos dispositivos após falhas de escrita, incluindo filas cheias.\n(@webbummler) Melhora a inicialização e retoma as solicitações de API após alterações de MAC.\n(@webbummler) Permite portas TCP opcionais e valida os endereços dos dispositivos de forma consistente.\n(@webbummler) Reforça a validação numérica e corrige respostas UTF-8 em fluxo.\n(@webbummler) Reutiliza valores de modos e programas semanais; melhora os testes de integração e o tratamento de data e hora.\n(@webbummler) Corrige as visualizações VIS e adiciona suporte para aquecedores de acumulação.\n(@webbummler) Atualiza as dependências do projeto.",
-                "nl": "(@webbummler) Herstelt apparaatwaarden na mislukte schrijfacties, ook bij een volle wachtrij.\n(@webbummler) Verbetert de initialisatie en hervat API-aanvragen na MAC-wijzigingen.\n(@webbummler) Staat optionele TCP-poorten toe en valideert apparaatadressen consistent.\n(@webbummler) Versterkt de numerieke validatie en corrigeert gestreamde UTF-8-antwoorden.\n(@webbummler) Hergebruikt gedeelde modus- en weekprogrammagegevens; verbetert integratietests en datum-/tijdverwerking.\n(@webbummler) Herstelt VIS-weergaven en voegt ondersteuning voor accumulatieverwarming toe.\n(@webbummler) Werkt projectafhankelijkheden bij.",
-                "fr": "(@webbummler) Restaure les valeurs des appareils après un échec d'écriture, même lorsque la file d'attente est pleine.\n(@webbummler) Améliore l'initialisation et reprend les requêtes API après un changement de MAC.\n(@webbummler) Autorise les ports TCP facultatifs et uniformise la validation des adresses des appareils.\n(@webbummler) Renforce la validation numérique et corrige les réponses UTF-8 en continu.\n(@webbummler) Réutilise les valeurs des modes et des programmes hebdomadaires ; améliore les tests d'intégration et la gestion des dates et heures.\n(@webbummler) Corrige les affichages VIS et ajoute la prise en charge des radiateurs à accumulation.\n(@webbummler) Met à jour les dépendances du projet.",
-                "it": "(@webbummler) Ripristina i valori dei dispositivi dopo errori di scrittura, anche con la coda piena.\n(@webbummler) Migliora l'inizializzazione e riprende le richieste API dopo le modifiche al MAC.\n(@webbummler) Consente porte TCP opzionali e uniforma la convalida degli indirizzi dei dispositivi.\n(@webbummler) Rafforza la convalida numerica e corregge le risposte UTF-8 in streaming.\n(@webbummler) Riutilizza i valori condivisi di modalità e programma settimanale; migliora i test di integrazione e la gestione di data e ora.\n(@webbummler) Corregge le visualizzazioni VIS e aggiunge il supporto per i riscaldatori ad accumulo.\n(@webbummler) Aggiorna le dipendenze del progetto.",
-                "es": "(@webbummler) Restaura los valores de los dispositivos tras errores de escritura, incluso con la cola llena.\n(@webbummler) Mejora la inicialización y reanuda las solicitudes API tras cambios de MAC.\n(@webbummler) Permite puertos TCP opcionales y valida las direcciones de los dispositivos de forma coherente.\n(@webbummler) Refuerza la validación numérica y corrige las respuestas UTF-8 en streaming.\n(@webbummler) Reutiliza los valores compartidos de modos y programas semanales; mejora las pruebas de integración y el manejo de fecha y hora.\n(@webbummler) Corrige las vistas VIS y añade compatibilidad con calentadores de acumulación.\n(@webbummler) Actualiza las dependencias del proyecto.",
-                "pl": "(@webbummler) Przywraca wartości urządzeń po błędach zapisu, również przy pełnej kolejce.\n(@webbummler) Usprawnia inicjalizację i wznawia żądania API po zmianach adresu MAC.\n(@webbummler) Umożliwia opcjonalne porty TCP i ujednolica walidację adresów urządzeń.\n(@webbummler) Wzmacnia walidację liczb i naprawia obsługę strumieniowych odpowiedzi UTF-8.\n(@webbummler) Ponownie wykorzystuje wspólne wartości trybów i programów tygodniowych; usprawnia testy integracyjne oraz obsługę daty i czasu.\n(@webbummler) Naprawia widoki VIS i dodaje obsługę grzejników akumulacyjnych.\n(@webbummler) Aktualizuje zależności projektu.",
-                "uk": "(@webbummler) Відновлює значення пристроїв після помилок запису, зокрема коли черга переповнена.\n(@webbummler) Покращує ініціалізацію та відновлює запити API після зміни MAC-адреси.\n(@webbummler) Дозволяє необов'язкові TCP-порти та уніфікує перевірку адрес пристроїв.\n(@webbummler) Посилює перевірку числових значень і виправляє обробку потокових відповідей UTF-8.\n(@webbummler) Повторно використовує спільні значення режимів і тижневих програм; покращує інтеграційні тести та обробку дати й часу.\n(@webbummler) Виправляє відображення VIS і додає підтримку акумуляційних обігрівачів.\n(@webbummler) Оновлює залежності проєкту.",
-                "zh-cn": "(@webbummler) 修复写入失败后的设备值恢复问题，包括队列已满的情况。\n(@webbummler) 改进初始化，并在 MAC 地址变更后恢复 API 请求。\n(@webbummler) 允许使用可选 TCP 端口，并统一验证设备地址。\n(@webbummler) 加强数值验证并修复流式 UTF-8 响应处理。\n(@webbummler) 重用共享模式和每周计划值；改进集成测试以及日期和时间处理。\n(@webbummler) 修复 VIS 显示并添加蓄热式加热器支持。\n(@webbummler) 更新项目依赖。"
-            },
-            "0.5.0": {
-                "en": "(@webbummler) Add weekly program and one-time timer support, controller type selection, storage heater support and Wi-Fi socket humidity.",
-                "de": "(@webbummler) Wochenprogramm und einmalige Timer, Auswahl des Reglertyps, Unterstützung für Speicherheizungen und Luftfeuchtigkeit für WLAN-Steckdosen hinzugefügt.",
-                "ru": "(@webbummler) Добавлена поддержка недельной программы и одноразовых таймеров, выбор типа регулятора, поддержка накопительных обогревателей и отображение влажности Wi-Fi розеток.",
-                "pt": "(@webbummler) Adicionado suporte para programas semanais e temporizadores únicos, seleção do tipo de controlador, aquecedores de acumulação e humidade das tomadas Wi-Fi.",
-                "nl": "(@webbummler) Ondersteuning toegevoegd voor weekprogramma's en eenmalige timers, keuze van het regelaarstype, opslagverwarmers en luchtvochtigheid van wifi-stopcontacten.",
-                "fr": "(@webbummler) Ajout de la prise en charge des programmes hebdomadaires et des minuteries ponctuelles, du choix du type de régulateur, des radiateurs à accumulation et de l’humidité des prises Wi-Fi.",
-                "it": "(@webbummler) Aggiunto il supporto per programmi settimanali e timer singoli, la selezione del tipo di regolatore, i radiatori ad accumulo e l'umidità delle prese Wi-Fi.",
-                "es": "(@webbummler) Se añade compatibilidad con programas semanales y temporizadores únicos, selección del tipo de controlador, calefactores de acumulación y humedad de los enchufes Wi-Fi.",
-                "pl": "(@webbummler) Dodano obsługę programów tygodniowych i jednorazowych timerów, wybór typu regulatora, grzejników akumulacyjnych oraz odczyt wilgotności z gniazdek Wi-Fi.",
-                "uk": "(@webbummler) Додано підтримку тижневих програм і одноразових таймерів, вибір типу регулятора, акумуляційних обігрівачів і відображення вологості Wi-Fi розеток.",
-                "zh-cn": "(@webbummler) 新增每周计划和一次性定时器支持、控制器类型选择、蓄热式加热器支持以及 Wi-Fi 插座湿度显示。"
-            },
-            "0.4.0": {
-                "en": "(@SmarthomeElektroniker) Add VIS-1 widgets (Set Millheater) and ready-made views.",
-                "de": "(@SmarthomeElektroniker) VIS-1-Widgets (Set Millheater) und fertige Views.",
-                "ru": "(@SmarthomeElektroniker) Добавлены виджеты VIS-1 (Set Millheater) и готовые представления.",
-                "pt": "(@SmarthomeElektroniker) Adicionados widgets VIS-1 (Set Millheater) e vistas prontas.",
-                "nl": "(@SmarthomeElektroniker) VIS-1-widgets (Set Millheater) en kant-en-klare weergaven toegevoegd.",
-                "fr": "(@SmarthomeElektroniker) Ajout de widgets VIS-1 (Set Millheater) et de vues prêtes à l'emploi.",
-                "it": "(@SmarthomeElektroniker) Aggiunti widget VIS-1 (Set Millheater) e viste preconfigurate.",
-                "es": "(@SmarthomeElektroniker) Añadidos widgets VIS-1 (Set Millheater) y vistas listas para usar.",
-                "pl": "(@SmarthomeElektroniker) Dodano widżety VIS-1 (Set Millheater) i gotowe widoki.",
-                "uk": "(@SmarthomeElektroniker) Додано віджети VIS-1 (Set Millheater) та готові представлення.",
-                "zh-cn": "(@SmarthomeElektroniker) 新增 VIS-1 小部件（Set Millheater）和现成视图。"
-            },
-            "0.3.1": {
-                "en": "(@SmarthomeElektroniker) Improve Device Manager heating indicators for different device types. Oil heaters use actual power to determine heating status and display the configured heating level. Support both API fields `value` and `heating_level_percentage`. Handle unsupported time-zone offsets without repeated polling until firmware changes; the device stays online. Fix duplicate API error logging. (@webbummler) Update dependencies.",
-                "de": "(@SmarthomeElektroniker) Heizanzeigen im Gerätemanager für verschiedene Gerätetypen verbessern. Ölheizungen verwenden die tatsächliche Leistung zur Erkennung des Heizbetriebs und zeigen die eingestellte Heizstufe an. Beide API-Felder `value` und `heating_level_percentage` unterstützen. Nicht unterstützte Zeitzonenoffsets nur einmal melden und bis zu einer Firmwareänderung nicht erneut abfragen; das Gerät bleibt online. Doppelte API-Fehlerprotokollierung korrigieren. (@webbummler) Abhängigkeiten aktualisieren.",
-                "ru": "(@SmarthomeElektroniker) Улучшить индикаторы нагрева в Device Manager для разных типов устройств. Масляные обогреватели используют фактическую мощность для определения нагрева и отображают заданный уровень нагрева. Поддерживать оба поля API: `value` и `heating_level_percentage`. Неподдерживаемые смещения часового пояса регистрировать один раз и больше не опрашивать до изменения прошивки; устройство остается в сети. Исправить дублирование записей об ошибках API. (@webbummler) Обновить зависимости.",
-                "pt": "(@SmarthomeElektroniker) Melhorar os indicadores de aquecimento do Device Manager para diferentes tipos de dispositivos. Os aquecedores a óleo utilizam a potência real para determinar o estado de aquecimento e mostram o nível definido. Suportar ambos os campos da API: `value` e `heating_level_percentage`. Registar os desvios de fuso horário não suportados apenas uma vez e não voltar a consultá-los até uma alteração do firmware; o dispositivo permanece online. Corrigir o registo duplicado de erros da API. (@webbummler) Atualizar as dependências.",
-                "nl": "(@SmarthomeElektroniker) Verwarmingsindicatoren in Device Manager verbeteren voor verschillende apparaattypen. Oliekachels gebruiken het werkelijke vermogen om de verwarmingsstatus te bepalen en tonen het ingestelde verwarmingsniveau. Beide API-velden `value` en `heating_level_percentage` ondersteunen. Niet-ondersteunde tijdzoneverschuivingen slechts één keer melden en niet opnieuw opvragen totdat de firmware verandert; het apparaat blijft online. Dubbele API-foutmeldingen corrigeren. (@webbummler) Afhankelijkheden bijwerken.",
-                "fr": "(@SmarthomeElektroniker) Améliorer les indicateurs de chauffage du Device Manager selon le type d’appareil. Les radiateurs à bain d’huile utilisent la puissance réelle pour déterminer l’état de chauffe et affichent le niveau réglé. Prendre en charge les deux champs API `value` et `heating_level_percentage`. Signaler une seule fois les décalages horaires non pris en charge et ne plus les interroger avant un changement de firmware ; l’appareil reste en ligne. Corriger la journalisation en double des erreurs API. (@webbummler) Mettre à jour les dépendances.",
-                "it": "(@SmarthomeElektroniker) Migliorare gli indicatori di riscaldamento di Device Manager per i diversi tipi di dispositivi. I radiatori a olio utilizzano la potenza effettiva per determinare lo stato di riscaldamento e mostrano il livello impostato. Supportare entrambi i campi API `value` e `heating_level_percentage`. Segnalare una sola volta gli offset del fuso orario non supportati e non interrogarli nuovamente fino a una modifica del firmware; il dispositivo rimane online. Correggere la registrazione duplicata degli errori API. (@webbummler) Aggiornare le dipendenze.",
-                "es": "(@SmarthomeElektroniker) Mejorar los indicadores de calefacción de Device Manager según el tipo de dispositivo. Los radiadores de aceite utilizan la potencia real para determinar el estado de calefacción y muestran el nivel configurado. Admitir ambos campos de la API: `value` y `heating_level_percentage`. Registrar una sola vez los desfases horarios no compatibles y no volver a consultarlos hasta que cambie el firmware; el dispositivo permanece conectado. Corregir el registro duplicado de errores de API. (@webbummler) Actualizar las dependencias.",
-                "pl": "(@SmarthomeElektroniker) Ulepszyć wskaźniki ogrzewania w Device Manager dla różnych typów urządzeń. Grzejniki olejowe wykorzystują rzeczywistą moc do określania stanu ogrzewania i wyświetlają ustawiony poziom grzania. Obsługiwać oba pola API: `value` i `heating_level_percentage`. Nieobsługiwane przesunięcia strefy czasowej rejestrować tylko raz i nie odpytywać ponownie do czasu zmiany oprogramowania układowego; urządzenie pozostaje online. Naprawić podwójne logowanie błędów API. (@webbummler) Zaktualizować zależności.",
-                "uk": "(@SmarthomeElektroniker) Покращити індикатори нагрівання в Device Manager для різних типів пристроїв. Масляні обігрівачі використовують фактичну потужність для визначення стану нагрівання та відображають заданий рівень нагрівання. Підтримувати обидва поля API: `value` та `heating_level_percentage`. Непідтримувані зміщення часового поясу реєструвати лише один раз і більше не опитувати до зміни прошивки; пристрій залишається в мережі. Виправити дублювання записів про помилки API. (@webbummler) Оновити залежності.",
-                "zh-cn": "(@SmarthomeElektroniker) 改进 Device Manager 中不同设备类型的加热指示器。油汀取暖器使用实际功率判断加热状态，并显示设定的加热档位。支持 API 字段 `value` 和 `heating_level_percentage`。不支持的时区偏移量仅记录一次，在固件更新前不再重复查询；设备保持在线。修复重复的 API 错误日志。(@webbummler) 更新项目依赖。"
-            },
-            "0.3.0": {
-                "en": "(@SmarthomeElektroniker) Add device manager cards for daily operation: status, on/off, heating indicator, operating mode, target temperature and heating power.",
-                "de": "(@SmarthomeElektroniker) Gerätemanagerkarten für den täglichen Betrieb hinzufügen: Status, Ein/Aus, Heizanzeige, Betriebsart, Solltemperatur und Heizleistung.",
-                "ru": "(@SmarthomeElektroniker) Добавьте карты управления устройствами для ежедневной работы: состояние, включение/выключение, индикатор нагрева, режим работы, целевая температура и мощность нагрева.",
-                "pt": "(@SmarthomeElektroniker) Adicione cartões do gerenciador de dispositivos para uso diário: status, ligar/desligar, indicador de aquecimento, modo de operação, temperatura desejada e potência de aquecimento.",
-                "nl": "(@SmarthomeElektroniker) Voeg apparaatbeheerkaarten toe voor dagelijks gebruik: status, aan/uit, verwarmingsindicator, bedrijfsmodus, doeltemperatuur en verwarmingsvermogen.",
-                "fr": "(@SmarthomeElektroniker) Ajoutez des cartes Device Manager pour le fonctionnement quotidien : état, marche/arrêt, voyant de chauffage, mode de fonctionnement, température cible et puissance de chauffe.",
-                "it": "(@SmarthomeElektroniker) Aggiungere schede Device Manager per l'uso quotidiano: stato, accensione/spegnimento, indicatore di riscaldamento, modalità di funzionamento, temperatura impostata e potenza di riscaldamento.",
-                "es": "(@SmarthomeElektroniker) Añada tarjetas de gestión de dispositivos para el uso diario: estado, encendido/apagado, indicador de calefacción, modo de funcionamiento, temperatura objetivo y potencia de calefacción.",
-                "pl": "(@SmarthomeElektroniker) Dodaj karty menedżera urządzeń do codziennej pracy: stan, włączanie/wyłączanie, wskaźnik ogrzewania, tryb pracy, docelowa temperatura i moc grzewcza.",
-                "uk": "(@SmarthomeElektroniker) Додайте картки менеджера пристроїв для щоденного використання: стан, увімкнення/вимкнення, індикатор нагрівання, режим роботи, задана температура та потужність нагрівання.",
-                "zh-cn": "(@SmarthomeElektroniker) 添加用于日常操作的设备管理卡：状态、开/关、加热指示器、操作模式、目标温度和加热功率。"
-            },
-            "0.2.5": {
-                "en": "Add new device controls, heating features and temperature presets.\nExpand device information and status data.\nImprove device management, communication and data cleanup.\nUpdate project dependencies.",
-                "de": "Neue Gerätesteuerungen, Heizfunktionen und Temperaturprofile hinzufügen.\nGeräteinformationen und Statusdaten erweitern.\nGeräteverwaltung, Kommunikation und Datenbereinigung verbessern.\nProjektabhängigkeiten aktualisieren.",
-                "ru": "Добавлены новые функции управления устройствами, отоплением и температурные профили.\nРасширена информация об устройствах и данные об их состоянии.\nУлучшены управление устройствами, связь и очистка данных.\nОбновлены зависимости проекта.",
-                "pt": "Adicionados novos controles de dispositivos, funções de aquecimento e predefinições de temperatura.\nAmpliadas as informações e os dados de estado dos dispositivos.\nMelhorados o gerenciamento de dispositivos, a comunicação e a limpeza de dados.\nAtualizadas as dependências do projeto.",
-                "nl": "Nieuwe apparaatbedieningen, verwarmingsfuncties en temperatuurinstellingen toegevoegd.\nApparaatinformatie en statusgegevens uitgebreid.\nApparaatbeheer, communicatie en gegevensopschoning verbeterd.\nProjectafhankelijkheden bijgewerkt.",
-                "fr": "Ajout de nouvelles commandes, fonctions de chauffage et préréglages de température.\nExtension des informations et des données d'état des appareils.\nAmélioration de la gestion des appareils, des communications et du nettoyage des données.\nMise à jour des dépendances du projet.",
-                "it": "Aggiunti nuovi controlli dei dispositivi, funzioni di riscaldamento e profili di temperatura.\nAmpliate le informazioni e i dati di stato dei dispositivi.\nMigliorate la gestione dei dispositivi, la comunicazione e la pulizia dei dati.\nAggiornate le dipendenze del progetto.",
-                "es": "Añadidos nuevos controles de dispositivos, funciones de calefacción y perfiles de temperatura.\nAmpliada la información y los datos de estado de los dispositivos.\nMejoradas la gestión de dispositivos, la comunicación y la limpieza de datos.\nActualizadas las dependencias del proyecto.",
-                "pl": "Dodano nowe funkcje sterowania urządzeniami, ogrzewaniem i profile temperatury.\nRozszerzono informacje o urządzeniach i dane dotyczące ich stanu.\nUlepszono zarządzanie urządzeniami, komunikację i czyszczenie danych.\nZaktualizowano zależności projektu.",
-                "uk": "Додано нові функції керування пристроями, опаленням і температурні профілі.\nРозширено інформацію про пристрої та дані про їхній стан.\nПокращено керування пристроями, зв'язок та очищення даних.\nОновлено залежності проєкту.",
-                "zh-cn": "新增设备控制、供暖功能和温度预设。\n扩展设备信息和状态数据。\n改进设备管理、通信和数据清理。\n更新项目依赖项。"
-            }
-        },
-        "messages": [
-            {
-                "condition": {
-                    "operand": "and",
-                    "rules": [
-                        "oldVersion<0.2.0",
-                        "newVersion>=0.2.0"
-                    ]
-                },
-                "title": {
-                    "en": "Important: Breaking configuration change",
-                    "de": "Wichtig: Inkompatible Konfigurationsänderung",
-                    "ru": "Важно: несовместимое изменение конфигурации",
-                    "pt": "Importante: alteração incompatível na configuração",
-                    "nl": "Belangrijk: niet-compatibele configuratiewijziging",
-                    "fr": "Important : modification incompatible de la configuration",
-                    "it": "Importante: modifica incompatibile della configurazione",
-                    "es": "Importante: cambio incompatible en la configuración",
-                    "pl": "Ważne: niekompatybilna zmiana konfiguracji",
-                    "uk": "Увага: несумісна зміна конфігурації",
-                    "zh-cn": "重要：不兼容的配置变更"
-                },
-                "text": {
-                    "en": "Version 0.2.0 replaces the single-device configuration with a device list. The previous configuration is not migrated automatically. Configure each Mill device with a device name and host (IP address or hostname). Device-specific states are now stored below separate device objects identified by their MAC addresses. Existing scripts, VIS widgets, Node-RED flows and other references to old state IDs must be updated.",
-                    "de": "Version 0.2.0 ersetzt die Einzelgeräte-Konfiguration durch eine Geräteliste. Die bisherige Konfiguration wird nicht automatisch übernommen. Konfiguriere jedes Mill-Gerät mit einem Gerätenamen und einem Host (IP-Adresse oder Hostname). Gerätespezifische Datenpunkte liegen jetzt unter separaten Geräteobjekten, deren IDs auf den MAC-Adressen basieren. Bestehende Skripte, VIS-Widgets, Node-RED-Flows und andere Verweise auf alte Datenpunkt-IDs müssen angepasst werden.",
-                    "ru": "Версия 0.2.0 заменяет конфигурацию одного устройства списком устройств. Предыдущая конфигурация не переносится автоматически. Настройте каждое устройство Mill, указав имя устройства и хост (IP-адрес или имя хоста). Данные каждого устройства теперь находятся под отдельным объектом, идентифицируемым MAC-адресом. Необходимо обновить существующие скрипты, виджеты VIS, потоки Node-RED и другие ссылки на старые идентификаторы состояний.",
-                    "pt": "A versão 0.2.0 substitui a configuração de um único dispositivo por uma lista de dispositivos. A configuração anterior não é migrada automaticamente. Configure cada dispositivo Mill indicando um nome de dispositivo e o host (endereço IP ou nome do host). Os estados específicos de cada dispositivo passam a estar organizados sob objetos separados identificados pelo endereço MAC. É necessário atualizar os scripts, widgets VIS, fluxos Node-RED e outras referências aos antigos IDs de estado.",
-                    "nl": "Versie 0.2.0 vervangt de configuratie voor één apparaat door een apparatenlijst. De bestaande configuratie wordt niet automatisch overgezet. Configureer elk Mill-apparaat met een apparaatnaam en host (IP-adres of hostnaam). Apparaatspecifieke statussen staan nu onder afzonderlijke apparaatobjecten die worden geïdentificeerd door het MAC-adres. Bestaande scripts, VIS-widgets, Node-RED-flows en andere verwijzingen naar oude status-ID's moeten worden bijgewerkt.",
-                    "fr": "La version 0.2.0 remplace la configuration d’un appareil unique par une liste d’appareils. L’ancienne configuration n’est pas migrée automatiquement. Configurez chaque appareil Mill en indiquant un nom d’appareil et un hôte (adresse IP ou nom d’hôte). Les états propres à chaque appareil sont désormais organisés sous des objets distincts identifiés par leur adresse MAC. Les scripts, widgets VIS, flux Node-RED et autres références aux anciens identifiants d’état doivent être mis à jour.",
-                    "it": "La versione 0.2.0 sostituisce la configurazione del singolo dispositivo con un elenco di dispositivi. La configurazione precedente non viene migrata automaticamente. Configura ogni dispositivo Mill specificando un nome del dispositivo e un host (indirizzo IP o nome host). Gli stati specifici di ciascun dispositivo sono ora organizzati sotto oggetti separati identificati tramite indirizzo MAC. Gli script, i widget VIS, i flussi Node-RED e gli altri riferimenti ai vecchi ID degli stati devono essere aggiornati.",
-                    "es": "La versión 0.2.0 sustituye la configuración de un único dispositivo por una lista de dispositivos. La configuración anterior no se migra automáticamente. Configura cada dispositivo Mill indicando un nombre de dispositivo y un host (dirección IP o nombre de host). Los estados específicos de cada dispositivo ahora se encuentran bajo objetos separados identificados por su dirección MAC. Es necesario actualizar los scripts, widgets VIS, flujos de Node-RED y otras referencias a los antiguos ID de estado.",
-                    "pl": "Wersja 0.2.0 zastępuje konfigurację pojedynczego urządzenia listą urządzeń. Dotychczasowa konfiguracja nie jest migrowana automatycznie. Skonfiguruj każde urządzenie Mill, podając nazwę urządzenia i host (adres IP lub nazwę hosta). Dane dotyczące poszczególnych urządzeń znajdują się teraz pod osobnymi obiektami identyfikowanymi adresem MAC. Należy zaktualizować istniejące skrypty, widżety VIS, przepływy Node-RED i inne odwołania do starych identyfikatorów stanów.",
-                    "uk": "Версія 0.2.0 замінює конфігурацію одного пристрою списком пристроїв. Попередня конфігурація не переноситься автоматично. Налаштуйте кожен пристрій Mill, указавши назву пристрою та хост (IP-адресу або ім’я хоста). Стани кожного пристрою тепер знаходяться під окремими об’єктами, ідентифікованими MAC-адресою. Необхідно оновити наявні скрипти, віджети VIS, потоки Node-RED та інші посилання на старі ідентифікатори станів.",
-                    "zh-cn": "0.2.0 版本将单设备配置替换为设备列表。原有配置不会自动迁移。请为每台 Mill 设备指定设备名称和主机（IP 地址或主机名）。每个设备的数据点现在位于以其 MAC 地址标识的独立设备对象下。现有脚本、VIS 小部件、Node-RED 流程以及其他对旧状态 ID 的引用都需要更新。"
-                },
-                "buttons": [
-                    "agree",
-                    "cancel"
-                ],
-                "level": "warn"
-            }
-        ],
-        "titleLang": {
-            "en": "Mill Heater",
-            "de": "Mill Heizungen",
-            "ru": "Обогреватель Mill",
-            "pt": "Aquecedor Mill",
-            "nl": "Mill-verwarming",
-            "fr": "Chauffage Mill",
-            "it": "Riscaldatore Mill",
-            "es": "Calefactor Mill",
-            "pl": "Grzejnik Mill",
-            "uk": "Обігрівач Mill",
-            "zh-cn": "Mill 暖风设备"
-        },
-        "desc": {
-            "en": "Integrate Mill heating via the local API",
-            "de": "Mill Heizung über die lokale API integrieren",
-            "ru": "Интеграция отопительных приборов Mill через локальный API",
-            "pt": "Integrar aquecedores Mill através da API local",
-            "nl": "Mill-verwarming integreren via de lokale API",
-            "fr": "Intégrer le chauffage Mill via l’API locale",
-            "it": "Integrare il riscaldamento Mill tramite l’API locale",
-            "es": "Integrar la calefacción Mill mediante la API local",
-            "pl": "Integracja ogrzewania Mill za pomocą lokalnego API",
-            "uk": "Інтеграція обігрівачів Mill через локальний API",
-            "zh-cn": "通过本地 API 集成 Mill 暖气设备"
-        },
-        "authors": [
-            "webbummler <moin@webbummler.de>"
-        ],
-        "keywords": [
-            "automation",
-            "IoT",
-            "integration"
-        ],
-        "licenseInformation": {
-            "type": "free",
-            "license": "MIT"
-        },
-        "platform": "Javascript/Node.js",
-        "icon": "millheater.png",
-        "enabled": true,
-        "extIcon": "https://raw.githubusercontent.com/webbummler/ioBroker.millheater/main/admin/millheater.png",
-        "readme": "https://github.com/webbummler/ioBroker.millheater/blob/main/README.md",
-        "loglevel": "info",
-        "tier": 3,
-        "mode": "daemon",
-        "type": "climate-control",
-        "compact": true,
-        "connectionType": "local",
-        "dataSource": "poll",
-        "adminUI": {
-            "config": "json"
-        },
-        "messagebox": true,
-        "supportedMessages": {
-            "deviceManager": true
-        },
-        "restartAdapters": [
-            "vis"
-        ],
-        "dependencies": [
-            {
-                "js-controller": ">=6.0.11"
-            }
-        ],
-        "globalDependencies": [
-            {
-                "admin": ">=7.6.20"
-            }
-        ],
-        "nogit": true
+  "common": {
+    "name": "millheater",
+    "version": "0.7.0",
+    "news": {
+      "0.7.0": {
+        "en": "(@webbummler) Add the official ioBroker `info.unreachable` state to each device and use it in the Device Manager and VIS widgets. Keep `info.connection` for backward compatibility.\n(@webbummler) Synchronize Admin translations, including host validation messages, across all supported languages.",
+        "de": "(@webbummler) Ergänzt den offiziellen ioBroker-Status `info.unreachable` für jedes Gerät und verwendet ihn im Device Manager und in den VIS-Widgets. `info.connection` bleibt aus Gründen der Abwärtskompatibilität erhalten.\n(@webbummler) Vereinheitlicht die Admin-Übersetzungen einschließlich der Host-Validierungsmeldungen in allen unterstützten Sprachen.",
+        "ru": "(@webbummler) Добавьте официальное состояние ioBroker `info.unreachable` для каждого устройства и используйте его в Device Manager и виджетах VIS. Сохраните `info.connection` для обратной совместимости.\n(@webbummler) Синхронизируйте переводы интерфейса Admin, включая сообщения проверки хостов, для всех поддерживаемых языков.",
+        "pt": "(@webbummler) Adicione o estado oficial do ioBroker `info.unreachable` a cada dispositivo e utilize-o no Device Manager e nos widgets VIS. Mantenha `info.connection` para garantir a compatibilidade com versões anteriores.\n(@webbummler) Sincronize as traduções da interface Admin, incluindo as mensagens de validação de host, em todos os idiomas suportados.",
+        "nl": "(@webbummler) Voeg de officiële ioBroker-status `info.unreachable` toe aan elk apparaat en gebruik deze in Device Manager en de VIS-widgets. Behoud `info.connection` voor achterwaartse compatibiliteit.\n(@webbummler) Synchroniseer de Admin-vertalingen, inclusief hostvalidatiemeldingen, voor alle ondersteunde talen.",
+        "fr": "(@webbummler) Ajoutez l'état officiel ioBroker `info.unreachable` à chaque appareil et utilisez-le dans Device Manager et les widgets VIS. Conservez `info.connection` pour assurer la rétrocompatibilité.\n(@webbummler) Synchronisez les traductions de l'interface Admin, y compris les messages de validation des hôtes, dans toutes les langues prises en charge.",
+        "it": "(@webbummler) Aggiunga lo stato ufficiale di ioBroker `info.unreachable` a ogni dispositivo e lo utilizzi in Device Manager e nei widget VIS. Mantenga `info.connection` per garantire la compatibilità con le versioni precedenti.\n(@webbummler) Sincronizzi le traduzioni dell'interfaccia Admin, inclusi i messaggi di convalida degli host, in tutte le lingue supportate.",
+        "es": "(@webbummler) Añada el estado oficial de ioBroker `info.unreachable` a cada dispositivo y utilícelo en Device Manager y en los widgets VIS. Conserve `info.connection` para garantizar la compatibilidad con versiones anteriores.\n(@webbummler) Sincronice las traducciones de la interfaz Admin, incluidos los mensajes de validación del host, en todos los idiomas compatibles.",
+        "pl": "(@webbummler) Dodaj oficjalny stan ioBroker `info.unreachable` do każdego urządzenia i używaj go w Device Manager oraz widżetach VIS. Zachowaj `info.connection` dla kompatybilności wstecznej.\n(@webbummler) Synchronizuj tłumaczenia interfejsu Admin, w tym komunikaty walidacji hostów, we wszystkich obsługiwanych językach.",
+        "uk": "(@webbummler) Додайте офіційний стан ioBroker `info.unreachable` для кожного пристрою та використовуйте його в Device Manager і віджетах VIS. Збережіть `info.connection` для зворотної сумісності.\n(@webbummler) Синхронізуйте переклади інтерфейсу Admin, включно з повідомленнями перевірки хостів, для всіх підтримуваних мов.",
+        "zh-cn": "(@webbummler) 为每台设备添加 ioBroker 官方状态 `info.unreachable`，并在 Device Manager 和 VIS 小部件中使用该状态。保留 `info.connection` 以确保向后兼容。\n(@webbummler) 同步 Admin 界面的翻译，包括所有支持语言中的主机验证消息。"
+      },
+      "0.6.0": {
+        "en": "(@webbummler) Restore device values after failed writes, including queue overflow.\n(@webbummler) Improve initialization and resume API requests after MAC changes.\n(@webbummler) Allow optional TCP ports and validate device addresses consistently.\n(@webbummler) Strengthen numeric validation and fix streamed UTF-8 responses.\n(@webbummler) Reuse shared mode and weekly-program values; improve integration tests and date/time handling.\n(@webbummler) Fix VIS displays and add storage-heater support.\n(@webbummler) Update project dependencies.",
+        "de": "(@webbummler) Stellt Gerätewerte nach fehlgeschlagenen Schreibvorgängen wieder her, auch bei voller Warteschlange.\n(@webbummler) Verbessert die Initialisierung und setzt API-Abfragen nach MAC-Änderungen fort.\n(@webbummler) Erlaubt optionale TCP-Ports und validiert Geräteadressen einheitlich.\n(@webbummler) Verschärft die Zahlenprüfung und korrigiert UTF-8 bei gestreamten API-Antworten.\n(@webbummler) Verwendet gemeinsame Modus- und Wochenprogrammwerte wieder und verbessert Integrationstests sowie Datums-/Uhrzeitformate.\n(@webbummler) Korrigiert VIS-Anzeigen und ergänzt Unterstützung für Speicherheizungen.\n(@webbummler) Aktualisiert Projektabhängigkeiten.",
+        "ru": "(@webbummler) Восстанавливает значения устройств после ошибок записи, включая переполнение очереди.\n(@webbummler) Улучшает инициализацию и возобновление API-запросов после изменения MAC-адреса.\n(@webbummler) Разрешает дополнительные TCP-порты и унифицирует проверку адресов устройств.\n(@webbummler) Усиливает проверку числовых значений и исправляет обработку потоковых ответов UTF-8.\n(@webbummler) Повторно использует общие значения режимов и недельной программы; улучшает интеграционные тесты и обработку даты и времени.\n(@webbummler) Исправляет отображение VIS и добавляет поддержку накопительных обогревателей.\n(@webbummler) Обновляет зависимости проекта.",
+        "pt": "(@webbummler) Restaura os valores dos dispositivos após falhas de escrita, incluindo filas cheias.\n(@webbummler) Melhora a inicialização e retoma as solicitações de API após alterações de MAC.\n(@webbummler) Permite portas TCP opcionais e valida os endereços dos dispositivos de forma consistente.\n(@webbummler) Reforça a validação numérica e corrige respostas UTF-8 em fluxo.\n(@webbummler) Reutiliza valores de modos e programas semanais; melhora os testes de integração e o tratamento de data e hora.\n(@webbummler) Corrige as visualizações VIS e adiciona suporte para aquecedores de acumulação.\n(@webbummler) Atualiza as dependências do projeto.",
+        "nl": "(@webbummler) Herstelt apparaatwaarden na mislukte schrijfacties, ook bij een volle wachtrij.\n(@webbummler) Verbetert de initialisatie en hervat API-aanvragen na MAC-wijzigingen.\n(@webbummler) Staat optionele TCP-poorten toe en valideert apparaatadressen consistent.\n(@webbummler) Versterkt de numerieke validatie en corrigeert gestreamde UTF-8-antwoorden.\n(@webbummler) Hergebruikt gedeelde modus- en weekprogrammagegevens; verbetert integratietests en datum-/tijdverwerking.\n(@webbummler) Herstelt VIS-weergaven en voegt ondersteuning voor accumulatieverwarming toe.\n(@webbummler) Werkt projectafhankelijkheden bij.",
+        "fr": "(@webbummler) Restaure les valeurs des appareils après un échec d'écriture, même lorsque la file d'attente est pleine.\n(@webbummler) Améliore l'initialisation et reprend les requêtes API après un changement de MAC.\n(@webbummler) Autorise les ports TCP facultatifs et uniformise la validation des adresses des appareils.\n(@webbummler) Renforce la validation numérique et corrige les réponses UTF-8 en continu.\n(@webbummler) Réutilise les valeurs des modes et des programmes hebdomadaires ; améliore les tests d'intégration et la gestion des dates et heures.\n(@webbummler) Corrige les affichages VIS et ajoute la prise en charge des radiateurs à accumulation.\n(@webbummler) Met à jour les dépendances du projet.",
+        "it": "(@webbummler) Ripristina i valori dei dispositivi dopo errori di scrittura, anche con la coda piena.\n(@webbummler) Migliora l'inizializzazione e riprende le richieste API dopo le modifiche al MAC.\n(@webbummler) Consente porte TCP opzionali e uniforma la convalida degli indirizzi dei dispositivi.\n(@webbummler) Rafforza la convalida numerica e corregge le risposte UTF-8 in streaming.\n(@webbummler) Riutilizza i valori condivisi di modalità e programma settimanale; migliora i test di integrazione e la gestione di data e ora.\n(@webbummler) Corregge le visualizzazioni VIS e aggiunge il supporto per i riscaldatori ad accumulo.\n(@webbummler) Aggiorna le dipendenze del progetto.",
+        "es": "(@webbummler) Restaura los valores de los dispositivos tras errores de escritura, incluso con la cola llena.\n(@webbummler) Mejora la inicialización y reanuda las solicitudes API tras cambios de MAC.\n(@webbummler) Permite puertos TCP opcionales y valida las direcciones de los dispositivos de forma coherente.\n(@webbummler) Refuerza la validación numérica y corrige las respuestas UTF-8 en streaming.\n(@webbummler) Reutiliza los valores compartidos de modos y programas semanales; mejora las pruebas de integración y el manejo de fecha y hora.\n(@webbummler) Corrige las vistas VIS y añade compatibilidad con calentadores de acumulación.\n(@webbummler) Actualiza las dependencias del proyecto.",
+        "pl": "(@webbummler) Przywraca wartości urządzeń po błędach zapisu, również przy pełnej kolejce.\n(@webbummler) Usprawnia inicjalizację i wznawia żądania API po zmianach adresu MAC.\n(@webbummler) Umożliwia opcjonalne porty TCP i ujednolica walidację adresów urządzeń.\n(@webbummler) Wzmacnia walidację liczb i naprawia obsługę strumieniowych odpowiedzi UTF-8.\n(@webbummler) Ponownie wykorzystuje wspólne wartości trybów i programów tygodniowych; usprawnia testy integracyjne oraz obsługę daty i czasu.\n(@webbummler) Naprawia widoki VIS i dodaje obsługę grzejników akumulacyjnych.\n(@webbummler) Aktualizuje zależności projektu.",
+        "uk": "(@webbummler) Відновлює значення пристроїв після помилок запису, зокрема коли черга переповнена.\n(@webbummler) Покращує ініціалізацію та відновлює запити API після зміни MAC-адреси.\n(@webbummler) Дозволяє необов'язкові TCP-порти та уніфікує перевірку адрес пристроїв.\n(@webbummler) Посилює перевірку числових значень і виправляє обробку потокових відповідей UTF-8.\n(@webbummler) Повторно використовує спільні значення режимів і тижневих програм; покращує інтеграційні тести та обробку дати й часу.\n(@webbummler) Виправляє відображення VIS і додає підтримку акумуляційних обігрівачів.\n(@webbummler) Оновлює залежності проєкту.",
+        "zh-cn": "(@webbummler) 修复写入失败后的设备值恢复问题，包括队列已满的情况。\n(@webbummler) 改进初始化，并在 MAC 地址变更后恢复 API 请求。\n(@webbummler) 允许使用可选 TCP 端口，并统一验证设备地址。\n(@webbummler) 加强数值验证并修复流式 UTF-8 响应处理。\n(@webbummler) 重用共享模式和每周计划值；改进集成测试以及日期和时间处理。\n(@webbummler) 修复 VIS 显示并添加蓄热式加热器支持。\n(@webbummler) 更新项目依赖。"
+      },
+      "0.5.0": {
+        "en": "(@webbummler) Add weekly program and one-time timer support, controller type selection, storage heater support and Wi-Fi socket humidity.",
+        "de": "(@webbummler) Wochenprogramm und einmalige Timer, Auswahl des Reglertyps, Unterstützung für Speicherheizungen und Luftfeuchtigkeit für WLAN-Steckdosen hinzugefügt.",
+        "ru": "(@webbummler) Добавлена поддержка недельной программы и одноразовых таймеров, выбор типа регулятора, поддержка накопительных обогревателей и отображение влажности Wi-Fi розеток.",
+        "pt": "(@webbummler) Adicionado suporte para programas semanais e temporizadores únicos, seleção do tipo de controlador, aquecedores de acumulação e humidade das tomadas Wi-Fi.",
+        "nl": "(@webbummler) Ondersteuning toegevoegd voor weekprogramma's en eenmalige timers, keuze van het regelaarstype, opslagverwarmers en luchtvochtigheid van wifi-stopcontacten.",
+        "fr": "(@webbummler) Ajout de la prise en charge des programmes hebdomadaires et des minuteries ponctuelles, du choix du type de régulateur, des radiateurs à accumulation et de l’humidité des prises Wi-Fi.",
+        "it": "(@webbummler) Aggiunto il supporto per programmi settimanali e timer singoli, la selezione del tipo di regolatore, i radiatori ad accumulo e l'umidità delle prese Wi-Fi.",
+        "es": "(@webbummler) Se añade compatibilidad con programas semanales y temporizadores únicos, selección del tipo de controlador, calefactores de acumulación y humedad de los enchufes Wi-Fi.",
+        "pl": "(@webbummler) Dodano obsługę programów tygodniowych i jednorazowych timerów, wybór typu regulatora, grzejników akumulacyjnych oraz odczyt wilgotności z gniazdek Wi-Fi.",
+        "uk": "(@webbummler) Додано підтримку тижневих програм і одноразових таймерів, вибір типу регулятора, акумуляційних обігрівачів і відображення вологості Wi-Fi розеток.",
+        "zh-cn": "(@webbummler) 新增每周计划和一次性定时器支持、控制器类型选择、蓄热式加热器支持以及 Wi-Fi 插座湿度显示。"
+      },
+      "0.4.0": {
+        "en": "(@SmarthomeElektroniker) Add VIS-1 widgets (Set Millheater) and ready-made views.",
+        "de": "(@SmarthomeElektroniker) VIS-1-Widgets (Set Millheater) und fertige Views.",
+        "ru": "(@SmarthomeElektroniker) Добавлены виджеты VIS-1 (Set Millheater) и готовые представления.",
+        "pt": "(@SmarthomeElektroniker) Adicionados widgets VIS-1 (Set Millheater) e vistas prontas.",
+        "nl": "(@SmarthomeElektroniker) VIS-1-widgets (Set Millheater) en kant-en-klare weergaven toegevoegd.",
+        "fr": "(@SmarthomeElektroniker) Ajout de widgets VIS-1 (Set Millheater) et de vues prêtes à l'emploi.",
+        "it": "(@SmarthomeElektroniker) Aggiunti widget VIS-1 (Set Millheater) e viste preconfigurate.",
+        "es": "(@SmarthomeElektroniker) Añadidos widgets VIS-1 (Set Millheater) y vistas listas para usar.",
+        "pl": "(@SmarthomeElektroniker) Dodano widżety VIS-1 (Set Millheater) i gotowe widoki.",
+        "uk": "(@SmarthomeElektroniker) Додано віджети VIS-1 (Set Millheater) та готові представлення.",
+        "zh-cn": "(@SmarthomeElektroniker) 新增 VIS-1 小部件（Set Millheater）和现成视图。"
+      },
+      "0.3.1": {
+        "en": "(@SmarthomeElektroniker) Improve Device Manager heating indicators for different device types. Oil heaters use actual power to determine heating status and display the configured heating level. Support both API fields `value` and `heating_level_percentage`. Handle unsupported time-zone offsets without repeated polling until firmware changes; the device stays online. Fix duplicate API error logging. (@webbummler) Update dependencies.",
+        "de": "(@SmarthomeElektroniker) Heizanzeigen im Gerätemanager für verschiedene Gerätetypen verbessern. Ölheizungen verwenden die tatsächliche Leistung zur Erkennung des Heizbetriebs und zeigen die eingestellte Heizstufe an. Beide API-Felder `value` und `heating_level_percentage` unterstützen. Nicht unterstützte Zeitzonenoffsets nur einmal melden und bis zu einer Firmwareänderung nicht erneut abfragen; das Gerät bleibt online. Doppelte API-Fehlerprotokollierung korrigieren. (@webbummler) Abhängigkeiten aktualisieren.",
+        "ru": "(@SmarthomeElektroniker) Улучшить индикаторы нагрева в Device Manager для разных типов устройств. Масляные обогреватели используют фактическую мощность для определения нагрева и отображают заданный уровень нагрева. Поддерживать оба поля API: `value` и `heating_level_percentage`. Неподдерживаемые смещения часового пояса регистрировать один раз и больше не опрашивать до изменения прошивки; устройство остается в сети. Исправить дублирование записей об ошибках API. (@webbummler) Обновить зависимости.",
+        "pt": "(@SmarthomeElektroniker) Melhorar os indicadores de aquecimento do Device Manager para diferentes tipos de dispositivos. Os aquecedores a óleo utilizam a potência real para determinar o estado de aquecimento e mostram o nível definido. Suportar ambos os campos da API: `value` e `heating_level_percentage`. Registar os desvios de fuso horário não suportados apenas uma vez e não voltar a consultá-los até uma alteração do firmware; o dispositivo permanece online. Corrigir o registo duplicado de erros da API. (@webbummler) Atualizar as dependências.",
+        "nl": "(@SmarthomeElektroniker) Verwarmingsindicatoren in Device Manager verbeteren voor verschillende apparaattypen. Oliekachels gebruiken het werkelijke vermogen om de verwarmingsstatus te bepalen en tonen het ingestelde verwarmingsniveau. Beide API-velden `value` en `heating_level_percentage` ondersteunen. Niet-ondersteunde tijdzoneverschuivingen slechts één keer melden en niet opnieuw opvragen totdat de firmware verandert; het apparaat blijft online. Dubbele API-foutmeldingen corrigeren. (@webbummler) Afhankelijkheden bijwerken.",
+        "fr": "(@SmarthomeElektroniker) Améliorer les indicateurs de chauffage du Device Manager selon le type d’appareil. Les radiateurs à bain d’huile utilisent la puissance réelle pour déterminer l’état de chauffe et affichent le niveau réglé. Prendre en charge les deux champs API `value` et `heating_level_percentage`. Signaler une seule fois les décalages horaires non pris en charge et ne plus les interroger avant un changement de firmware ; l’appareil reste en ligne. Corriger la journalisation en double des erreurs API. (@webbummler) Mettre à jour les dépendances.",
+        "it": "(@SmarthomeElektroniker) Migliorare gli indicatori di riscaldamento di Device Manager per i diversi tipi di dispositivi. I radiatori a olio utilizzano la potenza effettiva per determinare lo stato di riscaldamento e mostrano il livello impostato. Supportare entrambi i campi API `value` e `heating_level_percentage`. Segnalare una sola volta gli offset del fuso orario non supportati e non interrogarli nuovamente fino a una modifica del firmware; il dispositivo rimane online. Correggere la registrazione duplicata degli errori API. (@webbummler) Aggiornare le dipendenze.",
+        "es": "(@SmarthomeElektroniker) Mejorar los indicadores de calefacción de Device Manager según el tipo de dispositivo. Los radiadores de aceite utilizan la potencia real para determinar el estado de calefacción y muestran el nivel configurado. Admitir ambos campos de la API: `value` y `heating_level_percentage`. Registrar una sola vez los desfases horarios no compatibles y no volver a consultarlos hasta que cambie el firmware; el dispositivo permanece conectado. Corregir el registro duplicado de errores de API. (@webbummler) Actualizar las dependencias.",
+        "pl": "(@SmarthomeElektroniker) Ulepszyć wskaźniki ogrzewania w Device Manager dla różnych typów urządzeń. Grzejniki olejowe wykorzystują rzeczywistą moc do określania stanu ogrzewania i wyświetlają ustawiony poziom grzania. Obsługiwać oba pola API: `value` i `heating_level_percentage`. Nieobsługiwane przesunięcia strefy czasowej rejestrować tylko raz i nie odpytywać ponownie do czasu zmiany oprogramowania układowego; urządzenie pozostaje online. Naprawić podwójne logowanie błędów API. (@webbummler) Zaktualizować zależności.",
+        "uk": "(@SmarthomeElektroniker) Покращити індикатори нагрівання в Device Manager для різних типів пристроїв. Масляні обігрівачі використовують фактичну потужність для визначення стану нагрівання та відображають заданий рівень нагрівання. Підтримувати обидва поля API: `value` та `heating_level_percentage`. Непідтримувані зміщення часового поясу реєструвати лише один раз і більше не опитувати до зміни прошивки; пристрій залишається в мережі. Виправити дублювання записів про помилки API. (@webbummler) Оновити залежності.",
+        "zh-cn": "(@SmarthomeElektroniker) 改进 Device Manager 中不同设备类型的加热指示器。油汀取暖器使用实际功率判断加热状态，并显示设定的加热档位。支持 API 字段 `value` 和 `heating_level_percentage`。不支持的时区偏移量仅记录一次，在固件更新前不再重复查询；设备保持在线。修复重复的 API 错误日志。(@webbummler) 更新项目依赖。"
+      },
+      "0.3.0": {
+        "en": "(@SmarthomeElektroniker) Add device manager cards for daily operation: status, on/off, heating indicator, operating mode, target temperature and heating power.",
+        "de": "(@SmarthomeElektroniker) Gerätemanagerkarten für den täglichen Betrieb hinzufügen: Status, Ein/Aus, Heizanzeige, Betriebsart, Solltemperatur und Heizleistung.",
+        "ru": "(@SmarthomeElektroniker) Добавьте карты управления устройствами для ежедневной работы: состояние, включение/выключение, индикатор нагрева, режим работы, целевая температура и мощность нагрева.",
+        "pt": "(@SmarthomeElektroniker) Adicione cartões do gerenciador de dispositivos para uso diário: status, ligar/desligar, indicador de aquecimento, modo de operação, temperatura desejada e potência de aquecimento.",
+        "nl": "(@SmarthomeElektroniker) Voeg apparaatbeheerkaarten toe voor dagelijks gebruik: status, aan/uit, verwarmingsindicator, bedrijfsmodus, doeltemperatuur en verwarmingsvermogen.",
+        "fr": "(@SmarthomeElektroniker) Ajoutez des cartes Device Manager pour le fonctionnement quotidien : état, marche/arrêt, voyant de chauffage, mode de fonctionnement, température cible et puissance de chauffe.",
+        "it": "(@SmarthomeElektroniker) Aggiungere schede Device Manager per l'uso quotidiano: stato, accensione/spegnimento, indicatore di riscaldamento, modalità di funzionamento, temperatura impostata e potenza di riscaldamento.",
+        "es": "(@SmarthomeElektroniker) Añada tarjetas de gestión de dispositivos para el uso diario: estado, encendido/apagado, indicador de calefacción, modo de funcionamiento, temperatura objetivo y potencia de calefacción.",
+        "pl": "(@SmarthomeElektroniker) Dodaj karty menedżera urządzeń do codziennej pracy: stan, włączanie/wyłączanie, wskaźnik ogrzewania, tryb pracy, docelowa temperatura i moc grzewcza.",
+        "uk": "(@SmarthomeElektroniker) Додайте картки менеджера пристроїв для щоденного використання: стан, увімкнення/вимкнення, індикатор нагрівання, режим роботи, задана температура та потужність нагрівання.",
+        "zh-cn": "(@SmarthomeElektroniker) 添加用于日常操作的设备管理卡：状态、开/关、加热指示器、操作模式、目标温度和加热功率。"
+      },
+      "0.2.5": {
+        "en": "Add new device controls, heating features and temperature presets.\nExpand device information and status data.\nImprove device management, communication and data cleanup.\nUpdate project dependencies.",
+        "de": "Neue Gerätesteuerungen, Heizfunktionen und Temperaturprofile hinzufügen.\nGeräteinformationen und Statusdaten erweitern.\nGeräteverwaltung, Kommunikation und Datenbereinigung verbessern.\nProjektabhängigkeiten aktualisieren.",
+        "ru": "Добавлены новые функции управления устройствами, отоплением и температурные профили.\nРасширена информация об устройствах и данные об их состоянии.\nУлучшены управление устройствами, связь и очистка данных.\nОбновлены зависимости проекта.",
+        "pt": "Adicionados novos controles de dispositivos, funções de aquecimento e predefinições de temperatura.\nAmpliadas as informações e os dados de estado dos dispositivos.\nMelhorados o gerenciamento de dispositivos, a comunicação e a limpeza de dados.\nAtualizadas as dependências do projeto.",
+        "nl": "Nieuwe apparaatbedieningen, verwarmingsfuncties en temperatuurinstellingen toegevoegd.\nApparaatinformatie en statusgegevens uitgebreid.\nApparaatbeheer, communicatie en gegevensopschoning verbeterd.\nProjectafhankelijkheden bijgewerkt.",
+        "fr": "Ajout de nouvelles commandes, fonctions de chauffage et préréglages de température.\nExtension des informations et des données d'état des appareils.\nAmélioration de la gestion des appareils, des communications et du nettoyage des données.\nMise à jour des dépendances du projet.",
+        "it": "Aggiunti nuovi controlli dei dispositivi, funzioni di riscaldamento e profili di temperatura.\nAmpliate le informazioni e i dati di stato dei dispositivi.\nMigliorate la gestione dei dispositivi, la comunicazione e la pulizia dei dati.\nAggiornate le dipendenze del progetto.",
+        "es": "Añadidos nuevos controles de dispositivos, funciones de calefacción y perfiles de temperatura.\nAmpliada la información y los datos de estado de los dispositivos.\nMejoradas la gestión de dispositivos, la comunicación y la limpieza de datos.\nActualizadas las dependencias del proyecto.",
+        "pl": "Dodano nowe funkcje sterowania urządzeniami, ogrzewaniem i profile temperatury.\nRozszerzono informacje o urządzeniach i dane dotyczące ich stanu.\nUlepszono zarządzanie urządzeniami, komunikację i czyszczenie danych.\nZaktualizowano zależności projektu.",
+        "uk": "Додано нові функції керування пристроями, опаленням і температурні профілі.\nРозширено інформацію про пристрої та дані про їхній стан.\nПокращено керування пристроями, зв'язок та очищення даних.\nОновлено залежності проєкту.",
+        "zh-cn": "新增设备控制、供暖功能和温度预设。\n扩展设备信息和状态数据。\n改进设备管理、通信和数据清理。\n更新项目依赖项。"
+      }
     },
-    "native": {
-        "devices": [],
-        "apiTimeout": 5,
-        "pollInterval1": 30,
-        "pollInterval2": 86400
+    "messages": [
+      {
+        "condition": {
+          "operand": "and",
+          "rules": [
+            "oldVersion<0.2.0",
+            "newVersion>=0.2.0"
+          ]
+        },
+        "title": {
+          "en": "Important: Breaking configuration change",
+          "de": "Wichtig: Inkompatible Konfigurationsänderung",
+          "ru": "Важно: несовместимое изменение конфигурации",
+          "pt": "Importante: alteração incompatível na configuração",
+          "nl": "Belangrijk: niet-compatibele configuratiewijziging",
+          "fr": "Important : modification incompatible de la configuration",
+          "it": "Importante: modifica incompatibile della configurazione",
+          "es": "Importante: cambio incompatible en la configuración",
+          "pl": "Ważne: niekompatybilna zmiana konfiguracji",
+          "uk": "Увага: несумісна зміна конфігурації",
+          "zh-cn": "重要：不兼容的配置变更"
+        },
+        "text": {
+          "en": "Version 0.2.0 replaces the single-device configuration with a device list. The previous configuration is not migrated automatically. Configure each Mill device with a device name and host (IP address or hostname). Device-specific states are now stored below separate device objects identified by their MAC addresses. Existing scripts, VIS widgets, Node-RED flows and other references to old state IDs must be updated.",
+          "de": "Version 0.2.0 ersetzt die Einzelgeräte-Konfiguration durch eine Geräteliste. Die bisherige Konfiguration wird nicht automatisch übernommen. Konfiguriere jedes Mill-Gerät mit einem Gerätenamen und einem Host (IP-Adresse oder Hostname). Gerätespezifische Datenpunkte liegen jetzt unter separaten Geräteobjekten, deren IDs auf den MAC-Adressen basieren. Bestehende Skripte, VIS-Widgets, Node-RED-Flows und andere Verweise auf alte Datenpunkt-IDs müssen angepasst werden.",
+          "ru": "Версия 0.2.0 заменяет конфигурацию одного устройства списком устройств. Предыдущая конфигурация не переносится автоматически. Настройте каждое устройство Mill, указав имя устройства и хост (IP-адрес или имя хоста). Данные каждого устройства теперь находятся под отдельным объектом, идентифицируемым MAC-адресом. Необходимо обновить существующие скрипты, виджеты VIS, потоки Node-RED и другие ссылки на старые идентификаторы состояний.",
+          "pt": "A versão 0.2.0 substitui a configuração de um único dispositivo por uma lista de dispositivos. A configuração anterior não é migrada automaticamente. Configure cada dispositivo Mill indicando um nome de dispositivo e o host (endereço IP ou nome do host). Os estados específicos de cada dispositivo passam a estar organizados sob objetos separados identificados pelo endereço MAC. É necessário atualizar os scripts, widgets VIS, fluxos Node-RED e outras referências aos antigos IDs de estado.",
+          "nl": "Versie 0.2.0 vervangt de configuratie voor één apparaat door een apparatenlijst. De bestaande configuratie wordt niet automatisch overgezet. Configureer elk Mill-apparaat met een apparaatnaam en host (IP-adres of hostnaam). Apparaatspecifieke statussen staan nu onder afzonderlijke apparaatobjecten die worden geïdentificeerd door het MAC-adres. Bestaande scripts, VIS-widgets, Node-RED-flows en andere verwijzingen naar oude status-ID's moeten worden bijgewerkt.",
+          "fr": "La version 0.2.0 remplace la configuration d’un appareil unique par une liste d’appareils. L’ancienne configuration n’est pas migrée automatiquement. Configurez chaque appareil Mill en indiquant un nom d’appareil et un hôte (adresse IP ou nom d’hôte). Les états propres à chaque appareil sont désormais organisés sous des objets distincts identifiés par leur adresse MAC. Les scripts, widgets VIS, flux Node-RED et autres références aux anciens identifiants d’état doivent être mis à jour.",
+          "it": "La versione 0.2.0 sostituisce la configurazione del singolo dispositivo con un elenco di dispositivi. La configurazione precedente non viene migrata automaticamente. Configura ogni dispositivo Mill specificando un nome del dispositivo e un host (indirizzo IP o nome host). Gli stati specifici di ciascun dispositivo sono ora organizzati sotto oggetti separati identificati tramite indirizzo MAC. Gli script, i widget VIS, i flussi Node-RED e gli altri riferimenti ai vecchi ID degli stati devono essere aggiornati.",
+          "es": "La versión 0.2.0 sustituye la configuración de un único dispositivo por una lista de dispositivos. La configuración anterior no se migra automáticamente. Configura cada dispositivo Mill indicando un nombre de dispositivo y un host (dirección IP o nombre de host). Los estados específicos de cada dispositivo ahora se encuentran bajo objetos separados identificados por su dirección MAC. Es necesario actualizar los scripts, widgets VIS, flujos de Node-RED y otras referencias a los antiguos ID de estado.",
+          "pl": "Wersja 0.2.0 zastępuje konfigurację pojedynczego urządzenia listą urządzeń. Dotychczasowa konfiguracja nie jest migrowana automatycznie. Skonfiguruj każde urządzenie Mill, podając nazwę urządzenia i host (adres IP lub nazwę hosta). Dane dotyczące poszczególnych urządzeń znajdują się teraz pod osobnymi obiektami identyfikowanymi adresem MAC. Należy zaktualizować istniejące skrypty, widżety VIS, przepływy Node-RED i inne odwołania do starych identyfikatorów stanów.",
+          "uk": "Версія 0.2.0 замінює конфігурацію одного пристрою списком пристроїв. Попередня конфігурація не переноситься автоматично. Налаштуйте кожен пристрій Mill, указавши назву пристрою та хост (IP-адресу або ім’я хоста). Стани кожного пристрою тепер знаходяться під окремими об’єктами, ідентифікованими MAC-адресою. Необхідно оновити наявні скрипти, віджети VIS, потоки Node-RED та інші посилання на старі ідентифікатори станів.",
+          "zh-cn": "0.2.0 版本将单设备配置替换为设备列表。原有配置不会自动迁移。请为每台 Mill 设备指定设备名称和主机（IP 地址或主机名）。每个设备的数据点现在位于以其 MAC 地址标识的独立设备对象下。现有脚本、VIS 小部件、Node-RED 流程以及其他对旧状态 ID 的引用都需要更新。"
+        },
+        "buttons": [
+          "agree",
+          "cancel"
+        ],
+        "level": "warn"
+      }
+    ],
+    "titleLang": {
+      "en": "Mill Heater",
+      "de": "Mill Heizungen",
+      "ru": "Обогреватель Mill",
+      "pt": "Aquecedor Mill",
+      "nl": "Mill-verwarming",
+      "fr": "Chauffage Mill",
+      "it": "Riscaldatore Mill",
+      "es": "Calefactor Mill",
+      "pl": "Grzejnik Mill",
+      "uk": "Обігрівач Mill",
+      "zh-cn": "Mill 暖风设备"
     },
-    "objects": [],
-    "instanceObjects": [
-        {
-            "_id": "info",
-            "type": "channel",
-            "common": {
-                "name": "Information"
-            },
-            "native": {}
+    "desc": {
+      "en": "Integrate Mill heating via the local API",
+      "de": "Mill Heizung über die lokale API integrieren",
+      "ru": "Интеграция отопительных приборов Mill через локальный API",
+      "pt": "Integrar aquecedores Mill através da API local",
+      "nl": "Mill-verwarming integreren via de lokale API",
+      "fr": "Intégrer le chauffage Mill via l’API locale",
+      "it": "Integrare il riscaldamento Mill tramite l’API locale",
+      "es": "Integrar la calefacción Mill mediante la API local",
+      "pl": "Integracja ogrzewania Mill za pomocą lokalnego API",
+      "uk": "Інтеграція обігрівачів Mill через локальний API",
+      "zh-cn": "通过本地 API 集成 Mill 暖气设备"
+    },
+    "authors": [
+      "webbummler <moin@webbummler.de>"
+    ],
+    "keywords": [
+      "automation",
+      "IoT",
+      "integration"
+    ],
+    "licenseInformation": {
+      "type": "free",
+      "license": "MIT"
+    },
+    "platform": "Javascript/Node.js",
+    "icon": "millheater.png",
+    "enabled": true,
+    "extIcon": "https://raw.githubusercontent.com/webbummler/ioBroker.millheater/main/admin/millheater.png",
+    "readme": "https://github.com/webbummler/ioBroker.millheater/blob/main/README.md",
+    "loglevel": "info",
+    "tier": 3,
+    "mode": "daemon",
+    "type": "climate-control",
+    "compact": true,
+    "connectionType": "local",
+    "dataSource": "poll",
+    "adminUI": {
+      "config": "json"
+    },
+    "messagebox": true,
+    "supportedMessages": {
+      "deviceManager": true
+    },
+    "restartAdapters": [
+      "vis"
+    ],
+    "dependencies": [
+      {
+        "js-controller": ">=6.0.11"
+      }
+    ],
+    "globalDependencies": [
+      {
+        "admin": ">=7.6.20"
+      }
+    ],
+    "nogit": true
+  },
+  "native": {
+    "devices": [],
+    "apiTimeout": 5,
+    "pollInterval1": 30,
+    "pollInterval2": 86400
+  },
+  "objects": [],
+  "instanceObjects": [
+    {
+      "_id": "info",
+      "type": "channel",
+      "common": {
+        "name": "Information"
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.connection",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Devices connected",
+          "de": "Geräte verbunden",
+          "ru": "Приборы подключены",
+          "pt": "Dispositivos conectados",
+          "nl": "Apparaten verbonden",
+          "fr": "Appareils connectés",
+          "it": "Dispositivi connessi",
+          "es": "Dispositivos conectados",
+          "pl": "Urządzenia połączone",
+          "uk": "Пристрої підключені",
+          "zh-cn": "设备已连接"
         },
-        {
-            "_id": "info.connection",
-            "type": "state",
-            "common": {
-                "name": {
-                    "en": "Devices connected",
-                    "de": "Geräte verbunden",
-                    "ru": "Приборы подключены",
-                    "pt": "Dispositivos conectados",
-                    "nl": "Apparaten verbonden",
-                    "fr": "Appareils connectés",
-                    "it": "Dispositivi connessi",
-                    "es": "Dispositivos conectados",
-                    "pl": "Urządzenia połączone",
-                    "uk": "Пристрої підключені",
-                    "zh-cn": "设备已连接"
-                },
-                "type": "boolean",
-                "role": "indicator.connected",
-                "read": true,
-                "write": false,
-                "def": false
-            },
-            "native": {}
+        "type": "boolean",
+        "role": "indicator.connected",
+        "read": true,
+        "write": false,
+        "def": false
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.discoveryRunning",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Device discovery running",
+          "de": "Gerätesuche läuft"
         },
-        {
-            "_id": "info.discoveryRunning",
-            "type": "state",
-            "common": {
-                "name": {
-                    "en": "Device discovery running",
-                    "de": "Gerätesuche läuft"
-                },
-                "type": "boolean",
-                "role": "indicator.working",
-                "read": true,
-                "write": false,
-                "def": false
-            },
-            "native": {}
-        }
-    ]
+        "type": "boolean",
+        "role": "indicator.working",
+        "read": true,
+        "write": false,
+        "def": false
+      },
+      "native": {}
+    }
+  ]
 }
