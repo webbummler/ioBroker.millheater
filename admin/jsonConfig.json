@@ -49,7 +49,7 @@
                     "title": "Status",
                     "width": "10%",
                     "text": "New",
-                    "hidden": "!((globalData._newlyDiscoveredHosts || []).includes(data.host) && !(originalData.devices || []).some(row => row && row.host === data.host))",
+                    "hidden": "!((Array.isArray(globalData._newlyDiscoveredHosts) && globalData._newlyDiscoveredHosts.includes(data.host)) && !(Array.isArray(originalData.devices) && originalData.devices.some(row => row && row.host === data.host)))",
                     "controlStyle": {
                         "display": "inline-block",
                         "padding": "3px 8px",
