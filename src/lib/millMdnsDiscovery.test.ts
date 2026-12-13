@@ -21,7 +21,7 @@ const adminConfig = JSON.parse(
 	fs.readFileSync(path.join(__dirname, "../../admin/jsonConfig.json"), "utf8"),
 ) as {
 	items: {
-		discoverDevices: { type: string; command: string; useNative: boolean };
+		discoverDevices: { type: string; command: string; useNative: boolean; jsonData: string };
 		_newlyDiscoveredHosts: { doNotSave: boolean; hidden: boolean };
 		devices: { items: Array<{ attr: string; type: string; hidden?: string }> };
 	};
