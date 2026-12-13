@@ -259,6 +259,17 @@ describe("verifyMillApiDevice", () => {
 	});
 
 
+	it("treats an explicit default port as the same configured host", async () => {
+		const candidates: DiscoveredMillDevice[] = [
+			{ macAddress: EXPECTED_MAC, address: "192.168.10.2", port: 80, name: "Panel" },
+		];
+		const configured = [{ userDefinedName: "Existing", host: "192.168.10.2:80", pollWhenOff: true }];
+
+		const result = await verifyAndMergeMillDevices(candidates, configured, [], 1_000, 84);
+		assert.deepEqual(result.devices, configured);
+		assert.deepEqual(result.newlyDiscoveredHosts, []);
+	});
+
 	it("skips a MAC address that already exists in the adapter's device tree", async () => {
 		const candidates: DiscoveredMillDevice[] = [
 			{ macAddress: EXPECTED_MAC, address: "192.168.10.2", port: 80, name: "Panel" },
