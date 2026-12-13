@@ -1306,9 +1306,7 @@ tests.integration(path.join(__dirname, ".."), {
 					{ apiTimeout: 1, pollInterval1: 5, pollInterval2: 60 },
 				);
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 				await waitForState(
 					harness,
 					deviceState(MAC_A, "control-status.current_power"),
@@ -1436,9 +1434,7 @@ tests.integration(path.join(__dirname, ".."), {
 					pollInterval2: 60,
 				});
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 				await waitForState(
 					harness,
 					deviceState(MAC_A, "control-status.current_power"),
@@ -1668,9 +1664,7 @@ tests.integration(path.join(__dirname, ".."), {
 				});
 
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 
 				await waitForStates(harness, [
 					deviceState(MAC_A, "control-status.set_temperature"),
@@ -2592,9 +2586,7 @@ tests.integration(path.join(__dirname, ".."), {
 				const port = await startTestServer(server);
 				await configureHarness(harness, [deviceConfig("Oil heater", port)]);
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 				await waitForState(
 					harness,
 					deviceState(MAC_A, "settings.heating_level_percentage"),
@@ -2701,9 +2693,7 @@ tests.integration(path.join(__dirname, ".."), {
 					pollInterval2: 10,
 				});
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 				await waitForState(
 					harness,
 					deviceState(MAC_A, "settings.limited_heating_power"),
@@ -2854,9 +2844,7 @@ tests.integration(path.join(__dirname, ".."), {
 
 				await configureHarness(harness, [deviceConfig("Storage heater", port)]);
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 
 				await waitForState(
 					harness,
@@ -2928,9 +2916,7 @@ tests.integration(path.join(__dirname, ".."), {
 					pollInterval2: 10,
 				});
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 				await waitForState(harness, deviceState(MAC_A, "settings.additional_mode"), state => state.val === 3);
 				await waitForState(harness, deviceState(MAC_A, "control-status.humidity"), state => state.val === 45.6);
 			});
@@ -3064,9 +3050,7 @@ tests.integration(path.join(__dirname, ".."), {
 					const port = await startTestServer(server);
 					await configureHarness(harness, [deviceConfig("Generic heater", port)]);
 					await harness.startAdapterAndWait();
-					await waitForAdapterLogs(harness, [
-						{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-					]);
+					await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 					await waitForState(harness, deviceState(MAC_A, "status.mac_address"), state => state.val === MAC_A);
 					await waitForState(
 						harness,
@@ -3187,9 +3171,7 @@ tests.integration(path.join(__dirname, ".."), {
 					pollInterval2: 60,
 				});
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 				await waitForState(
 					harness,
 					deviceState(MAC_A, "control-status.set_temperature"),
@@ -3358,9 +3340,7 @@ tests.integration(path.join(__dirname, ".."), {
 				});
 
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 				await waitForState(
 					harness,
 					deviceState(MAC_A, "control-status.set_temperature"),
@@ -3423,9 +3403,7 @@ tests.integration(path.join(__dirname, ".."), {
 				});
 				await configureHarness(harness, [deviceConfig("Replacement device", port)]);
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 				await waitForState(harness, deviceState(MAC_A, "status.mac_address"), state => state.val === MAC_A);
 				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === true);
 			});
@@ -3482,9 +3460,7 @@ tests.integration(path.join(__dirname, ".."), {
 				port = await startTestServer(server);
 				await configureHarness(harness, [deviceConfig("New room name", port)]);
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 				await waitForState(
 					harness,
 					deviceState(MAC_A, "info.host"),
@@ -3608,9 +3584,7 @@ tests.integration(path.join(__dirname, ".."), {
 					deviceConfig("Duplicate entry", port),
 				]);
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 				await waitForState(harness, deviceState(MAC_A, "status.mac_address"), state => state.val === MAC_A);
 				await waitForState(harness, `${INSTANCE}.info.connection`, state => state.val === true);
 			});
@@ -3761,9 +3735,7 @@ tests.integration(path.join(__dirname, ".."), {
 					pollInterval2: 60,
 				});
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 				await waitForState(
 					harness,
 					deviceState(MAC_A, "control-status.current_power"),
@@ -3828,9 +3800,7 @@ tests.integration(path.join(__dirname, ".."), {
 					pollInterval2: 60,
 				});
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 				assert.strictEqual(mock.countRequests("GET", "/oil-heater-power"), 1);
 			});
 
@@ -3891,9 +3861,7 @@ tests.integration(path.join(__dirname, ".."), {
 					pollInterval2: 60,
 				});
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 				await waitForState(
 					harness,
 					deviceState(MAC_A, "settings.heating_level_percentage"),
@@ -3945,9 +3913,7 @@ tests.integration(path.join(__dirname, ".."), {
 					pollInterval2: 60,
 				});
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 				await waitForState(
 					harness,
 					deviceState(MAC_A, "control-status.operation_mode"),
@@ -4050,9 +4016,7 @@ tests.integration(path.join(__dirname, ".."), {
 					pollInterval2: 4,
 				});
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 				await waitForState(
 					harness,
 					deviceState(MAC_A, "status.operation_key"),
@@ -4389,9 +4353,7 @@ tests.integration(path.join(__dirname, ".."), {
 				]);
 
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 
 				await waitForState(
 					harness,
@@ -4530,9 +4492,7 @@ tests.integration(path.join(__dirname, ".."), {
 				});
 
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 
 				await waitForState(
 					harness,
@@ -4638,9 +4598,7 @@ tests.integration(path.join(__dirname, ".."), {
 				});
 
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 
 				await waitForState(
 					harness,
@@ -4764,9 +4722,7 @@ tests.integration(path.join(__dirname, ".."), {
 				});
 
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 
 				await waitForStates(harness, [
 					deviceState(MAC_A, "settings.open_window.enabled"),
@@ -4970,9 +4926,7 @@ tests.integration(path.join(__dirname, ".."), {
 				});
 
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 
 				await waitForState(harness, deviceState(MAC_A, "system.timezone_offset"), state => state.val === 60);
 				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === true);
@@ -5438,9 +5392,7 @@ tests.integration(path.join(__dirname, ".."), {
 				});
 
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 
 				await waitForState(harness, stateId, state => state.val === false && state.ack === true);
 				await waitForState(
@@ -5580,9 +5532,7 @@ tests.integration(path.join(__dirname, ".."), {
 				});
 
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
 
 				await waitForState(
 					harness,
