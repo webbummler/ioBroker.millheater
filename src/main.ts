@@ -11,7 +11,13 @@ import * as utils from "@iobroker/adapter-core";
 import { MillHeaterDevice, type MillHeaterDeviceCallbacks, type MillHeaterDeviceConfig } from "./lib/millHeaterDevice";
 import { DEVICE_CHANNELS, DEVICE_STATES } from "./lib/deviceStates";
 import { MillDeviceManagement } from "./lib/deviceManagement";
-import { MillMdnsDiscovery, mergePendingDiscoveryHosts, verifyAndMergeMillDevices } from "./lib/millMdnsDiscovery";
+import {
+	getConfiguredMillDeviceMacAddresses,
+	MillMdnsDiscovery,
+	mergePendingDiscoveryHosts,
+	normalizeMillHost,
+	verifyAndMergeMillDevices,
+} from "./lib/millMdnsDiscovery";
 import { isValidDeviceHost, sanitizeLogMessage } from "./lib/utils";
 
 // Maximum number of MAC-based device trees and configured devices.
@@ -846,7 +852,23 @@ class Millheater extends utils.Adapter {
 				return;
 			}
 
-			const knownMacAddresses = await this.getKnownDeviceMacAddresses();
+			const configuredHosts = new Set<string>();
+			for (const host of this.configuredDeviceHosts) {
+				configuredHosts.add(normalizeMillHost(host));
+			}
+			for (const device of this.devices) {
+				configuredHosts.add(normalizeMillHost(device.configuredHost));
+			}
+			for (const row of payload.devices) {
+				if (row && typeof row === "object") {
+					const host = (row as Record<string, unknown>).host;
+					if (typeof host === "string" && isValidDeviceHost(host.trim())) {
+						configuredHosts.add(normalizeMillHost(host));
+					}
+				}
+			}
+
+			const knownMacAddresses = await this.getKnownDeviceMacAddresses(configuredHosts);
 			const verificationTimeout = Math.min(this.apiTimeout > 0 ? this.apiTimeout * 1000 : 3_000, 3_000);
 			const merged = await verifyAndMergeMillDevices(
 				candidates,
@@ -904,15 +926,15 @@ class Millheater extends utils.Adapter {
 	}
 
 	/**
-	 * Returns every MAC identity already represented by a device object tree.
+	 * Returns MAC identities that are already assigned to configured device hosts.
 	 *
-	 * Historical trees are included as well: a device may have received a new IP
-	 * address while its previous MAC-based tree still exists and its new address
-	 * has not yet been identified by the running device instance.
+	 * Historical trees whose previous host is no longer configured remain available
+	 * for rediscovery and can be reused by the existing device ownership logic.
 	 *
-	 * @returns Known MAC-based device IDs.
+	 * @param configuredHosts - Hosts in the saved config and current Admin draft.
+	 * @returns MAC IDs already owned by a configured device.
 	 */
-	private async getKnownDeviceMacAddresses(): Promise<Set<string>> {
+	private async getKnownDeviceMacAddresses(configuredHosts: Set<string>): Promise<Set<string>> {
 		const knownMacAddresses = new Set<string>();
 		for (const device of this.devices) {
 			if (device.id) {
@@ -922,8 +944,18 @@ class Millheater extends utils.Adapter {
 
 		try {
 			const deviceIds = await this.getDeviceTreeRows();
-			for (const deviceId of deviceIds) {
-				knownMacAddresses.add(deviceId.toLowerCase());
+			const trees = await Promise.all(
+				deviceIds.map(async id => {
+					const object = await this.getObjectAsync(id);
+					const native =
+						object && typeof object.native === "object" && object.native !== null
+							? (object.native as Record<string, unknown>)
+							: {};
+					return { id, host: native.host, ownerHost: native.ownerHost };
+				}),
+			);
+			for (const deviceId of getConfiguredMillDeviceMacAddresses(trees, configuredHosts)) {
+				knownMacAddresses.add(deviceId);
 			}
 		} catch (error) {
 			this.log.warn(
