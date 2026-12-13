@@ -52,11 +52,7 @@ export function getConfiguredMillDeviceMacAddresses(
 	trees: readonly { id: string; host: unknown; ownerHost: unknown }[],
 	configuredHosts: Iterable<string>,
 ): Set<string> {
-	const configured = new Set(
-		Array.from(configuredHosts)
-			.filter(isValidDeviceHost)
-			.map(normalizeMillHost),
-	);
+	const configured = new Set(Array.from(configuredHosts).filter(isValidDeviceHost).map(normalizeMillHost));
 	const result = new Set<string>();
 
 	for (const tree of trees) {
