@@ -334,9 +334,9 @@ export class MillHeaterDevice {
 		return this.deviceId;
 	}
 
-	/** Current API reachability, independent of whether the heater is switched on. */
-	public get isConnected(): boolean {
-		return this.apiConnected === true;
+	/** Whether the device is currently unreachable, based on the last API connection result. */
+	public get isUnreachable(): boolean {
+		return this.apiConnected !== true;
 	}
 
 	/** Configured host, either an IP address or a hostname. */
@@ -398,7 +398,9 @@ export class MillHeaterDevice {
 		await this.apiMutex.waitForUnlock();
 		if (this.deviceId) {
 			try {
-				await this.adapter.setState(`${this.deviceId}.info.connection`, false, true);
+				const unreachable = true;
+				await this.adapter.setState(`${this.deviceId}.info.unreachable`, unreachable, true);
+				await this.adapter.setState(`${this.deviceId}.info.connection`, !unreachable, true);
 			} catch (error) {
 				const message = error instanceof Error ? error.message : String(error);
 				this.adapter.log.warn(
@@ -918,8 +920,11 @@ export class MillHeaterDevice {
 			return;
 		}
 		const previousState = this.apiConnected;
+		const unreachable = !connected;
 
-		this.setStateChanged("info.connection", connected);
+		// The legacy reachable state is always derived from the official unreachable state.
+		this.setStateChanged("info.unreachable", unreachable);
+		this.setStateChanged("info.connection", !unreachable);
 
 		if (previousState === connected) {
 			if (!connected && error) {
