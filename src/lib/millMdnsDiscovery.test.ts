@@ -58,7 +58,7 @@ describe("isLocalMillAddress", () => {
 		for (const address of ["10.0.0.2", "172.16.0.2", "172.31.255.2", "192.168.10.2", "169.254.1.2"]) {
 			assert.equal(isLocalMillAddress(address), true, address);
 		}
-		for (const address of ["127.0.0.1", "192.0.2.10", "203.0.113.1", "224.0.0.1", "::1", "not-an-ip"]) {
+		for (const address of ["127.0.0.1", "100.64.0.1", "192.0.2.10", "203.0.113.1", "224.0.0.1", "::1", "not-an-ip"]) {
 			assert.equal(isLocalMillAddress(address), false, address);
 		}
 	});
@@ -256,6 +256,18 @@ describe("verifyMillApiDevice", () => {
 		assert.equal(result.devices.length, 2);
 		assert.deepEqual(result.newlyDiscoveredHosts, [host]);
 		assert.equal((result.devices[1] as { userDefinedName: string }).userDefinedName, "Hallway");
+	});
+
+
+	it("skips a MAC address that already exists in the adapter's device tree", async () => {
+		const candidates: DiscoveredMillDevice[] = [
+			{ macAddress: EXPECTED_MAC, address: "192.168.10.2", port: 80, name: "Panel" },
+		];
+		const configured = [{ userDefinedName: "Existing", host: "192.168.10.9", pollWhenOff: true }];
+
+		const result = await verifyAndMergeMillDevices(candidates, configured, [EXPECTED_MAC], 1_000, 84);
+		assert.deepEqual(result.devices, configured);
+		assert.deepEqual(result.newlyDiscoveredHosts, []);
 	});
 
 	it("keeps new-device markers only while the matching row is not saved or removed", () => {
