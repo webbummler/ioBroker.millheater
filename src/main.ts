@@ -815,7 +815,7 @@ class Millheater extends utils.Adapter {
 			respond({ error: "discoveryAlreadyRunning" });
 			return;
 		}
-		if (payload.devices.length > MAX_DEVICE_TREES) {
+		if (payload.devices.length >= MAX_DEVICE_TREES) {
 			respond({ result: "deviceLimitReached" });
 			return;
 		}
@@ -934,6 +934,7 @@ class Millheater extends utils.Adapter {
 			this.log.warn(
 				`Could not check existing Mill device identities before discovery: ${sanitizeLogMessage(error instanceof Error ? error.message : String(error))}`,
 			);
+			throw new Error("Cannot safely verify existing Mill device identities.");
 		}
 
 		return knownMacAddresses;
