@@ -29,6 +29,7 @@ function stateObject(write: boolean, extra: Partial<ioBroker.StateCommon> = {}):
 }
 
 const ALL_OBJECTS: Record<string, ioBroker.Object> = {
+	"info.unreachable": stateObject(false),
 	"info.connection": stateObject(false),
 	"info.deviceType": stateObject(false),
 	"status.operation_key": stateObject(false),
@@ -104,8 +105,8 @@ describe("device manager", () => {
 			assert.deepEqual(card.model, { stateId: `${base}.info.deviceType` });
 			assert.deepEqual(card.status, {
 				connection: {
-					stateId: `${base}.info.connection`,
-					mapping: { true: "connected", false: "disconnected" },
+					stateId: `${base}.info.unreachable`,
+					mapping: { true: "disconnected", false: "connected" },
 				},
 				warning: { stateId: `${base}.status.operation_key` },
 			});
@@ -149,6 +150,22 @@ describe("device manager", () => {
 			assert.match(String(items.targetTemperature.hidden), />= 5/);
 		});
 
+		it("falls back to the legacy connection state when unreachable is not available", () => {
+			const base = "millheater.0.aabbccddeeff";
+			const card = buildCard({
+				namespace: "millheater.0",
+				deviceId: "aabbccddeeff",
+				objectId: "aabbccddeeff",
+				fallbackName: "Living room",
+				objects: { "info.connection": stateObject(false) },
+			});
+			assert.deepEqual(card.status, {
+				connection: {
+					stateId: `${base}.info.connection`,
+					mapping: { true: "connected", false: "disconnected" },
+				},
+			});
+		});
 		it("has no controls for read-only states", () => {
 			const objects = {
 				...ALL_OBJECTS,
