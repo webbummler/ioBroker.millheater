@@ -21,7 +21,17 @@ const adminConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../admin
 	items: {
 		discoverDevices: { type: string; command: string; useNative: boolean; jsonData: string };
 		_newlyDiscoveredHosts: { doNotSave: boolean; hidden: boolean };
-		devices: { items: Array<{ attr: string; type: string; hidden?: string }> };
+		discoveryRunningInfo: {
+			type: string;
+			text: string;
+			hidden: string;
+			dependsOnStates: { discoveryRunning: string };
+		};
+		devices: {
+			items: Array<{ attr: string; type: string; hidden?: string }>;
+			hidden: string;
+			dependsOnStates: { discoveryRunning: string };
+		};
 	};
 };
 
@@ -48,6 +58,13 @@ describe("Admin discovery configuration", () => {
 		const statusColumn = adminConfig.items.devices.items.find(item => item.attr === "discoveryStatus");
 		assert.equal(statusColumn?.type, "staticText");
 		assert.ok(statusColumn?.hidden?.includes("originalData.devices"));
+		assert.equal(adminConfig.items.devices.dependsOnStates.discoveryRunning, ".info.discoveryRunning");
+		assert.ok(adminConfig.items.devices.hidden.includes("_states.discoveryRunning"));
+		assert.equal(
+			adminConfig.items.discoveryRunningInfo.dependsOnStates.discoveryRunning,
+			".info.discoveryRunning",
+		);
+		assert.ok(adminConfig.items.discoveryRunningInfo.text.includes("temporarily hidden"));
 	});
 });
 
