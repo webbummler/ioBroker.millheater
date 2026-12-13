@@ -6,7 +6,7 @@
             "type": "sendto",
             "command": "discoverMillDevices",
             "label": "Search for Mill devices",
-            "help": "Searches the local network for Mill devices and adds verified devices that are not configured yet to the table. Review the entries and save the configuration to apply them.",
+            "help": "Searches the local network for Mill devices. Verified devices whose MAC identities are not already known to the adapter are added to the table. Review new entries and save the configuration to apply them.",
             "variant": "contained",
             "color": "primary",
             "icon": "search",
@@ -16,7 +16,7 @@
             "useNative": true,
             "result": {
                 "devicesFound": "Added %s new Mill device(s) to the table. Review the entries and save the configuration to apply them.",
-                "noNewDevices": "No new unconfigured Mill devices were found.",
+                "noNewDevices": "No new Mill devices were found.",
                 "deviceLimitReached": "The maximum of 84 configured Mill devices has been reached."
             },
             "error": {
@@ -52,7 +52,7 @@
         "devices": {
             "type": "table",
             "label": "Mill devices",
-            "help": "Configure each Mill device manually or use the search button to find devices on the local network. Discovered devices are verified, and already configured devices are skipped. Review new entries and save the configuration to apply them.<br>If polling while the device is switched off is disabled, polling stops when the adapter detects that the device is off. An external switch-on is not detected until the adapter restarts or the device is switched on through ioBroker.",
+            "help": "Configure each Mill device manually or use the search button to find devices on the local network. Discovered devices are verified; devices whose MAC identities are already known to the adapter are skipped. Review new entries and save the configuration to apply them.<br>If polling while the device is switched off is disabled, polling stops when the adapter detects that the device is off. An external switch-on is not detected until the adapter restarts or the device is switched on through ioBroker.",
             "items": [
                 {
                     "type": "text",
