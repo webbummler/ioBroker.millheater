@@ -10,10 +10,10 @@ import {
 	verifyAndMergeMillDevices,
 	verifyMillApiDevice,
 	type DiscoveredMillDevice,
-	type MillMdnsTestBrowser,
-} from "./millMdnsDiscovery";
+	} from "./millMdnsDiscovery";
 
 const EXPECTED_MAC = "aabbccddeeff";
+type TestBrowser = EventEmitter & { stop(): void };
 
 const validService = {
 	type: "mill",
@@ -73,7 +73,7 @@ describe("parseMillMdnsService", () => {
 
 describe("MillMdnsDiscovery", () => {
 	it("collects service announcements and closes the browser and socket when stopped", async () => {
-		const browser = new EventEmitter() as MillMdnsTestBrowser;
+		const browser = new EventEmitter() as TestBrowser;
 		let browserStopped = false;
 		let socketDestroyed = false;
 		browser.stop = () => {
@@ -90,7 +90,7 @@ describe("MillMdnsDiscovery", () => {
 
 		const result = discovery.scan(30_000);
 		browser.emit("up", validService);
-		discovery.stop();
+		await discovery.stop();
 
 		assert.deepEqual(await result, [
 			{
@@ -105,7 +105,7 @@ describe("MillMdnsDiscovery", () => {
 	});
 
 	it("rejects a second scan on the same discovery instance", async () => {
-		const browser = new EventEmitter() as MillMdnsTestBrowser;
+		const browser = new EventEmitter() as TestBrowser;
 		browser.stop = () => undefined;
 		const discovery = new MillMdnsDiscovery(() => ({
 			find: () => browser,
@@ -113,7 +113,7 @@ describe("MillMdnsDiscovery", () => {
 		}) as never);
 
 		const result = discovery.scan(30_000);
-		discovery.stop();
+		await discovery.stop();
 		await result;
 		await assert.rejects(discovery.scan(), /already been used/);
 	});
@@ -228,7 +228,7 @@ describe("verifyMillApiDevice", () => {
 		const result = await verifyAndMergeMillDevices(candidates, configured, [], 1_000, 84);
 		assert.equal(result.devices.length, 2);
 		assert.deepEqual(result.newlyDiscoveredHosts, [host]);
-		assert.equal(result.devices[1].userDefinedName, "Hallway");
+		assert.equal((result.devices[1] as { userDefinedName: string }).userDefinedName, "Hallway");
 	});
 
 	it("keeps new-device markers only while the matching row is not saved or removed", () => {
