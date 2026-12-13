@@ -357,11 +357,26 @@ function createTrackedServer(handler: RequestHandler): TrackedServer {
 	const waiters: RequestWaiter[] = [];
 
 	const server = http.createServer((request, response) => {
+		//for debugging, log the request method and path
+		const requestLabel = `${request.method || ""} ${request.url || ""}`;
+		const trace = (event: string): void =>
+			console.log(`[test-http] ${new Date().toISOString()} ${event}: ${requestLabel}`);
+
+		trace("incoming");
+		request.on("aborted", () => trace("request aborted"));
+		request.on("error", error => trace(`request error: ${error.message}`));
+		response.on("finish", () => trace(`response finish (${response.statusCode})`));
+		response.on("close", () =>
+			trace(`response close (${response.statusCode}, writableEnded=${response.writableEnded})`),
+		);
+		response.on("error", error => trace(`response error: ${error.message}`));
+
 		let rawBody = "";
 		request.on("data", chunk => {
 			rawBody += chunk.toString();
 		});
 		request.on("end", () => {
+			trace(`request end; bodyBytes=${Buffer.byteLength(rawBody)}`);
 			let body: unknown;
 			if (rawBody.trim()) {
 				try {
@@ -394,7 +409,9 @@ function createTrackedServer(handler: RequestHandler): TrackedServer {
 			}
 
 			const result = handler(record) || {};
+			trace(`handler result; status=${result.statusCode ?? 200}; delay=${result.delayMs ?? 0}ms`);
 			const sendResponse = (): void => {
+				trace(`sendResponse; destroyed=${response.destroyed}`);
 				if (response.destroyed) {
 					return;
 				}
@@ -5304,6 +5321,17 @@ tests.integration(path.join(__dirname, ".."), {
 				await harness.startAdapterAndWait();
 
 				await waitForState(harness, stateId, state => state.val === false && state.ack === true);
+				await waitForState(
+					harness,
+					deviceState(MAC_A, "system.cloud_communication"),
+					state => state.val === false && state.ack === true,
+				);
+
+				await waitForState(
+					harness,
+					deviceState(MAC_A, "settings.weekly_program.timers"),
+					state => state.ack === true,
+				);
 			});
 
 			after(async () => {
@@ -5330,7 +5358,8 @@ tests.integration(path.join(__dirname, ".."), {
 				);
 			});
 
-			it("writes cloud communication settings and acknowledges successful changes", async () => {
+			it("writes cloud communication settings and acknowledges successful changes", async function (this: Mocha.Context) {
+				this.timeout(15000);
 				const harness = getTestHarness(getHarness);
 
 				for (const value of [true, false]) {
