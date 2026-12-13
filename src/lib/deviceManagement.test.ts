@@ -29,7 +29,7 @@ function stateObject(write: boolean, extra: Partial<ioBroker.StateCommon> = {}):
 }
 
 const ALL_OBJECTS: Record<string, ioBroker.Object> = {
-	"info.connection": stateObject(false),
+	"info.unreachable": stateObject(false),
 	"info.deviceType": stateObject(false),
 	"status.operation_key": stateObject(false),
 	"control-status.ambient_temperature": stateObject(false),
@@ -104,8 +104,8 @@ describe("device manager", () => {
 			assert.deepEqual(card.model, { stateId: `${base}.info.deviceType` });
 			assert.deepEqual(card.status, {
 				connection: {
-					stateId: `${base}.info.connection`,
-					mapping: { true: "connected", false: "disconnected" },
+					stateId: `${base}.info.unreachable`,
+					mapping: { true: "disconnected", false: "connected" },
 				},
 				warning: { stateId: `${base}.status.operation_key` },
 			});
