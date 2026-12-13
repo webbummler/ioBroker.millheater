@@ -123,10 +123,7 @@ class Millheater extends utils.Adapter {
 
 		this.configuredDeviceHosts = new Set(configuredDevices.map(device => device.host.toLowerCase()));
 		if (configuredDevices.length === 0) {
-			const message = "At least one Mill device must be configured.";
-			this.log.error(message);
-			this.terminate(message, utils.EXIT_CODES.INVALID_ADAPTER_CONFIG);
-			return;
+			this.log.info("No Mill devices configured yet. Add one in the Admin instance settings or search for devices.");
 		}
 
 		await this.createInstanceInfoObjects();
