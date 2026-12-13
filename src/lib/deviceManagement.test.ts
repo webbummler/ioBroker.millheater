@@ -149,6 +149,22 @@ describe("device manager", () => {
 			assert.match(String(items.targetTemperature.hidden), />= 5/);
 		});
 
+		it("falls back to the legacy connection state when unreachable is not available", () => {
+			const base = "millheater.0.aabbccddeeff";
+			const card = buildCard({
+				namespace: "millheater.0",
+				deviceId: "aabbccddeeff",
+				objectId: "aabbccddeeff",
+				fallbackName: "Living room",
+				objects: { "info.connection": stateObject(false) },
+			});
+			assert.deepEqual(card.status, {
+				connection: {
+					stateId: `${base}.info.connection`,
+					mapping: { true: "connected", false: "disconnected" },
+				},
+			});
+		});
 		it("has no controls for read-only states", () => {
 			const objects = {
 				...ALL_OBJECTS,
