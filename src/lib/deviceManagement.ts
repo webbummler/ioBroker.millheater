@@ -287,7 +287,10 @@ export function buildCard(p: CardParameters): DeviceInfo<string> {
 		status.connection = { stateId: full(S.unreachable), mapping: { true: "disconnected", false: "connected" } };
 	} else if (has(S.legacyConnection)) {
 		// Historical trees may not have info.unreachable until the device is identified again.
-		status.connection = { stateId: full(S.legacyConnection), mapping: { true: "connected", false: "disconnected" } };
+		status.connection = {
+			stateId: full(S.legacyConnection),
+			mapping: { true: "connected", false: "disconnected" },
+		};
 	}
 	if (has(S.operationKey)) {
 		// empty while there is no fault, otherwise the fault text of the device
