@@ -12,7 +12,7 @@
             "icon": "search",
             "showProcess": true,
             "timeout": 25000,
-            "jsonData": "{\"devices\": ${JSON.stringify(data.devices || [])}, \"newlyDiscoveredHosts\": ${JSON.stringify(data._newlyDiscoveredHosts || [])}}",
+            "jsonData": "{\"devices\": ${JSON.stringify(data.devices || [])}, \"_newlyDiscoveredHosts\": ${JSON.stringify(data._newlyDiscoveredHosts || [])}}",
             "useNative": true,
             "result": {
                 "devicesFound": "Added %s new Mill device(s) to the table. Review the entries and save the configuration to apply them.",
