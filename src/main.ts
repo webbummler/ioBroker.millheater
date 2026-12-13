@@ -340,31 +340,56 @@ class Millheater extends utils.Adapter {
 			});
 
 			// Also reactivate an existing tree when its MAC address returns.
-			// Read the existing device object before updating it.
+			// Read the existing device object to validate it and check for the deprecated onlineId.
 			const existingDeviceObject = await this.getObjectAsync(deviceId);
 
 			if (!existingDeviceObject || existingDeviceObject.type !== "device") {
 				throw new Error(`Device object ${deviceId} is missing or is not a device during initialization.`);
 			}
 
-			// Replace the complete statusStates object to remove the deprecated onlineId.
-			// extendObject would merge the object and retain the old onlineId.
-			await this.setObject(deviceId, {
-				...existingDeviceObject,
-				common: {
-					...existingDeviceObject.common,
-					name: device.userDefinedName,
-					statusStates: {
-						offlineId: "info.unreachable",
+			const statusStates = existingDeviceObject.common.statusStates as Record<string, unknown> | undefined;
+
+			if (statusStates && Object.prototype.hasOwnProperty.call(statusStates, "onlineId")) {
+				// Migration: remove the deprecated onlineId while preserving other statusStates entries.
+				// extendObject deep-merges objects and cannot delete individual keys.
+				const remainingStatusStates: Record<string, unknown> = { ...statusStates };
+				delete remainingStatusStates.onlineId;
+
+				// A complete object update is only necessary while the deprecated key still exists.
+				await this.setObject(deviceId, {
+					...existingDeviceObject,
+					common: {
+						...existingDeviceObject.common,
+						name: device.userDefinedName,
+						statusStates: {
+							...remainingStatusStates,
+							offlineId: "info.unreachable",
+						},
 					},
-				},
-				native: {
-					...(existingDeviceObject.native as Record<string, unknown>),
-					host: device.configuredHost,
-					ownerHost: normalizedHost,
-					retiredAt: 0,
-				},
-			});
+					native: {
+						...(existingDeviceObject.native as Record<string, unknown>),
+						host: device.configuredHost,
+						ownerHost: normalizedHost,
+						retiredAt: 0,
+					},
+				});
+			} else {
+				// Normal case: update only the properties managed by this adapter.
+				// Other common, statusStates and native properties remain untouched.
+				await this.extendObject(deviceId, {
+					common: {
+						name: device.userDefinedName,
+						statusStates: {
+							offlineId: "info.unreachable",
+						},
+					},
+					native: {
+						host: device.configuredHost,
+						ownerHost: normalizedHost,
+						retiredAt: 0,
+					},
+				});
+			}
 
 			for (const [id, name] of DEVICE_CHANNELS) {
 				if (!device.isChannelSupported(id)) {
