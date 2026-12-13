@@ -43,13 +43,6 @@ export interface VerifiedMillDevice {
 	customName: string | undefined;
 }
 
-/** A row in the adapter's configured-device table. */
-export interface DiscoveredMillDeviceConfig {
-	userDefinedName: string;
-	host: string;
-	pollWhenOff: boolean;
-}
-
 /** Result of verifying and merging mDNS candidates with the current configuration. */
 export interface MillDiscoveryMergeResult {
 	/** Original rows plus the newly verified devices. */
@@ -81,7 +74,8 @@ export function isLocalMillAddress(address: string): boolean {
 		first === 10 ||
 		(first === 172 && second >= 16 && second <= 31) ||
 		(first === 192 && second === 168) ||
-		(first === 169 && second === 254)
+		(first === 169 && second === 254) ||
+		(first === 100 && second >= 64 && second <= 127)
 	);
 }
 
@@ -466,7 +460,7 @@ export async function verifyAndMergeMillDevices(
 
 			try {
 				const verified = await verifyMillApiDevice(host, candidate.macAddress, timeoutMs, signal);
-				if (configuredHosts.has(hostKey) || knownMacs.has(verified.macAddress)) {
+				if (devices.length >= maxDevices || configuredHosts.has(hostKey) || knownMacs.has(verified.macAddress)) {
 					continue;
 				}
 
@@ -484,7 +478,7 @@ export async function verifyAndMergeMillDevices(
 		}
 	};
 
-	const workerCount = Math.min(MAX_MDNS_VERIFICATIONS, candidates.length);
+	const workerCount = Math.min(MAX_MDNS_VERIFICATIONS, candidates.length, Math.max(0, maxDevices - devices.length));
 	await Promise.all(Array.from({ length: workerCount }, () => worker()));
 
 	if (signal?.aborted) {
@@ -530,7 +524,7 @@ export function mergePendingDiscoveryHosts(
 		}
 		const host = candidate.trim();
 		const hostKey = host.toLowerCase();
-		if (configuredHosts.has(hostKey) && !resultHosts.has(hostKey)) {
+		if (isValidDeviceHost(host) && configuredHosts.has(hostKey) && !resultHosts.has(hostKey)) {
 			result.push(host);
 			resultHosts.add(hostKey);
 		}
@@ -539,5 +533,3 @@ export function mergePendingDiscoveryHosts(
 	return result;
 }
 
-/** Test-only browser emitter shape; exported for structural typing of DNS-SD test doubles. */
-export type MillMdnsTestBrowser = EventEmitter & { stop(): void };
