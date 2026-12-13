@@ -348,6 +348,7 @@ class Millheater extends utils.Adapter {
 			}
 
 			// Replace the complete statusStates object to remove the deprecated onlineId.
+			// extendObject would merge the object and retain the old onlineId.
 			await this.setObject(deviceId, {
 				...existingDeviceObject,
 				common: {
