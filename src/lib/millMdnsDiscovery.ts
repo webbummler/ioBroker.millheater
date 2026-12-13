@@ -6,7 +6,6 @@
  */
 
 import * as http from "node:http";
-import { EventEmitter } from "node:events";
 import { isIP } from "node:net";
 import { StringDecoder } from "node:string_decoder";
 import Bonjour = require("bonjour-service");
@@ -149,6 +148,7 @@ export class MillMdnsDiscovery {
 	private resolveResult: ((devices: DiscoveredMillDevice[]) => void) | undefined;
 	private rejectResult: ((error: Error) => void) | undefined;
 	private finished = false;
+	private finishPromise: Promise<void> | undefined;
 
 	/**
 	 * @param createBonjour - Factory used to create the DNS-SD client; injectable for tests.
@@ -204,8 +204,9 @@ export class MillMdnsDiscovery {
 	}
 
 	/** Stops an active search and releases its browser and UDP socket. */
-	public stop(): void {
+	public stop(): Promise<void> {
 		this.finish();
+		return this.finishPromise ?? Promise.resolve();
 	}
 
 	/**
@@ -234,28 +235,31 @@ export class MillMdnsDiscovery {
 		const instance = this.bonjour;
 		this.bonjour = undefined;
 
-		const complete = (): void => {
-			const resolve = this.resolveResult;
-			const reject = this.rejectResult;
-			this.resolveResult = undefined;
-			this.rejectResult = undefined;
+		this.finishPromise = new Promise<void>(resolveCleanup => {
+			const complete = (): void => {
+				const resolve = this.resolveResult;
+				const reject = this.rejectResult;
+				this.resolveResult = undefined;
+				this.rejectResult = undefined;
 
-			if (error) {
-				reject?.(error instanceof Error ? error : new Error(String(error)));
+				if (error) {
+					reject?.(error instanceof Error ? error : new Error(String(error)));
+				} else {
+					resolve?.([...this.found.values()]);
+				}
+				resolveCleanup();
+			};
+
+			if (instance) {
+				try {
+					instance.destroy(complete);
+				} catch {
+					complete();
+				}
 			} else {
-				resolve?.([...this.found.values()]);
-			}
-		};
-
-		if (instance) {
-			try {
-				instance.destroy(complete);
-			} catch {
 				complete();
 			}
-		} else {
-			complete();
-		}
+		});
 	}
 }
 
