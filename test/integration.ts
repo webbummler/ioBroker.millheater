@@ -1021,6 +1021,7 @@ tests.integration(path.join(__dirname, ".."), {
 					deviceState(MAC_A, "status.version"),
 					deviceState(MAC_A, "status.operation_key"),
 					deviceState(MAC_A, "status.mac_address"),
+					deviceState(MAC_A, "info.unreachable"),
 					deviceState(MAC_A, "control-status.ambient_temperature"),
 					deviceState(MAC_A, "control-status.connected_to_cloud"),
 					deviceState(MAC_A, "control-status.control_signal"),
@@ -1037,6 +1038,7 @@ tests.integration(path.join(__dirname, ".."), {
 					deviceState(MAC_B, "status.version"),
 					deviceState(MAC_B, "status.operation_key"),
 					deviceState(MAC_B, "status.mac_address"),
+					deviceState(MAC_B, "info.unreachable"),
 					deviceState(MAC_B, "control-status.ambient_temperature"),
 					deviceState(MAC_B, "control-status.current_power"),
 					deviceState(MAC_B, "settings.temperature_calibration_offset"),
@@ -1072,6 +1074,7 @@ tests.integration(path.join(__dirname, ".."), {
 					"status.operation_key": "test-operation",
 					"status.mac_address": MAC_A,
 					"info.deviceType": "Unknown",
+					"info.unreachable": false,
 					"info.connection": true,
 					"info.name": "Living room",
 					"info.host": getTestServerHost(serverA),
@@ -1094,6 +1097,7 @@ tests.integration(path.join(__dirname, ".."), {
 					"status.operation_key": "test-operation",
 					"status.mac_address": MAC_B,
 					"info.deviceType": "Panel",
+					"info.unreachable": false,
 					"info.connection": true,
 					"info.name": "Bedroom",
 					"info.host": getTestServerHost(serverB),
@@ -1135,8 +1139,14 @@ tests.integration(path.join(__dirname, ".."), {
 				);
 				assert.strictEqual((await harness.states.getStateAsync(`${INSTANCE}.info.connection`)).val, true);
 
-				assert.ok(await harness.objects.getObjectAsync(deviceRoot(MAC_A)));
-				assert.ok(await harness.objects.getObjectAsync(deviceRoot(MAC_B)));
+				const deviceAObject = await harness.objects.getObjectAsync(deviceRoot(MAC_A));
+				const deviceBObject = await harness.objects.getObjectAsync(deviceRoot(MAC_B));
+				assert.ok(deviceAObject);
+				assert.ok(deviceBObject);
+				assert.deepStrictEqual(deviceAObject.common.statusStates, { offlineId: "info.unreachable" });
+				assert.deepStrictEqual(deviceBObject.common.statusStates, { offlineId: "info.unreachable" });
+				const unreachableObject = await harness.objects.getObjectAsync(deviceState(MAC_A, "info.unreachable"));
+				assert.strictEqual(unreachableObject.common.role, "indicator.maintenance.unreach");
 				assert.ok(await harness.objects.getObjectAsync(deviceState(MAC_B, "settings.limited_heating_power")));
 				assert.strictEqual(
 					await harness.objects.getObjectAsync(deviceState(MAC_B, "control-status.humidity")),
@@ -1415,13 +1425,15 @@ tests.integration(path.join(__dirname, ".."), {
 				responseMode = "timeout";
 				await waitForPollingRequests(mock, "/control-status", 2);
 				await new Promise(resolve => setTimeout(resolve, timeoutResponseDelay + 200));
-				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === false);
+				await waitForState(harness, deviceState(MAC_A, "info.unreachable"), state => state.val === true);
+				assert.strictEqual((await harness.states.getStateAsync(deviceState(MAC_A, "info.connection"))).val, false);
 				assert.strictEqual((await harness.states.getStateAsync(stateId)).val, 750);
 
 				currentPower = 800;
 				responseMode = "valid";
 				await waitForPollingRequests(mock, "/control-status", 2);
 				await waitForState(harness, stateId, state => state.val === 800, 8000);
+				await waitForState(harness, deviceState(MAC_A, "info.unreachable"), state => state.val === false);
 				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === true);
 			});
 
@@ -1454,6 +1466,7 @@ tests.integration(path.join(__dirname, ".."), {
 				responseMode = "oversized";
 				await waitForPollingRequests(mock, "/control-status", 2);
 
+				await waitForState(harness, deviceState(MAC_A, "info.unreachable"), state => state.val === true);
 				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === false);
 
 				assert.strictEqual(
@@ -1468,6 +1481,7 @@ tests.integration(path.join(__dirname, ".."), {
 
 				await waitForPollingRequests(mock, "/control-status", 2);
 				await waitForState(harness, stateId, state => state.val === 810, 8000);
+				await waitForState(harness, deviceState(MAC_A, "info.unreachable"), state => state.val === false);
 				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === true);
 			});
 
@@ -1481,6 +1495,7 @@ tests.integration(path.join(__dirname, ".."), {
 
 				await waitForPollingRequests(mock, "/control-status", 2);
 
+				await waitForState(harness, deviceState(MAC_A, "info.unreachable"), state => state.val === true, 5000);
 				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === false, 5000);
 
 				assert.strictEqual(
@@ -1500,6 +1515,7 @@ tests.integration(path.join(__dirname, ".."), {
 
 				await waitForPollingRequests(mock, "/control-status", 2);
 				await waitForState(harness, stateId, state => state.val === 850, 8000);
+				await waitForState(harness, deviceState(MAC_A, "info.unreachable"), state => state.val === false);
 				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === true);
 			});
 		});
