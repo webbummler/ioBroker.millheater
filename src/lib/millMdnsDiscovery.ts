@@ -26,7 +26,7 @@ const MAX_STATUS_RESPONSE_SIZE = 64 * 1024;
  * @param host - Validated or configured host value.
  * @returns Lowercase host key with the effective port included.
  */
-function normalizeMillHost(host: string): string {
+export function normalizeMillHost(host: string): string {
 	const normalized = host.trim().toLowerCase();
 	if (!isValidDeviceHost(normalized)) {
 		return normalized;
@@ -36,6 +36,39 @@ function normalizeMillHost(host: string): string {
 		return `${normalized.slice(0, separator)}:${normalized.slice(separator + 1)}`;
 	}
 	return `${normalized}:80`;
+}
+
+/**
+ * Selects MAC-based trees that still belong to a configured device host.
+ *
+ * Retired or otherwise unconfigured trees are deliberately not returned: they
+ * can be reused when a previously removed heater is discovered again.
+ *
+ * @param trees - Existing MAC-based device trees and their stored host ownership.
+ * @param configuredHosts - Hosts in the saved config and current Admin draft.
+ * @returns MAC IDs already assigned to a configured host.
+ */
+export function getConfiguredMillDeviceMacAddresses(
+	trees: readonly { id: string; host: unknown; ownerHost: unknown }[],
+	configuredHosts: Iterable<string>,
+): Set<string> {
+	const configured = new Set(
+		Array.from(configuredHosts)
+			.filter(isValidDeviceHost)
+			.map(normalizeMillHost),
+	);
+	const result = new Set<string>();
+
+	for (const tree of trees) {
+		const owners = [tree.host, tree.ownerHost]
+			.filter((host): host is string => typeof host === "string" && isValidDeviceHost(host.trim()))
+			.map(normalizeMillHost);
+		if (owners.some(host => configured.has(host))) {
+			result.add(tree.id.toLowerCase());
+		}
+	}
+
+	return result;
 }
 
 type BonjourInstance = InstanceType<typeof Bonjour>;
