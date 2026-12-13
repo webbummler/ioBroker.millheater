@@ -1,0 +1,41 @@
+name: Format final Mill discovery changes
+
+on:
+  push:
+    branches:
+      - feature/mill-mdns-discovery
+    paths:
+      - "src/lib/millMdnsDiscovery.ts"
+      - "src/lib/millMdnsDiscovery.test.ts"
+      - "src/main.ts"
+      - ".github/workflows/format-mdns.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/mill-mdns-discovery
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: npm
+      - run: npm ci
+      - name: Format changed TypeScript files
+        run: npx prettier --write src/lib/millMdnsDiscovery.ts src/lib/millMdnsDiscovery.test.ts src/main.ts
+      - name: Commit formatted files
+        run: |
+          if git diff --quiet; then
+            echo "Files already formatted"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/lib/millMdnsDiscovery.ts src/lib/millMdnsDiscovery.test.ts src/main.ts
+          git commit -m "Format final Mill discovery changes"
+          git push origin HEAD:feature/mill-mdns-discovery
