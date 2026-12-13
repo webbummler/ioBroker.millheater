@@ -1,6 +1,8 @@
 import * as assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import * as http from "node:http";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import {
 	getMillDiscoveredHost,
 	isLocalMillAddress,
@@ -15,6 +17,16 @@ import {
 const EXPECTED_MAC = "aabbccddeeff";
 type TestBrowser = EventEmitter & { stop(): void };
 
+const adminConfig = JSON.parse(
+	fs.readFileSync(path.join(__dirname, "../../admin/jsonConfig.json"), "utf8"),
+) as {
+	items: {
+		discoverDevices: { type: string; command: string; useNative: boolean };
+		_newlyDiscoveredHosts: { doNotSave: boolean; hidden: boolean };
+		devices: { items: Array<{ attr: string; type: string; hidden?: string }> };
+	};
+};
+
 const validService = {
 	type: "mill",
 	protocol: "tcp",
@@ -25,6 +37,20 @@ const validService = {
 		name: "Panel Heater",
 	},
 };
+
+describe("Admin discovery configuration", () => {
+	it("uses a manual sendTo action and keeps discovery-only state out of the saved configuration", () => {
+		assert.equal(adminConfig.items.discoverDevices.type, "sendto");
+		assert.equal(adminConfig.items.discoverDevices.command, "discoverMillDevices");
+		assert.equal(adminConfig.items.discoverDevices.useNative, true);
+		assert.equal(adminConfig.items._newlyDiscoveredHosts.doNotSave, true);
+		assert.equal(adminConfig.items._newlyDiscoveredHosts.hidden, true);
+
+		const statusColumn = adminConfig.items.devices.items.find(item => item.attr === "discoveryStatus");
+		assert.equal(statusColumn?.type, "staticText");
+		assert.ok(statusColumn?.hidden?.includes("originalData.devices"));
+	});
+});
 
 describe("isLocalMillAddress", () => {
 	it("accepts private and link-local IPv4 addresses only", () => {
@@ -221,7 +247,7 @@ describe("verifyMillApiDevice", () => {
 
 		const candidates: DiscoveredMillDevice[] = [
 			{ macAddress: EXPECTED_MAC, address: "127.0.0.1", port: Number(host.split(":")[1]), name: "Panel" },
-			{ macAddress: "112233445566", address: "127.0.0.1", port: Number(host.split(":")[1]), name: "Duplicate" },
+			{ macAddress: EXPECTED_MAC, address: "127.0.0.1", port: Number(host.split(":")[1]), name: "Duplicate" },
 		];
 		const configured = [{ userDefinedName: "Existing", host: "192.168.10.9", pollWhenOff: true }];
 
