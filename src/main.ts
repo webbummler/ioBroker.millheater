@@ -123,7 +123,9 @@ class Millheater extends utils.Adapter {
 
 		this.configuredDeviceHosts = new Set(configuredDevices.map(device => device.host.toLowerCase()));
 		if (configuredDevices.length === 0) {
-			this.log.info("No Mill devices configured yet. Add one in the Admin instance settings or search for devices.");
+			this.log.info(
+				"No Mill devices configured yet. Add one in the Admin instance settings or search for devices.",
+			);
 		}
 
 		await this.createInstanceInfoObjects();

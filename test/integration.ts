@@ -1043,7 +1043,11 @@ tests.integration(path.join(__dirname, ".."), {
 				await configureHarness(harness, []);
 				await harness.startAdapterAndWait();
 				await waitForAdapterLogs(harness, [
-					{ level: "info", message: "No Mill devices configured yet. Add one in the Admin instance settings or search for devices." },
+					{
+						level: "info",
+						message:
+							"No Mill devices configured yet. Add one in the Admin instance settings or search for devices.",
+					},
 					{ level: "info", message: "0 Mill device(s) configured." },
 				]);
 				await waitForState(harness, `${INSTANCE}.info.connection`, state => state.val === false);
@@ -1053,8 +1057,14 @@ tests.integration(path.join(__dirname, ".."), {
 			it("keeps the adapter running without configured devices", async () => {
 				const harness = getTestHarness(getHarness);
 				assert.strictEqual((await harness.states.getStateAsync(`${INSTANCE}.info.connection`))?.val, false);
-				assert.strictEqual((await harness.states.getStateAsync(`${INSTANCE}.info.discoveryRunning`))?.val, false);
-				assert.strictEqual((await harness.states.getStateAsync("system.adapter.millheater.0.alive"))?.val, true);
+				assert.strictEqual(
+					(await harness.states.getStateAsync(`${INSTANCE}.info.discoveryRunning`))?.val,
+					false,
+				);
+				assert.strictEqual(
+					(await harness.states.getStateAsync("system.adapter.millheater.0.alive"))?.val,
+					true,
+				);
 			});
 		});
 

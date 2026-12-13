@@ -17,9 +17,7 @@ import {
 const EXPECTED_MAC = "aabbccddeeff";
 type TestBrowser = EventEmitter & { stop(): void };
 
-const ioPackageConfig = JSON.parse(
-	fs.readFileSync(path.join(__dirname, "../../io-package.json"), "utf8"),
-) as {
+const ioPackageConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../io-package.json"), "utf8")) as {
 	instanceObjects: Array<{
 		_id: string;
 		type: string;
@@ -278,10 +276,7 @@ describe("verifyMillApiDevice", () => {
 		const controller = new AbortController();
 		controller.abort();
 
-		await assert.rejects(
-			verifyMillApiDevice("127.0.0.1:80", EXPECTED_MAC, 1_000, controller.signal),
-			/cancelled/,
-		);
+		await assert.rejects(verifyMillApiDevice("127.0.0.1:80", EXPECTED_MAC, 1_000, controller.signal), /cancelled/);
 		await assert.rejects(verifyMillApiDevice("http://127.0.0.1", EXPECTED_MAC, 1_000), /Invalid/);
 	});
 
