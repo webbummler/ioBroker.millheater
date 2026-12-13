@@ -328,7 +328,7 @@ class Millheater extends utils.Adapter {
 				common: {
 					name: device.userDefinedName,
 					statusStates: {
-						onlineId: "info.connection",
+						offlineId: "info.unreachable",
 					},
 				},
 				native: {
