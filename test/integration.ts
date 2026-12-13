@@ -3064,9 +3064,9 @@ tests.integration(path.join(__dirname, ".."), {
 					const port = await startTestServer(server);
 					await configureHarness(harness, [deviceConfig("Generic heater", port)]);
 					await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
-				]);
+					await waitForAdapterLogs(harness, [
+						{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
+					]);
 					await waitForState(harness, deviceState(MAC_A, "status.mac_address"), state => state.val === MAC_A);
 					await waitForState(
 						harness,
