@@ -462,8 +462,8 @@ The availability of individual functions depends on the heater type and firmware
 
 ## Changelog
 ### **WORK IN PROGRESS**
-- (@webbummler) Add official unreachable state for Mill devices
-- (@webbummler) Synchronize admin translations.
+- (@webbummler) Add the official ioBroker `info.unreachable` state for each device and use it in the Device Manager and VIS widgets; retain `info.connection` for backward compatibility.
+- (@webbummler) Synchronize Admin translations, including host validation messages across all supported languages.
 
 ### 0.6.0
 - (@webbummler) Improve state-write error handling and restore device values after failed writes.
