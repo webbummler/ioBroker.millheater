@@ -1035,7 +1035,6 @@ async function seedDeviceTree(
 // The integration bootstrap starts with the default empty device list.
 // The adapter must remain available so the first Mill device can be discovered in Admin.
 tests.integration(path.join(__dirname, ".."), {
-	allowedExitCodes: [0],
 	defineAdditionalTests: ({ suite }) => {
 		suite("01 - Empty configuration and discovery status", getHarness => {
 			before(async function (this: Mocha.Context) {
