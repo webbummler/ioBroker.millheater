@@ -71,7 +71,7 @@ const DECIMAL_COMMA = ["de", "ru", "pt", "nl", "fr", "it", "es", "pl", "uk"];
 
 /** State IDs relative to the device root that the cards use. */
 const S = {
-	connection: "info.connection",
+	unreachable: "info.unreachable",
 	deviceType: "info.deviceType",
 	modelName: "status.name",
 	operationKey: "status.operation_key",
@@ -282,8 +282,8 @@ export function buildCard(p: CardParameters): DeviceInfo<string> {
 	};
 
 	const status: NonNullable<DeviceInfo<string>["status"]> = {};
-	if (has(S.connection)) {
-		status.connection = { stateId: full(S.connection), mapping: { true: "connected", false: "disconnected" } };
+	if (has(S.unreachable)) {
+		status.connection = { stateId: full(S.unreachable), mapping: { true: "disconnected", false: "connected" } };
 	}
 	if (has(S.operationKey)) {
 		// empty while there is no fault, otherwise the fault text of the device
