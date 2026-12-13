@@ -14,5 +14,16 @@
     "Polling interval 2": "Інтервал опитування 2",
     "Interval for the second, longer-term (slow) polling in seconds. Must be at least polling interval 1 (${data.pollInterval1}) + HTTP timeout (${data.apiTimeout}).": "Інтервал другого, довгострокового (повільнішого) опитування в секундах. Він має бути не меншим за інтервал опитування 1 (${data.pollInterval1}) + час очікування HTTP (${data.apiTimeout}).",
     "Polling interval 2 must be between ${data.pollInterval1 + data.apiTimeout} and 86400 seconds.": "Інтервал опитування 2 має бути від ${data.pollInterval1 + data.apiTimeout} до 86400 секунд.",
-    "A valid IP address or hostname, optionally followed by a port from 1 to 65535, is required.": "Потрібна дійсна IP-адреса або ім’я хоста, за потреби із зазначенням порту від 1 до 65535."
+    "A valid IP address or hostname, optionally followed by a port from 1 to 65535, is required.": "Потрібна дійсна IP-адреса або ім’я хоста, за потреби із зазначенням порту від 1 до 65535.",
+    "Search for Mill devices": "Пошук пристроїв Mill",
+    "Searches the local network for Mill devices and adds verified devices that are not configured yet to the table. Review the entries and save the configuration to apply them.": "Шукає пристрої Mill у локальній мережі та додає до таблиці перевірені пристрої, які ще не налаштовані. Перевірте записи й збережіть конфігурацію, щоб застосувати зміни.",
+    "Status": "Стан",
+    "New": "Нове",
+    "Added %s new Mill device(s) to the table. Review the entries and save the configuration to apply them.": "До таблиці додано пристроїв Mill: %s. Перевірте записи й збережіть конфігурацію, щоб застосувати зміни.",
+    "No new unconfigured Mill devices were found.": "Нових неналаштованих пристроїв Mill не знайдено.",
+    "The maximum of 84 configured Mill devices has been reached.": "Досягнуто максимальної кількості налаштованих пристроїв Mill — 84.",
+    "The device discovery request is invalid.": "Некоректний запит на пошук пристроїв.",
+    "A Mill device discovery is already running.": "Пошук пристроїв Mill уже виконується.",
+    "Mill device discovery was cancelled because the adapter is shutting down.": "Пошук пристроїв Mill скасовано, оскільки адаптер завершує роботу.",
+    "Mill device discovery failed. Check the adapter log for details.": "Не вдалося виконати пошук пристроїв Mill. Докладніше див. у журналі адаптера."
 }
