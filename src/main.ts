@@ -11,7 +11,12 @@ import * as utils from "@iobroker/adapter-core";
 import { MillHeaterDevice, type MillHeaterDeviceCallbacks, type MillHeaterDeviceConfig } from "./lib/millHeaterDevice";
 import { DEVICE_CHANNELS, DEVICE_STATES } from "./lib/deviceStates";
 import { MillDeviceManagement } from "./lib/deviceManagement";
-import { isValidDeviceHost } from "./lib/utils";
+import {
+	MillMdnsDiscovery,
+	mergePendingDiscoveryHosts,
+	verifyAndMergeMillDevices,
+} from "./lib/millMdnsDiscovery";
+import { isValidDeviceHost, sanitizeLogMessage } from "./lib/utils";
 
 // Maximum number of MAC-based device trees and configured devices.
 const MAX_DEVICE_TREES = 2 * 42;
@@ -29,6 +34,9 @@ class Millheater extends utils.Adapter {
 
 	private isUnloading = false;
 	private configuredDeviceHosts = new Set<string>();
+	private mdnsDiscovery: MillMdnsDiscovery | undefined;
+	private mdnsAbortController: AbortController | undefined;
+	private mdnsDiscoveryRunning = false;
 
 	// Must match the limits in admin/jsonConfig.json
 	private readonly apiTimeoutMin = 1;
@@ -55,6 +63,10 @@ class Millheater extends utils.Adapter {
 
 		this.on("stateChange", (id, state) => {
 			this.onStateChange(id, state);
+		});
+
+		this.on("message", obj => {
+			void this.onMessage(obj);
 		});
 
 		this.on("unload", callback => {
@@ -770,6 +782,164 @@ class Millheater extends utils.Adapter {
 	}
 
 	/**
+	 * Handles Admin requests for one-shot Mill mDNS discovery.
+	 *
+	 * The Admin sends its current table contents, including unsaved edits. The adapter
+	 * returns a merged table draft; it never writes the instance configuration itself.
+	 *
+	 * @param obj - Message received from the Admin instance.
+	 */
+	private async onMessage(obj: ioBroker.Message): Promise<void> {
+		if (!obj || obj.command !== "discoverMillDevices" || !obj.callback) {
+			return;
+		}
+
+		const respond = (answer: Record<string, unknown>): void => {
+			this.sendTo(obj.from, obj.command, answer, obj.callback);
+		};
+
+		const payload =
+			typeof obj.message === "object" && obj.message !== null
+				? (obj.message as Record<string, unknown>)
+				: undefined;
+		if (!payload || !Array.isArray(payload.devices)) {
+			respond({ error: "invalidDiscoveryRequest" });
+			return;
+		}
+
+		if (this.isUnloading) {
+			respond({ error: "discoveryCancelled" });
+			return;
+		}
+		if (this.mdnsDiscoveryRunning) {
+			respond({ error: "discoveryAlreadyRunning" });
+			return;
+		}
+		if (payload.devices.length > MAX_DEVICE_TREES) {
+			respond({ result: "deviceLimitReached" });
+			return;
+		}
+
+		this.mdnsDiscoveryRunning = true;
+		const discovery = new MillMdnsDiscovery();
+		const abortController = new AbortController();
+		this.mdnsDiscovery = discovery;
+		this.mdnsAbortController = abortController;
+
+		try {
+			const candidates = await discovery.scan();
+			if (this.isUnloading || abortController.signal.aborted) {
+				respond({ error: "discoveryCancelled" });
+				return;
+			}
+
+			const configuredHosts = new Set<string>(this.configuredDeviceHosts);
+			for (const device of this.devices) {
+				configuredHosts.add(device.configuredHost.trim().toLowerCase());
+			}
+			for (const row of payload.devices) {
+				if (row && typeof row === "object") {
+					const host = (row as Record<string, unknown>).host;
+					if (typeof host === "string" && isValidDeviceHost(host.trim())) {
+						configuredHosts.add(host.trim().toLowerCase());
+					}
+				}
+			}
+
+			const knownMacAddresses = await this.getKnownConfiguredDeviceMacAddresses(configuredHosts);
+			const verificationTimeout = Math.min(this.apiTimeout > 0 ? this.apiTimeout * 1000 : 3_000, 3_000);
+			const merged = await verifyAndMergeMillDevices(
+				candidates,
+				payload.devices,
+				knownMacAddresses,
+				verificationTimeout,
+				MAX_DEVICE_TREES,
+				abortController.signal,
+			);
+			const pendingHosts = mergePendingDiscoveryHosts(
+				merged.devices,
+				payload._newlyDiscoveredHosts,
+				merged.newlyDiscoveredHosts,
+			);
+
+			if (merged.rejectedCandidates > 0) {
+				this.log.debug(
+					`mDNS discovery ignored ${merged.rejectedCandidates} candidate(s) whose local Mill API identity could not be verified.`,
+				);
+			}
+
+			if (merged.devices.length >= MAX_DEVICE_TREES && merged.newlyDiscoveredHosts.length === 0) {
+				respond({ result: "deviceLimitReached" });
+				return;
+			}
+
+			respond({
+				native: {
+					devices: merged.devices,
+					_newlyDiscoveredHosts: pendingHosts,
+				},
+				result: merged.newlyDiscoveredHosts.length > 0 ? "devicesFound" : "noNewDevices",
+				args: merged.newlyDiscoveredHosts.length > 0 ? [String(merged.newlyDiscoveredHosts.length)] : [],
+			});
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			this.log.warn(`Mill mDNS discovery failed: ${sanitizeLogMessage(message)}`);
+			respond({ error: abortController.signal.aborted ? "discoveryCancelled" : "discoveryFailed" });
+		} finally {
+			if (this.mdnsDiscovery === discovery) {
+				this.mdnsDiscovery = undefined;
+			}
+			if (this.mdnsAbortController === abortController) {
+				this.mdnsAbortController = undefined;
+			}
+			this.mdnsDiscoveryRunning = false;
+		}
+	}
+
+	/**
+	 * Returns identities already associated with the configured device hosts.
+	 *
+	 * A device may have an existing MAC-based object tree even when its current API
+	 * connection is offline, so its stored host ownership is checked as well.
+	 *
+	 * @param configuredHosts - Host values in the saved config and current Admin draft.
+	 * @returns Known MAC-based device IDs.
+	 */
+	private async getKnownConfiguredDeviceMacAddresses(configuredHosts: Set<string>): Promise<Set<string>> {
+		const knownMacAddresses = new Set<string>();
+		for (const device of this.devices) {
+			if (device.id) {
+				knownMacAddresses.add(device.id.toLowerCase());
+			}
+		}
+
+		try {
+			const deviceIds = await this.getDeviceTreeRows();
+			const objects = await Promise.all(
+				deviceIds.map(async id => ({ id, object: await this.getObjectAsync(id) })),
+			);
+			for (const { id, object } of objects) {
+				if (!object || typeof object.native !== "object" || object.native === null) {
+					continue;
+				}
+				const native = object.native as Record<string, unknown>;
+				const hosts = [native.host, native.ownerHost]
+					.filter((host): host is string => typeof host === "string")
+					.map(host => host.trim().toLowerCase());
+				if (hosts.some(host => configuredHosts.has(host))) {
+					knownMacAddresses.add(id.toLowerCase());
+				}
+			}
+		} catch (error) {
+			this.log.warn(
+				`Could not check existing Mill device identities before discovery: ${sanitizeLogMessage(error instanceof Error ? error.message : String(error))}`,
+			);
+		}
+
+		return knownMacAddresses;
+	}
+
+	/**
 	 * Routes state changes from MAC-based device state IDs to the corresponding device object.
 	 *
 	 * @param id - The state ID that changed.
@@ -823,7 +993,10 @@ class Millheater extends utils.Adapter {
 		this.isUnloading = true;
 		this.log.info("Mill Heater Adapter is shutting down.");
 
-		void Promise.allSettled(this.devices.map(device => device.unload())).then(results => {
+		this.mdnsAbortController?.abort();
+		const discoveryStop = this.mdnsDiscovery?.stop() ?? Promise.resolve();
+
+		void Promise.allSettled([...this.devices.map(device => device.unload()), discoveryStop]).then(results => {
 			for (const result of results) {
 				if (result.status === "rejected") {
 					this.log.error(
