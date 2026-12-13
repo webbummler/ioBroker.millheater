@@ -523,12 +523,12 @@ export function mergePendingDiscoveryHosts(
 	pendingHosts: unknown,
 	addedHosts: readonly string[],
 ): string[] {
-	const configuredHosts = new Set<string>();
+	const configuredHosts = new Map<string, string>();
 	for (const row of configuredRows) {
 		if (row && typeof row === "object") {
 			const host = (row as Record<string, unknown>).host;
-			if (typeof host === "string" && host.trim()) {
-				configuredHosts.add(host.trim().toLowerCase());
+			if (typeof host === "string" && isValidDeviceHost(host.trim())) {
+				configuredHosts.set(normalizeMillHost(host), host.trim());
 			}
 		}
 	}
@@ -544,14 +544,13 @@ export function mergePendingDiscoveryHosts(
 		if (typeof candidate !== "string" || !candidate.trim()) {
 			continue;
 		}
-		const host = candidate.trim();
-		const hostKey = host.toLowerCase();
-		if (isValidDeviceHost(host) && configuredHosts.has(hostKey) && !resultHosts.has(hostKey)) {
-			result.push(host);
+		const hostKey = normalizeMillHost(candidate);
+		const configuredHost = configuredHosts.get(hostKey);
+		if (configuredHost && !resultHosts.has(hostKey)) {
+			result.push(configuredHost);
 			resultHosts.add(hostKey);
 		}
 	}
 
 	return result;
 }
-
