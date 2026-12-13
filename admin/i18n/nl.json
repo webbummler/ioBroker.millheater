@@ -1,6 +1,5 @@
 {
     "Mill devices": "Mill-apparaten",
-    "Add one entry for each Mill device. Enter its IP address or hostname. The adapter automatically detects the MAC address and uses it as the device ID.<br>If \"Poll when device is switched off\" is unchecked, polling stops as soon as the adapter detects that the device is switched off. A subsequent switch-on performed outside ioBroker will not be detected. Polling resumes only after an adapter restart or when the device is switched on through ioBroker.": "Voeg voor elk Mill-apparaat een item toe. Vul het IP-adres of de hostnaam in. De adapter detecteert het MAC-adres automatisch en gebruikt dit als apparaat-ID.<br>Als «Blijf pollen wanneer het apparaat is uitgeschakeld» niet is aangevinkt, stopt het pollen zodra de adapter detecteert dat het apparaat is uitgeschakeld. Als het apparaat daarna buiten ioBroker wordt ingeschakeld, wordt dit niet gedetecteerd. Het pollen wordt pas hervat na een herstart van de adapter of wanneer het apparaat via ioBroker wordt ingeschakeld.",
     "Name": "Naam",
     "IP address or hostname": "IP-adres of hostnaam",
     "Poll when device is switched off": "Blijf pollen wanneer het apparaat is uitgeschakeld",
@@ -25,5 +24,6 @@
     "The device discovery request is invalid.": "Het verzoek om apparaten te zoeken is ongeldig.",
     "A Mill device discovery is already running.": "Er wordt al naar Mill-apparaten gezocht.",
     "Mill device discovery was cancelled because the adapter is shutting down.": "Het zoeken naar Mill-apparaten is geannuleerd omdat de adapter wordt afgesloten.",
-    "Mill device discovery failed. Check the adapter log for details.": "Het zoeken naar Mill-apparaten is mislukt. Controleer het adapterlogboek voor meer informatie."
+    "Mill device discovery failed. Check the adapter log for details.": "Het zoeken naar Mill-apparaten is mislukt. Controleer het adapterlogboek voor meer informatie.",
+    "Configure each Mill device manually or use the search button to find devices on the local network. Discovered devices are verified, and already configured devices are skipped. Review new entries and save the configuration to apply them.<br>If polling while the device is switched off is disabled, polling stops when the adapter detects that the device is off. An external switch-on is not detected until the adapter restarts or the device is switched on through ioBroker.": "Configureer elk Mill-apparaat handmatig of gebruik de zoekknop om apparaten op het lokale netwerk te vinden. Gevonden apparaten worden gecontroleerd en reeds geconfigureerde apparaten worden overgeslagen. Controleer nieuwe regels en sla de configuratie op om ze toe te passen.<br>Als pollen terwijl het apparaat is uitgeschakeld is uitgeschakeld, stopt het pollen zodra de adapter detecteert dat het apparaat uit staat. Extern inschakelen wordt pas herkend nadat de adapter opnieuw is gestart of het apparaat via ioBroker is ingeschakeld."
 }

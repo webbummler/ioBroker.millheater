@@ -1,6 +1,5 @@
 {
     "Mill devices": "Пристрої Mill",
-    "Add one entry for each Mill device. Enter its IP address or hostname. The adapter automatically detects the MAC address and uses it as the device ID.<br>If \"Poll when device is switched off\" is unchecked, polling stops as soon as the adapter detects that the device is switched off. A subsequent switch-on performed outside ioBroker will not be detected. Polling resumes only after an adapter restart or when the device is switched on through ioBroker.": "Додайте окремий запис для кожного пристрою Mill. Укажіть його IP-адресу або ім’я хоста. Адаптер автоматично визначає MAC-адресу та використовує її як ідентифікатор пристрою.<br>Якщо прапорець «Опитування, навіть коли пристрій вимкнено» не встановлено, опитування припиниться, щойно адаптер виявить, що пристрій вимкнено. Подальше ввімкнення пристрою поза ioBroker не буде виявлено. Опитування відновиться лише після перезапуску адаптера або ввімкнення пристрою через ioBroker.",
     "Name": "Ім’я",
     "IP address or hostname": "IP-адреса або ім’я хоста",
     "Poll when device is switched off": "Опитування, навіть коли пристрій вимкнено",
@@ -25,5 +24,6 @@
     "The device discovery request is invalid.": "Некоректний запит на пошук пристроїв.",
     "A Mill device discovery is already running.": "Пошук пристроїв Mill уже виконується.",
     "Mill device discovery was cancelled because the adapter is shutting down.": "Пошук пристроїв Mill скасовано, оскільки адаптер завершує роботу.",
-    "Mill device discovery failed. Check the adapter log for details.": "Не вдалося виконати пошук пристроїв Mill. Докладніше див. у журналі адаптера."
+    "Mill device discovery failed. Check the adapter log for details.": "Не вдалося виконати пошук пристроїв Mill. Докладніше див. у журналі адаптера.",
+    "Configure each Mill device manually or use the search button to find devices on the local network. Discovered devices are verified, and already configured devices are skipped. Review new entries and save the configuration to apply them.<br>If polling while the device is switched off is disabled, polling stops when the adapter detects that the device is off. An external switch-on is not detected until the adapter restarts or the device is switched on through ioBroker.": "Налаштуйте кожен пристрій Mill вручну або скористайтеся кнопкою пошуку, щоб знайти пристрої в локальній мережі. Знайдені пристрої перевіряються, а вже налаштовані пропускаються. Перевірте нові записи та збережіть конфігурацію, щоб застосувати зміни.<br>Якщо опитування вимкненого пристрою вимкнено, адаптер припиняє опитування після виявлення вимкнення. Зовнішнє ввімкнення буде виявлено лише після перезапуску адаптера або ввімкнення пристрою через ioBroker."
 }

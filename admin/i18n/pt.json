@@ -1,6 +1,5 @@
 {
     "Mill devices": "Dispositivos Mill",
-    "Add one entry for each Mill device. Enter its IP address or hostname. The adapter automatically detects the MAC address and uses it as the device ID.<br>If \"Poll when device is switched off\" is unchecked, polling stops as soon as the adapter detects that the device is switched off. A subsequent switch-on performed outside ioBroker will not be detected. Polling resumes only after an adapter restart or when the device is switched on through ioBroker.": "Adicione uma entrada para cada dispositivo Mill. Introduza o respetivo endereço IP ou nome do host. O adaptador deteta automaticamente o endereço MAC e utiliza-o como ID do dispositivo.<br>Se a opção «Continuar a consultar quando o dispositivo está desligado» não estiver selecionada, a consulta para assim que o adaptador detetar que o dispositivo está desligado. Um posterior acionamento fora do ioBroker não será detetado. A consulta só será retomada após reiniciar o adaptador ou ligar o dispositivo através do ioBroker.",
     "Name": "Nome",
     "IP address or hostname": "Endereço IP ou nome do host",
     "Poll when device is switched off": "Continuar a consultar quando o dispositivo está desligado",
@@ -25,5 +24,6 @@
     "The device discovery request is invalid.": "O pedido de pesquisa de dispositivos é inválido.",
     "A Mill device discovery is already running.": "Já está em curso uma pesquisa de dispositivos Mill.",
     "Mill device discovery was cancelled because the adapter is shutting down.": "A pesquisa de dispositivos Mill foi cancelada porque o adaptador está a encerrar.",
-    "Mill device discovery failed. Check the adapter log for details.": "A pesquisa de dispositivos Mill falhou. Consulte o registo do adaptador para obter detalhes."
+    "Mill device discovery failed. Check the adapter log for details.": "A pesquisa de dispositivos Mill falhou. Consulte o registo do adaptador para obter detalhes.",
+    "Configure each Mill device manually or use the search button to find devices on the local network. Discovered devices are verified, and already configured devices are skipped. Review new entries and save the configuration to apply them.<br>If polling while the device is switched off is disabled, polling stops when the adapter detects that the device is off. An external switch-on is not detected until the adapter restarts or the device is switched on through ioBroker.": "Configure cada dispositivo Mill manualmente ou use o botão de pesquisa para encontrar dispositivos na rede local. Os dispositivos encontrados são verificados e os que já estão configurados são ignorados. Reveja as novas entradas e guarde a configuração para as aplicar.<br>Se a consulta quando o dispositivo está desligado estiver desativada, o polling para quando o adaptador detetar que o dispositivo está desligado. Uma ligação externa só será detetada após reiniciar o adaptador ou ligar o dispositivo através do ioBroker."
 }

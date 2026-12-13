@@ -1,6 +1,5 @@
 {
     "Mill devices": "Mill 设备",
-    "Add one entry for each Mill device. Enter its IP address or hostname. The adapter automatically detects the MAC address and uses it as the device ID.<br>If \"Poll when device is switched off\" is unchecked, polling stops as soon as the adapter detects that the device is switched off. A subsequent switch-on performed outside ioBroker will not be detected. Polling resumes only after an adapter restart or when the device is switched on through ioBroker.": "为每台 Mill 设备添加一条记录。输入设备的 IP 地址或主机名。适配器会自动检测 MAC 地址，并将其用作设备 ID。<br>如果未勾选“设备关闭时仍进行轮询”，适配器检测到设备关闭后就会停止轮询。之后如果在 ioBroker 之外打开设备，适配器将无法检测到。只有重启适配器或通过 ioBroker 打开设备后，轮询才会恢复。",
     "Name": "名称",
     "IP address or hostname": "IP 地址或主机名",
     "Poll when device is switched off": "设备关闭时仍进行轮询",
@@ -25,5 +24,6 @@
     "The device discovery request is invalid.": "设备搜索请求无效。",
     "A Mill device discovery is already running.": "Mill 设备搜索正在进行中。",
     "Mill device discovery was cancelled because the adapter is shutting down.": "适配器正在关闭，Mill 设备搜索已取消。",
-    "Mill device discovery failed. Check the adapter log for details.": "Mill 设备搜索失败。请查看适配器日志了解详情。"
+    "Mill device discovery failed. Check the adapter log for details.": "Mill 设备搜索失败。请查看适配器日志了解详情。",
+    "Configure each Mill device manually or use the search button to find devices on the local network. Discovered devices are verified, and already configured devices are skipped. Review new entries and save the configuration to apply them.<br>If polling while the device is switched off is disabled, polling stops when the adapter detects that the device is off. An external switch-on is not detected until the adapter restarts or the device is switched on through ioBroker.": "可以手动配置每台 Mill 设备，也可以使用搜索按钮查找本地网络中的设备。找到的设备会经过验证，已配置的设备将被跳过。请检查新条目并保存配置以应用更改。<br>如果禁用了设备关闭时的轮询，适配器检测到设备关闭后就会停止轮询。只有重启适配器或通过 ioBroker 打开设备后，才能检测到外部开机。"
 }

@@ -34,7 +34,7 @@
         "devices": {
             "type": "table",
             "label": "Mill devices",
-            "help": "Configure one entry for each Mill device. You can enter its IP address or hostname manually, or use the search button above to discover Mill devices on the local network. The adapter verifies every discovered device against its local API and skips devices that are already configured. New entries are added to the table for review; save the configuration to apply them.<br>If \"Poll when device is switched off\" is unchecked, polling stops as soon as the adapter detects that the device is switched off. A subsequent switch-on performed outside ioBroker will not be detected. Polling resumes only after an adapter restart or when the device is switched on through ioBroker.",
+            "help": "Configure each Mill device manually or use the search button to find devices on the local network. Discovered devices are verified, and already configured devices are skipped. Review new entries and save the configuration to apply them.<br>If polling while the device is switched off is disabled, polling stops when the adapter detects that the device is off. An external switch-on is not detected until the adapter restarts or the device is switched on through ioBroker.",
             "items": [
                 {
                     "type": "text",
