@@ -8,7 +8,7 @@
 import * as http from "node:http";
 import { isIP } from "node:net";
 import { StringDecoder } from "node:string_decoder";
-import Bonjour = require("bonjour-service");
+import Bonjour from "bonjour-service";
 import { normalizeMacAddress } from "./millHeaterDevice";
 import { isValidDeviceHost } from "./utils";
 
@@ -41,6 +41,19 @@ function normalizeMillHost(host: string): string {
 type BonjourInstance = InstanceType<typeof Bonjour>;
 type BonjourBrowser = ReturnType<BonjourInstance["find"]>;
 type BonjourFactory = (onError: (error: Error) => void) => BonjourInstance;
+
+/**
+ * Converts an unknown thrown value into a safe Error instance.
+ *
+ * @param value - Value thrown by a library or callback.
+ * @returns Error with a useful message.
+ */
+function toDiscoveryError(value: unknown): Error {
+	if (value instanceof Error) {
+		return value;
+	}
+	return new Error(typeof value === "string" ? value : "Unknown mDNS discovery error.");
+}
 
 /** A Mill device advertised through DNS-SD. */
 export interface DiscoveredMillDevice {
@@ -257,7 +270,7 @@ export class MillMdnsDiscovery {
 				this.rejectResult = undefined;
 
 				if (error) {
-					reject?.(error instanceof Error ? error : new Error(String(error)));
+					reject?.(toDiscoveryError(error));
 				} else {
 					resolve?.([...this.found.values()]);
 				}
@@ -323,10 +336,12 @@ export async function verifyMillApiDevice(
 		let settled = false;
 		let responseBytes = 0;
 		let responseText = "";
-		let totalTimeout: NodeJS.Timeout | undefined;
 		const decoder = new StringDecoder("utf8");
 
 		const request = http.request(url, { method: "GET" });
+		const totalTimeout = setTimeout(() => {
+			request.destroy(new Error("Timeout verifying the Mill device."));
+		}, timeoutMs);
 		const abortRequest = (): void => {
 			request.destroy(new Error("Mill device discovery was cancelled."));
 		};
@@ -335,9 +350,7 @@ export async function verifyMillApiDevice(
 				return;
 			}
 			settled = true;
-			if (totalTimeout) {
-				clearTimeout(totalTimeout);
-			}
+			clearTimeout(totalTimeout);
 			signal?.removeEventListener("abort", abortRequest);
 
 			if (error) {
@@ -356,11 +369,6 @@ export async function verifyMillApiDevice(
 				return;
 			}
 		}
-
-		totalTimeout = setTimeout(
-			() => request.destroy(new Error("Timeout verifying the Mill device.")),
-			timeoutMs,
-		);
 
 		request.on("response", response => {
 			if (response.statusCode === undefined || response.statusCode < 200 || response.statusCode >= 300) {
@@ -418,7 +426,7 @@ export async function verifyMillApiDevice(
 
 					finish(undefined, { macAddress, modelName, customName });
 				} catch (error) {
-					finish(error instanceof Error ? error : new Error(String(error)));
+					finish(toDiscoveryError(error));
 				}
 			});
 		});
