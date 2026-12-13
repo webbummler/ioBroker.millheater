@@ -246,6 +246,23 @@ class Millheater extends utils.Adapter {
 			},
 			native: {},
 		});
+		await this.setObjectNotExists("info.discoveryRunning", {
+			type: "state",
+			common: {
+				name: {
+					en: "Device discovery running",
+					de: "Gerätesuche läuft",
+				},
+				type: "boolean",
+				role: "indicator.working",
+				read: true,
+				write: false,
+			},
+			native: {},
+		});
+		// Reset an interrupted discovery after an adapter restart.
+		await this.setState("info.discoveryRunning", false, true);
+
 		// Use setState because startup must wait until the initial offline state has been written.
 		// setStateChanged does not return a Promise that can be awaited.
 		await this.setState("info.connection", false, true);
@@ -823,6 +840,7 @@ class Millheater extends utils.Adapter {
 		this.mdnsAbortController = abortController;
 
 		try {
+			await this.setState("info.discoveryRunning", true, true);
 			const candidates = await discovery.scan();
 			if (this.isUnloading || abortController.signal.aborted) {
 				respond({ error: "discoveryCancelled" });
@@ -876,6 +894,13 @@ class Millheater extends utils.Adapter {
 				this.mdnsAbortController = undefined;
 			}
 			this.mdnsDiscoveryRunning = false;
+			try {
+				await this.setState("info.discoveryRunning", false, true);
+			} catch (error) {
+				this.log.warn(
+					`Could not reset the Mill discovery status: ${sanitizeLogMessage(error instanceof Error ? error.message : "unknown error")}`,
+				);
+			}
 		}
 	}
 
