@@ -12,7 +12,7 @@ import {
 	verifyAndMergeMillDevices,
 	verifyMillApiDevice,
 	type DiscoveredMillDevice,
-	} from "./millMdnsDiscovery";
+} from "./millMdnsDiscovery";
 
 const EXPECTED_MAC = "aabbccddeeff";
 type TestBrowser = EventEmitter & { stop(): void };
