@@ -240,7 +240,12 @@ describe("MillHeaterDevice timezone offset", () => {
 			assert.equal(timezoneLogs.length, 1);
 			assert.match(timezoneLogs[0], /firmware 0x260422 \(HTTP 503, status=Failed to create response body\)/);
 			assert.deepEqual(logs.error, []);
-			// an HTTP answer means the device is reachable: never offline because of this endpoint
+			// An HTTP answer means the new unreachable state stays false; the legacy state mirrors it.
+			const unreachableIndex = states.findIndex(([id, val]) => id.endsWith("info.unreachable") && val === false);
+			const legacyIndex = states.findIndex(([id, val]) => id.endsWith("info.connection") && val === true);
+			assert.ok(unreachableIndex >= 0, "A reachable HTTP response must clear info.unreachable.");
+			assert.ok(legacyIndex > unreachableIndex, "The legacy connection state must be written after info.unreachable.");
+			assert.ok(!states.some(([id, val]) => id.endsWith("info.unreachable") && val === true));
 			assert.ok(!states.some(([id, val]) => id.endsWith("info.connection") && val === false));
 
 			// setting is refused without a valid read
