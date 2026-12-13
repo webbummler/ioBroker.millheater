@@ -1032,11 +1032,33 @@ async function seedDeviceTree(
 	}
 }
 
-// The normal ioBroker integration bootstrap intentionally starts without a
-// valid device configuration. Exit code 2 is expected for this validation test.
+// The integration bootstrap starts with the default empty device list.
+// The adapter must remain available so the first Mill device can be discovered in Admin.
 tests.integration(path.join(__dirname, ".."), {
-	allowedExitCodes: [2],
+	allowedExitCodes: [0],
 	defineAdditionalTests: ({ suite }) => {
+		suite("01 - Empty configuration and discovery status", getHarness => {
+			before(async function (this: Mocha.Context) {
+				this.timeout(35000);
+				const harness = getTestHarness(getHarness);
+				await configureHarness(harness, []);
+				await harness.startAdapterAndWait();
+				await waitForAdapterLogs(harness, [
+					{ level: "info", message: "No Mill devices configured yet. Add one in the Admin instance settings or search for devices." },
+					{ level: "info", message: "0 Mill device(s) configured." },
+				]);
+				await waitForState(harness, `${INSTANCE}.info.connection`, state => state.val === false);
+				await waitForState(harness, `${INSTANCE}.info.discoveryRunning`, state => state.val === false);
+			});
+
+			it("keeps the adapter running without configured devices", async () => {
+				const harness = getTestHarness(getHarness);
+				assert.strictEqual((await harness.states.getStateAsync(`${INSTANCE}.info.connection`))?.val, false);
+				assert.strictEqual((await harness.states.getStateAsync(`${INSTANCE}.info.discoveryRunning`))?.val, false);
+				assert.strictEqual((await harness.states.getStateAsync("system.adapter.millheater.0.alive"))?.val, true);
+			});
+		});
+
 		suite("02 - Multiple devices and independent data", getHarness => {
 			let serverA: http.Server | undefined;
 			let serverB: http.Server | undefined;
