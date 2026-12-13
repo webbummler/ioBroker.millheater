@@ -833,20 +833,7 @@ class Millheater extends utils.Adapter {
 				return;
 			}
 
-			const configuredHosts = new Set<string>(this.configuredDeviceHosts);
-			for (const device of this.devices) {
-				configuredHosts.add(device.configuredHost.trim().toLowerCase());
-			}
-			for (const row of payload.devices) {
-				if (row && typeof row === "object") {
-					const host = (row as Record<string, unknown>).host;
-					if (typeof host === "string" && isValidDeviceHost(host.trim())) {
-						configuredHosts.add(host.trim().toLowerCase());
-					}
-				}
-			}
-
-			const knownMacAddresses = await this.getKnownConfiguredDeviceMacAddresses();
+			const knownMacAddresses = await this.getKnownDeviceMacAddresses();
 			const verificationTimeout = Math.min(this.apiTimeout > 0 ? this.apiTimeout * 1000 : 3_000, 3_000);
 			const merged = await verifyAndMergeMillDevices(
 				candidates,
@@ -905,7 +892,7 @@ class Millheater extends utils.Adapter {
 	 *
 	 * @returns Known MAC-based device IDs.
 	 */
-	private async getKnownConfiguredDeviceMacAddresses(): Promise<Set<string>> {
+	private async getKnownDeviceMacAddresses(): Promise<Set<string>> {
 		const knownMacAddresses = new Set<string>();
 		for (const device of this.devices) {
 			if (device.id) {
