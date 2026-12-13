@@ -246,11 +246,24 @@ describe("verifyMillApiDevice", () => {
 		await assert.rejects(verifyMillApiDevice(host, EXPECTED_MAC, 1_000), /JSON/);
 	});
 
+	it("cancels a request when its signal is aborted after the request starts", async () => {
+		await startServer(() => undefined);
+
+		const controller = new AbortController();
+		const pending = verifyMillApiDevice(host, EXPECTED_MAC, 10_000, controller.signal);
+		controller.abort();
+
+		await assert.rejects(pending, /cancelled/);
+	});
+
 	it("rejects an already-aborted request and invalid addresses", async () => {
 		const controller = new AbortController();
 		controller.abort();
 
-		await assert.rejects(verifyMillApiDevice("127.0.0.1:80", EXPECTED_MAC, 1_000, controller.signal), /cancelled/);
+		await assert.rejects(
+			verifyMillApiDevice("127.0.0.1:80", EXPECTED_MAC, 1_000, controller.signal),
+			/cancelled/,
+		);
 		await assert.rejects(verifyMillApiDevice("http://127.0.0.1", EXPECTED_MAC, 1_000), /Invalid/);
 	});
 
