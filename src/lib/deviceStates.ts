@@ -40,7 +40,30 @@ export const DEVICE_CHANNELS: Array<[string, string]> = [
  * translated names, ranges and enumerated values as before the refactoring.
  */
 export const DEVICE_STATES: DeviceStateDefinition[] = [
-	// Device information added for multi-device support.
+	// Official device reachability state used by typedetector.
+	{
+		id: "info.unreachable",
+		common: {
+			name: {
+				en: "Device unreachable",
+				de: "Gerät nicht erreichbar",
+				ru: "Устройство недоступно",
+				pt: "Dispositivo inacessível",
+				nl: "Apparaat niet bereikbaar",
+				fr: "Appareil inaccessible",
+				it: "Dispositivo non raggiungibile",
+				es: "Dispositivo no disponible",
+				pl: "Urządzenie nieosiągalne",
+				uk: "Пристрій недоступний",
+				"zh-cn": "设备无法访问",
+			},
+			type: "boolean",
+			role: "indicator.maintenance.unreach",
+			read: true,
+			write: false,
+		},
+	},
+	// Legacy compatibility state. Its value is always derived from info.unreachable.
 	{
 		id: "info.connection",
 		common: {
