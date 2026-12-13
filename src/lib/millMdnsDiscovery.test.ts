@@ -43,6 +43,7 @@ describe("Admin discovery configuration", () => {
 		assert.equal(adminConfig.items.discoverDevices.type, "sendto");
 		assert.equal(adminConfig.items.discoverDevices.command, "discoverMillDevices");
 		assert.equal(adminConfig.items.discoverDevices.useNative, true);
+		assert.ok(adminConfig.items.discoverDevices.jsonData.includes("_newlyDiscoveredHosts"));
 		assert.equal(adminConfig.items._newlyDiscoveredHosts.doNotSave, true);
 		assert.equal(adminConfig.items._newlyDiscoveredHosts.hidden, true);
 
@@ -147,7 +148,7 @@ describe("MillMdnsDiscovery", () => {
 
 describe("verifyMillApiDevice", () => {
 	let server: http.Server | undefined;
-	let host: string;
+	let host = "";
 
 	const startServer = async (handler: (request: http.IncomingMessage, response: http.ServerResponse) => void) => {
 		server = http.createServer(handler);
