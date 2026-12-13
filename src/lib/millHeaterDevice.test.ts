@@ -276,7 +276,10 @@ describe("MillHeaterDevice timezone offset", () => {
 			const unreachableIndex = states.findIndex(([id, val]) => id.endsWith("info.unreachable") && val === false);
 			const legacyIndex = states.findIndex(([id, val]) => id.endsWith("info.connection") && val === true);
 			assert.ok(unreachableIndex >= 0, "A reachable HTTP response must clear info.unreachable.");
-			assert.ok(legacyIndex > unreachableIndex, "The legacy connection state must be written after info.unreachable.");
+			assert.ok(
+				legacyIndex > unreachableIndex,
+				"The legacy connection state must be written after info.unreachable.",
+			);
 			assert.ok(!states.some(([id, val]) => id.endsWith("info.unreachable") && val === true));
 			assert.ok(!states.some(([id, val]) => id.endsWith("info.connection") && val === false));
 
