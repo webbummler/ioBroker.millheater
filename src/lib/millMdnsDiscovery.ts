@@ -307,7 +307,9 @@ export async function verifyMillApiDevice(
 		const decoder = new StringDecoder("utf8");
 
 		const request = http.request(url, { method: "GET" });
-		const abortRequest = (): void => request.destroy(new Error("Mill device discovery was cancelled."));
+		const abortRequest = (): void => {
+			request.destroy(new Error("Mill device discovery was cancelled."));
+		};
 		const finish = (error?: Error, result?: VerifiedMillDevice): void => {
 			if (settled) {
 				return;
