@@ -6,6 +6,7 @@
  */
 
 import * as http from "node:http";
+import { EventEmitter } from "node:events";
 import { isIP } from "node:net";
 import { StringDecoder } from "node:string_decoder";
 import Bonjour = require("bonjour-service");
@@ -13,17 +14,19 @@ import { normalizeMacAddress } from "./millHeaterDevice";
 import { isValidDeviceHost } from "./utils";
 
 export const MILL_MDNS_DISCOVERY_TIMEOUT_MS = 5_000;
-
+export const MAX_MDNS_CANDIDATES = 48;
+export const MAX_MDNS_VERIFICATIONS = 12;
 const MAX_STATUS_RESPONSE_SIZE = 64 * 1024;
 
 type BonjourInstance = InstanceType<typeof Bonjour>;
 type BonjourBrowser = ReturnType<BonjourInstance["find"]>;
+type BonjourFactory = (onError: (error: Error) => void) => BonjourInstance;
 
 /** A Mill device advertised through DNS-SD. */
 export interface DiscoveredMillDevice {
 	/** Normalized MAC address reported in the mDNS TXT id. */
 	macAddress: string;
-	/** IPv4 address announced by the service. */
+	/** Local IPv4 address announced by the service. */
 	address: string;
 	/** TCP port announced by the service. */
 	port: number;
@@ -39,6 +42,48 @@ export interface VerifiedMillDevice {
 	modelName: string;
 	/** Optional user-defined name returned by the Mill API. */
 	customName: string | undefined;
+}
+
+/** A row in the adapter's configured-device table. */
+export interface DiscoveredMillDeviceConfig {
+	userDefinedName: string;
+	host: string;
+	pollWhenOff: boolean;
+}
+
+/** Result of verifying and merging mDNS candidates with the current configuration. */
+export interface MillDiscoveryMergeResult {
+	/** Original rows plus the newly verified devices. */
+	devices: unknown[];
+	/** Hosts of devices added by this scan. */
+	newlyDiscoveredHosts: string[];
+	/** Number of candidates that could not be verified. */
+	rejectedCandidates: number;
+}
+
+/**
+ * Checks whether an IPv4 address is in a private or link-local range.
+ *
+ * @param address - Address announced by mDNS.
+ * @returns Whether the address is suitable for a local Mill API request.
+ */
+export function isLocalMillAddress(address: string): boolean {
+	if (isIP(address) !== 4) {
+		return false;
+	}
+
+	const octets = address.split(".").map(Number);
+	if (octets.length !== 4 || octets.some(value => !Number.isInteger(value) || value < 0 || value > 255)) {
+		return false;
+	}
+
+	const [first, second] = octets;
+	return (
+		first === 10 ||
+		(first === 172 && second >= 16 && second <= 31) ||
+		(first === 192 && second === 168) ||
+		(first === 169 && second === 254)
+	);
 }
 
 /**
@@ -79,13 +124,13 @@ export function parseMillMdnsService(value: unknown): DiscoveredMillDevice | und
 
 	const addresses = Array.isArray(service.addresses) ? service.addresses : [];
 	const address = addresses.find(
-		(item): item is string => typeof item === "string" && isIP(item) === 4 && isValidDeviceHost(item),
+		(item): item is string => typeof item === "string" && isLocalMillAddress(item) && isValidDeviceHost(item),
 	);
 	if (!address) {
 		return undefined;
 	}
 
-	const name = typeof txt?.name === "string" && txt.name.trim() ? txt.name.trim() : undefined;
+	const name = typeof txt?.name === "string" && txt.name.trim() ? txt.name.trim().slice(0, 80) : undefined;
 
 	return {
 		macAddress,
@@ -106,6 +151,13 @@ export class MillMdnsDiscovery {
 	private finished = false;
 
 	/**
+	 * @param createBonjour - Factory used to create the DNS-SD client; injectable for tests.
+	 */
+	public constructor(
+		private readonly createBonjour: BonjourFactory = onError => new Bonjour({}, onError),
+	) {}
+
+	/**
 	 * Searches for Mill services for a fixed period and then releases the mDNS socket.
 	 *
 	 * @param timeoutMs - How long to listen for service announcements.
@@ -124,18 +176,18 @@ export class MillMdnsDiscovery {
 			this.rejectResult = reject;
 
 			try {
-				const instance = new Bonjour({}, error => {
-					if (error) {
-						this.finish(error);
-					}
+				const instance = this.createBonjour(error => {
+					// Queue the callback so this.bonjour has been assigned before cleanup starts.
+					queueMicrotask(() => this.finish(error));
 				});
 				this.bonjour = instance;
+
 				const browser = instance.find({ type: "mill", protocol: "tcp" });
 				this.browser = browser;
 
 				const collect = (service: unknown): void => {
 					const candidate = parseMillMdnsService(service);
-					if (candidate) {
+					if (candidate && (this.found.has(candidate.macAddress) || this.found.size < MAX_MDNS_CANDIDATES)) {
 						this.found.set(candidate.macAddress, candidate);
 					}
 				};
@@ -179,8 +231,10 @@ export class MillMdnsDiscovery {
 		}
 		this.browser = undefined;
 
+		const instance = this.bonjour;
+		this.bonjour = undefined;
+
 		const complete = (): void => {
-			this.bonjour = undefined;
 			const resolve = this.resolveResult;
 			const reject = this.rejectResult;
 			this.resolveResult = undefined;
@@ -193,9 +247,9 @@ export class MillMdnsDiscovery {
 			}
 		};
 
-		if (this.bonjour) {
+		if (instance) {
 			try {
-				this.bonjour.destroy(complete);
+				instance.destroy(complete);
 			} catch {
 				complete();
 			}
@@ -206,11 +260,25 @@ export class MillMdnsDiscovery {
 }
 
 /**
+ * Creates the configured host value from an mDNS service announcement.
+ *
+ * @param candidate - Validated mDNS candidate.
+ * @returns Host value accepted by the adapter configuration.
+ */
+export function getMillDiscoveredHost(candidate: DiscoveredMillDevice): string {
+	const host = candidate.port === 80 ? candidate.address : `${candidate.address}:${candidate.port}`;
+	if (!isValidDeviceHost(host)) {
+		throw new Error("The discovered Mill device address is invalid.");
+	}
+	return host;
+}
+
+/**
  * Checks the identity of an mDNS candidate against its Mill local API.
  *
  * @param host - Validated IPv4 address, optionally followed by the advertised TCP port.
  * @param expectedMacAddress - MAC address extracted from the mDNS TXT id.
- * @param timeoutMs - Maximum time allowed for the HTTP request.
+ * @param timeoutMs - Maximum total time allowed for the HTTP request.
  * @param signal - Optional cancellation signal, e.g. when the adapter unloads.
  * @returns Status identity confirmed by the device.
  */
@@ -237,6 +305,7 @@ export async function verifyMillApiDevice(
 		let settled = false;
 		let responseBytes = 0;
 		let responseText = "";
+		let totalTimeout: NodeJS.Timeout | undefined;
 		const decoder = new StringDecoder("utf8");
 
 		const request = http.request(url, { method: "GET" });
@@ -246,6 +315,9 @@ export async function verifyMillApiDevice(
 				return;
 			}
 			settled = true;
+			if (totalTimeout) {
+				clearTimeout(totalTimeout);
+			}
 			signal?.removeEventListener("abort", abortRequest);
 
 			if (error) {
@@ -259,7 +331,16 @@ export async function verifyMillApiDevice(
 
 		if (signal) {
 			signal.addEventListener("abort", abortRequest, { once: true });
+			if (signal.aborted) {
+				abortRequest();
+				return;
+			}
 		}
+
+		totalTimeout = setTimeout(
+			() => request.destroy(new Error("Timeout verifying the Mill device.")),
+			timeoutMs,
+		);
 
 		request.on("response", response => {
 			if (response.statusCode === undefined || response.statusCode < 200 || response.statusCode >= 300) {
@@ -312,7 +393,7 @@ export async function verifyMillApiDevice(
 
 					const customName =
 						typeof data.custom_name === "string" && data.custom_name.trim()
-							? data.custom_name.trim()
+							? data.custom_name.trim().slice(0, 80)
 							: undefined;
 
 					finish(undefined, { macAddress, modelName, customName });
@@ -323,7 +404,136 @@ export async function verifyMillApiDevice(
 		});
 
 		request.on("error", error => finish(error));
-		request.setTimeout(timeoutMs, () => request.destroy(new Error("Timeout verifying the Mill device.")));
 		request.end();
 	});
 }
+
+/**
+ * Verifies candidates and appends only devices that are not configured already.
+ *
+ * Requests are sent with a small concurrency limit so a large or malformed DNS-SD
+ * response cannot overwhelm the adapter or its local network.
+ *
+ * @param candidates - Candidates returned by the one-shot mDNS scan.
+ * @param configuredRows - Current Admin table rows, including unsaved edits.
+ * @param knownMacAddresses - MAC IDs already owned by configured device instances.
+ * @param timeoutMs - Total timeout for each local Mill API request.
+ * @param maxDevices - Maximum number of configured devices.
+ * @param signal - Optional cancellation signal.
+ * @returns Original rows and newly verified devices, plus the pending highlight hosts.
+ */
+export async function verifyAndMergeMillDevices(
+	candidates: readonly DiscoveredMillDevice[],
+	configuredRows: unknown,
+	knownMacAddresses: Iterable<string>,
+	timeoutMs: number,
+	maxDevices: number,
+	signal?: AbortSignal,
+): Promise<MillDiscoveryMergeResult> {
+	const devices = Array.isArray(configuredRows) ? configuredRows.slice() : [];
+	const configuredHosts = new Set<string>();
+	for (const row of devices) {
+		if (row && typeof row === "object") {
+			const host = (row as Record<string, unknown>).host;
+			if (typeof host === "string") {
+				configuredHosts.add(host.trim().toLowerCase());
+			}
+		}
+	}
+
+	const knownMacs = new Set(
+		Array.from(knownMacAddresses)
+			.map(normalizeMacAddress)
+			.filter((mac): mac is string => mac !== undefined),
+	);
+	const newlyDiscoveredHosts: string[] = [];
+	let rejectedCandidates = 0;
+	let nextCandidate = 0;
+
+	const worker = async (): Promise<void> => {
+		while (nextCandidate < candidates.length && devices.length < maxDevices && !signal?.aborted) {
+			const candidate = candidates[nextCandidate++];
+			const host = getMillDiscoveredHost(candidate);
+			const hostKey = host.toLowerCase();
+
+			if (configuredHosts.has(hostKey) || knownMacs.has(candidate.macAddress)) {
+				continue;
+			}
+
+			try {
+				const verified = await verifyMillApiDevice(host, candidate.macAddress, timeoutMs, signal);
+				if (configuredHosts.has(hostKey) || knownMacs.has(verified.macAddress)) {
+					continue;
+				}
+
+				devices.push({
+					userDefinedName: verified.customName || candidate.name || verified.modelName,
+					host,
+					pollWhenOff: true,
+				});
+				configuredHosts.add(hostKey);
+				knownMacs.add(verified.macAddress);
+				newlyDiscoveredHosts.push(host);
+			} catch {
+				rejectedCandidates++;
+			}
+		}
+	};
+
+	const workerCount = Math.min(MAX_MDNS_VERIFICATIONS, candidates.length);
+	await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+	if (signal?.aborted) {
+		throw new Error("Mill device discovery was cancelled.");
+	}
+
+	return { devices, newlyDiscoveredHosts, rejectedCandidates };
+}
+
+/**
+ * Keeps pending "new device" markers only for rows that still exist.
+ *
+ * @param configuredRows - Current Admin table rows.
+ * @param pendingHosts - Markers from a previous scan in the open Admin dialog.
+ * @param addedHosts - Hosts added by the current scan.
+ * @returns Unique hosts that should remain highlighted until the configuration is saved.
+ */
+export function mergePendingDiscoveryHosts(
+	configuredRows: readonly unknown[],
+	pendingHosts: unknown,
+	addedHosts: readonly string[],
+): string[] {
+	const configuredHosts = new Set<string>();
+	for (const row of configuredRows) {
+		if (row && typeof row === "object") {
+			const host = (row as Record<string, unknown>).host;
+			if (typeof host === "string" && host.trim()) {
+				configuredHosts.add(host.trim().toLowerCase());
+			}
+		}
+	}
+
+	const result: string[] = [];
+	const resultHosts = new Set<string>();
+	const candidates = [
+		...(Array.isArray(pendingHosts) ? pendingHosts : []),
+		...addedHosts,
+	];
+
+	for (const candidate of candidates) {
+		if (typeof candidate !== "string" || !candidate.trim()) {
+			continue;
+		}
+		const host = candidate.trim();
+		const hostKey = host.toLowerCase();
+		if (configuredHosts.has(hostKey) && !resultHosts.has(hostKey)) {
+			result.push(host);
+			resultHosts.add(hostKey);
+		}
+	}
+
+	return result;
+}
+
+/** Test-only browser emitter shape; exported for structural typing of DNS-SD test doubles. */
+export type MillMdnsTestBrowser = EventEmitter & { stop(): void };
