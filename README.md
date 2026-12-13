@@ -460,6 +460,7 @@ The availability of individual functions depends on the heater type and firmware
 
 ## Changelog
 ### **WORK IN PROGRESS**
+- (@webbummler) Add official unreachable state for Mill devices
 - (@webbummler) Synchronize admin translations.
 
 ### 0.6.0
