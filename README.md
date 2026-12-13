@@ -461,7 +461,7 @@ The adapter communicates directly with Mill devices through their local HTTP API
 The availability of individual functions depends on the heater type and firmware.
 
 ## Changelog
-### **WORK IN PROGRESS**
+### 0.7.0
 - (@webbummler) Add the official ioBroker `info.unreachable` state for each device and use it in the Device Manager and VIS widgets; retain `info.connection` for backward compatibility.
 - (@webbummler) Synchronize Admin translations, including host validation messages across all supported languages.
 
@@ -491,10 +491,6 @@ The availability of individual functions depends on the heater type and firmware
 - (@SmarthomeElektroniker) Treat the time-zone offset as optional: if a firmware does not support it or fails to answer (e.g. HTTP 503 from firmware 0x260422), it is logged once and no longer polled until the firmware changes; the device stays online.
 - (@SmarthomeElektroniker) Fix an additional error log entry for every failed API request.
 - (@webbummler) Update project dependencies.
-
-### 0.3.0
-
-- (@SmarthomeElektroniker) Add Device Manager cards for everyday operation: device status, on/off control, heating indicator, operating mode, target temperature and heating power.
 
 [Older changelogs can be found in CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 

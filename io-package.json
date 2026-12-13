@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "millheater",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "news": {
+      "0.7.0": {
+        "en": "(@webbummler) Add the official ioBroker `info.unreachable` state to each device and use it in the Device Manager and VIS widgets. Keep `info.connection` for backward compatibility.\n(@webbummler) Synchronize Admin translations, including host validation messages, across all supported languages.",
+        "de": "(@webbummler) Ergänzt den offiziellen ioBroker-Status `info.unreachable` für jedes Gerät und verwendet ihn im Device Manager und in den VIS-Widgets. `info.connection` bleibt aus Gründen der Abwärtskompatibilität erhalten.\n(@webbummler) Vereinheitlicht die Admin-Übersetzungen einschließlich der Host-Validierungsmeldungen in allen unterstützten Sprachen.",
+        "ru": "(@webbummler) Добавьте официальное состояние ioBroker `info.unreachable` для каждого устройства и используйте его в Device Manager и виджетах VIS. Сохраните `info.connection` для обратной совместимости.\n(@webbummler) Синхронизируйте переводы интерфейса Admin, включая сообщения проверки хостов, для всех поддерживаемых языков.",
+        "pt": "(@webbummler) Adicione o estado oficial do ioBroker `info.unreachable` a cada dispositivo e utilize-o no Device Manager e nos widgets VIS. Mantenha `info.connection` para garantir a compatibilidade com versões anteriores.\n(@webbummler) Sincronize as traduções da interface Admin, incluindo as mensagens de validação de host, em todos os idiomas suportados.",
+        "nl": "(@webbummler) Voeg de officiële ioBroker-status `info.unreachable` toe aan elk apparaat en gebruik deze in Device Manager en de VIS-widgets. Behoud `info.connection` voor achterwaartse compatibiliteit.\n(@webbummler) Synchroniseer de Admin-vertalingen, inclusief hostvalidatiemeldingen, voor alle ondersteunde talen.",
+        "fr": "(@webbummler) Ajoutez l'état officiel ioBroker `info.unreachable` à chaque appareil et utilisez-le dans Device Manager et les widgets VIS. Conservez `info.connection` pour assurer la rétrocompatibilité.\n(@webbummler) Synchronisez les traductions de l'interface Admin, y compris les messages de validation des hôtes, dans toutes les langues prises en charge.",
+        "it": "(@webbummler) Aggiunga lo stato ufficiale di ioBroker `info.unreachable` a ogni dispositivo e lo utilizzi in Device Manager e nei widget VIS. Mantenga `info.connection` per garantire la compatibilità con le versioni precedenti.\n(@webbummler) Sincronizzi le traduzioni dell'interfaccia Admin, inclusi i messaggi di convalida degli host, in tutte le lingue supportate.",
+        "es": "(@webbummler) Añada el estado oficial de ioBroker `info.unreachable` a cada dispositivo y utilícelo en Device Manager y en los widgets VIS. Conserve `info.connection` para garantizar la compatibilidad con versiones anteriores.\n(@webbummler) Sincronice las traducciones de la interfaz Admin, incluidos los mensajes de validación del host, en todos los idiomas compatibles.",
+        "pl": "(@webbummler) Dodaj oficjalny stan ioBroker `info.unreachable` do każdego urządzenia i używaj go w Device Manager oraz widżetach VIS. Zachowaj `info.connection` dla kompatybilności wstecznej.\n(@webbummler) Synchronizuj tłumaczenia interfejsu Admin, w tym komunikaty walidacji hostów, we wszystkich obsługiwanych językach.",
+        "uk": "(@webbummler) Додайте офіційний стан ioBroker `info.unreachable` для кожного пристрою та використовуйте його в Device Manager і віджетах VIS. Збережіть `info.connection` для зворотної сумісності.\n(@webbummler) Синхронізуйте переклади інтерфейсу Admin, включно з повідомленнями перевірки хостів, для всіх підтримуваних мов.",
+        "zh-cn": "(@webbummler) 为每台设备添加 ioBroker 官方状态 `info.unreachable`，并在 Device Manager 和 VIS 小部件中使用该状态。保留 `info.connection` 以确保向后兼容。\n(@webbummler) 同步 Admin 界面的翻译，包括所有支持语言中的主机验证消息。"
+      },
       "0.6.0": {
         "en": "(@webbummler) Restore device values after failed writes, including queue overflow.\n(@webbummler) Improve initialization and resume API requests after MAC changes.\n(@webbummler) Allow optional TCP ports and validate device addresses consistently.\n(@webbummler) Strengthen numeric validation and fix streamed UTF-8 responses.\n(@webbummler) Reuse shared mode and weekly-program values; improve integration tests and date/time handling.\n(@webbummler) Fix VIS displays and add storage-heater support.\n(@webbummler) Update project dependencies.",
         "de": "(@webbummler) Stellt Gerätewerte nach fehlgeschlagenen Schreibvorgängen wieder her, auch bei voller Warteschlange.\n(@webbummler) Verbessert die Initialisierung und setzt API-Abfragen nach MAC-Änderungen fort.\n(@webbummler) Erlaubt optionale TCP-Ports und validiert Geräteadressen einheitlich.\n(@webbummler) Verschärft die Zahlenprüfung und korrigiert UTF-8 bei gestreamten API-Antworten.\n(@webbummler) Verwendet gemeinsame Modus- und Wochenprogrammwerte wieder und verbessert Integrationstests sowie Datums-/Uhrzeitformate.\n(@webbummler) Korrigiert VIS-Anzeigen und ergänzt Unterstützung für Speicherheizungen.\n(@webbummler) Aktualisiert Projektabhängigkeiten.",
@@ -80,19 +93,6 @@
         "pl": "Dodano nowe funkcje sterowania urządzeniami, ogrzewaniem i profile temperatury.\nRozszerzono informacje o urządzeniach i dane dotyczące ich stanu.\nUlepszono zarządzanie urządzeniami, komunikację i czyszczenie danych.\nZaktualizowano zależności projektu.",
         "uk": "Додано нові функції керування пристроями, опаленням і температурні профілі.\nРозширено інформацію про пристрої та дані про їхній стан.\nПокращено керування пристроями, зв'язок та очищення даних.\nОновлено залежності проєкту.",
         "zh-cn": "新增设备控制、供暖功能和温度预设。\n扩展设备信息和状态数据。\n改进设备管理、通信和数据清理。\n更新项目依赖项。"
-      },
-      "0.2.4": {
-        "en": "Devices can now be renamed directly from ioBroker.",
-        "de": "Geräte können jetzt direkt über ioBroker umbenannt werden.",
-        "ru": "Теперь устройства можно переименовывать непосредственно через ioBroker.",
-        "pt": "Agora é possível renomear os dispositivos diretamente através do ioBroker.",
-        "nl": "Apparaten kunnen nu rechtstreeks via ioBroker worden hernoemd.",
-        "fr": "Les appareils peuvent désormais être renommés directement depuis ioBroker.",
-        "it": "Ora è possibile rinominare i dispositivi direttamente da ioBroker.",
-        "es": "Ahora es posible cambiar el nombre de los dispositivos directamente desde ioBroker.",
-        "pl": "Urządzenia można teraz przemianowywać bezpośrednio w ioBrokerze.",
-        "uk": "Тепер пристрої можна перейменовувати безпосередньо через ioBroker.",
-        "zh-cn": "现在可以直接通过 ioBroker 重命名设备。"
       }
     },
     "messages": [

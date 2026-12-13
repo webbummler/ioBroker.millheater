@@ -1,4 +1,8 @@
 # Older changes
+## 0.3.0
+
+- (@SmarthomeElektroniker) Add Device Manager cards for everyday operation: device status, on/off control, heating indicator, operating mode, target temperature and heating power.
+
 ## 0.2.5
 
 - (@webbummler) Add child-lock, commercial-lock and cloud-communication controls.
