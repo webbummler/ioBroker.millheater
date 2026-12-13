@@ -291,5 +291,9 @@ describe("verifyMillApiDevice", () => {
 			["192.168.10.2", "192.168.10.3"],
 		);
 		assert.deepEqual(mergePendingDiscoveryHosts(rows, [], []), []);
+		assert.deepEqual(
+			mergePendingDiscoveryHosts([{ host: "192.168.10.2:80" }], ["192.168.10.2"], []),
+			["192.168.10.2:80"],
+		);
 	});
 });
