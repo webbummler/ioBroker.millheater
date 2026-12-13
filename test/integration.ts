@@ -4139,6 +4139,8 @@ tests.integration(path.join(__dirname, ".."), {
 				reportedMacA = MAC_B;
 				await waitForPollingRequests(mockA, "/status", 2, 1, statusCountA);
 
+				await waitForState(harness, deviceState(MAC_A, "info.unreachable"), state => state.val === true);
+				await waitForState(harness, deviceState(MAC_B, "info.unreachable"), state => state.val === false);
 				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === false);
 				await waitForState(harness, `${INSTANCE}.info.connection`, state => state.val === true);
 
