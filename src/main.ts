@@ -803,7 +803,7 @@ class Millheater extends utils.Adapter {
 	 * @param obj - Message received from the Admin instance.
 	 */
 	private async onMessage(obj: ioBroker.Message): Promise<void> {
-		if (!obj || obj.command !== "discoverMillDevices" || !obj.callback) {
+		if (obj.command !== "discoverMillDevices" || !obj.callback) {
 			return;
 		}
 
@@ -842,7 +842,7 @@ class Millheater extends utils.Adapter {
 		try {
 			await this.setState("info.discoveryRunning", true, true);
 			const candidates = await discovery.scan();
-			if (this.isUnloading || abortController.signal.aborted) {
+			if (abortController.signal.aborted) {
 				respond({ error: "discoveryCancelled" });
 				return;
 			}
