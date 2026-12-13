@@ -36,7 +36,7 @@
         signal: 'control-status.control_signal',
         power: 'control-status.current_power',
         openWindow: 'control-status.open_window_active_now',
-        online: 'info.connection',
+        unreachable: 'info.unreachable',
         deviceType: 'info.deviceType',
         customName: 'status.custom_name',
         childLock: 'settings.child_lock',
@@ -456,7 +456,7 @@
                     });
                 }
                 return function () {
-                    var online = d.val(ID.online) !== false;
+                    var online = d.val(ID.unreachable) !== true;
                     var st = b.state(d);
                     b.rememberMode(d);
                     $root.find('.mlv-name').text(b.name(d, data));
@@ -565,7 +565,7 @@
                         : '') + '<h1></h1><span class="mlv-muted mlv-sub"></span>',
                 );
                 return function () {
-                    var online = d.val(ID.online) !== false;
+                    var online = d.val(ID.unreachable) !== true;
                     $root.find('h1').text(b.name(d, data));
                     $root.find('.mlv-sub').text(b.kind(d) + ' · ' + b.t(online ? 'reachable' : 'unreachable'));
                 };
