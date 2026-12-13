@@ -342,7 +342,7 @@ class Millheater extends utils.Adapter {
 			// Also reactivate an existing tree when its MAC address returns.
 			// Replace statusStates so only the official offline state remains configured.
 			const existingDeviceObject = await this.getObjectAsync(deviceId);
-				if (!existingDeviceObject || existingDeviceObject.type !== "device") {
+			if (!existingDeviceObject || existingDeviceObject.type !== "device") {
 				throw new Error(`Device object ${deviceId} is missing or is not a device during initialization.`);
 			}
 			await this.setObject(deviceId, {
