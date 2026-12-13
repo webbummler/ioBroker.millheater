@@ -131,7 +131,7 @@ describe("MillHeaterDevice reachability state", () => {
 			setStateChanged: (id: string, value: ioBroker.StateValue) => states.push([id, value]),
 		} as unknown as ioBroker.Adapter;
 		const callbacks = { onConnectionChanged: () => undefined } as unknown as MillHeaterDeviceCallbacks;
-		const device = new MillHeaterDevice(adapter, { host: "192.168.1.2" }, callbacks, 5, 10, 60);
+		const device = new MillHeaterDevice(adapter, { host: "192.168.1.2", pollWhenOff: true }, callbacks, 5, 10, 60);
 		const internals = device as unknown as ReachabilityInternals;
 		internals.deviceId = "aabbccddeeff";
 
