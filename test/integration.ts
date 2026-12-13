@@ -1427,7 +1427,10 @@ tests.integration(path.join(__dirname, ".."), {
 				await waitForPollingRequests(mock, "/control-status", 2);
 				await new Promise(resolve => setTimeout(resolve, timeoutResponseDelay + 200));
 				await waitForState(harness, deviceState(MAC_A, "info.unreachable"), state => state.val === true);
-				assert.strictEqual((await harness.states.getStateAsync(deviceState(MAC_A, "info.connection"))).val, false);
+				assert.strictEqual(
+					(await harness.states.getStateAsync(deviceState(MAC_A, "info.connection"))).val,
+					false,
+				);
 				assert.strictEqual((await harness.states.getStateAsync(`${INSTANCE}.info.connection`)).val, false);
 				assert.strictEqual((await harness.states.getStateAsync(stateId)).val, 750);
 
