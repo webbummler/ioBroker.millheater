@@ -15,16 +15,16 @@
     "Polling interval 2 must be between ${data.pollInterval1 + data.apiTimeout} and 86400 seconds.": "轮询间隔 2 必须在 ${data.pollInterval1 + data.apiTimeout} 到 86400 秒之间。",
     "A valid IP address or hostname, optionally followed by a port from 1 to 65535, is required.": "需要有效的 IP 地址或主机名，也可以在后面指定 1 至 65535 之间的端口。",
     "Search for Mill devices": "搜索 Mill 设备",
-    "Searches the local network for Mill devices and adds verified devices that are not configured yet to the table. Review the entries and save the configuration to apply them.": "在本地网络中搜索 Mill 设备，并将已验证且尚未配置的设备添加到列表。请检查条目并保存配置以应用更改。",
     "Status": "状态",
     "New": "新",
     "Added %s new Mill device(s) to the table. Review the entries and save the configuration to apply them.": "已向列表添加 %s 个新的 Mill 设备。请检查条目并保存配置以应用更改。",
-    "No new unconfigured Mill devices were found.": "未发现尚未配置的新 Mill 设备。",
     "The maximum of 84 configured Mill devices has been reached.": "已达到最多配置 84 台 Mill 设备的上限。",
     "The device discovery request is invalid.": "设备搜索请求无效。",
     "A Mill device discovery is already running.": "Mill 设备搜索正在进行中。",
     "Mill device discovery was cancelled because the adapter is shutting down.": "适配器正在关闭，Mill 设备搜索已取消。",
     "Mill device discovery failed. Check the adapter log for details.": "Mill 设备搜索失败。请查看适配器日志了解详情。",
-    "Configure each Mill device manually or use the search button to find devices on the local network. Discovered devices are verified, and already configured devices are skipped. Review new entries and save the configuration to apply them.<br>If polling while the device is switched off is disabled, polling stops when the adapter detects that the device is off. An external switch-on is not detected until the adapter restarts or the device is switched on through ioBroker.": "可以手动配置每台 Mill 设备，也可以使用搜索按钮查找本地网络中的设备。找到的设备会经过验证，已配置的设备将被跳过。请检查新条目并保存配置以应用更改。<br>如果禁用了设备关闭时的轮询，适配器检测到设备关闭后就会停止轮询。只有重启适配器或通过 ioBroker 打开设备后，才能检测到外部开机。",
-    "Mill device discovery is running. The device table is temporarily hidden until the search has finished.": "正在搜索 Mill 设备。搜索完成前，设备列表将暂时隐藏。"
+    "Mill device discovery is running. The device table is temporarily hidden until the search has finished.": "正在搜索 Mill 设备。搜索完成前，设备列表将暂时隐藏。",
+    "Searches the local network for Mill devices. Verified devices whose MAC identities are not already known to the adapter are added to the table. Review new entries and save the configuration to apply them.": "在本地网络中搜索 Mill 设备。适配器尚未识别其 MAC 身份的已验证设备会添加到列表。请检查新条目并保存配置以应用更改。",
+    "Configure each Mill device manually or use the search button to find devices on the local network. Discovered devices are verified; devices whose MAC identities are already known to the adapter are skipped. Review new entries and save the configuration to apply them.<br>If polling while the device is switched off is disabled, polling stops when the adapter detects that the device is off. An external switch-on is not detected until the adapter restarts or the device is switched on through ioBroker.": "可以手动配置每台 Mill 设备，也可以使用搜索按钮查找本地网络中的设备。找到的设备会经过验证；适配器已知其 MAC 身份的设备将被跳过。请检查新条目并保存配置以应用更改。<br>如果禁用了设备关闭时的轮询，适配器检测到设备关闭后就会停止轮询。只有重启适配器或通过 ioBroker 打开设备后，才能检测到外部开机。",
+    "No new Mill devices were found.": "未发现新的 Mill 设备。"
 }
