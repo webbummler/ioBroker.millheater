@@ -31,6 +31,24 @@
             "lg": 12,
             "xl": 12
         },
+        "discoveryRunningInfo": {
+            "type": "staticText",
+            "text": "Mill device discovery is running. The device table is temporarily hidden until the search has finished.",
+            "dependsOnStates": {
+                "discoveryRunning": ".info.discoveryRunning"
+            },
+            "hidden": "return _states.discoveryRunning?.val !== true",
+            "controlStyle": {
+                "display": "block",
+                "padding": "8px 0",
+                "fontStyle": "italic"
+            },
+            "xs": 12,
+            "sm": 12,
+            "md": 12,
+            "lg": 12,
+            "xl": 12
+        },
         "devices": {
             "type": "table",
             "label": "Mill devices",
@@ -89,7 +107,11 @@
             "sm": 12,
             "md": 12,
             "lg": 12,
-            "xl": 12
+            "xl": 12,
+            "dependsOnStates": {
+                "discoveryRunning": ".info.discoveryRunning"
+            },
+            "hidden": "return _states.discoveryRunning?.val === true"
         },
         "apiTimeout": {
             "type": "number",
