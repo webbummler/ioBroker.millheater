@@ -30,6 +30,7 @@ function stateObject(write: boolean, extra: Partial<ioBroker.StateCommon> = {}):
 
 const ALL_OBJECTS: Record<string, ioBroker.Object> = {
 	"info.unreachable": stateObject(false),
+	"info.connection": stateObject(false),
 	"info.deviceType": stateObject(false),
 	"status.operation_key": stateObject(false),
 	"control-status.ambient_temperature": stateObject(false),
