@@ -150,7 +150,9 @@ describe("verifyMillApiDevice", () => {
 	let server: http.Server | undefined;
 	let host = "";
 
-	const startServer = async (handler: (request: http.IncomingMessage, response: http.ServerResponse) => void) => {
+	const startServer = async (
+		handler: (request: http.IncomingMessage, response: http.ServerResponse) => void,
+	): Promise<void> => {
 		server = http.createServer(handler);
 		await new Promise<void>((resolve, reject) => {
 			server?.once("error", reject);
