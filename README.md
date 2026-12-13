@@ -182,11 +182,11 @@ millheater.0
     │   ├── set_temperature
     │   └── switched_on
     ├── info
-    │   ├── unreachable
     │   ├── connection
     │   ├── deviceType
     │   ├── host
-    │   └── name
+    │   ├── name
+    │   └── unreachable
     ├── settings
     │   ├── non_repeatable_timers
     │   │   ├── active
@@ -256,11 +256,11 @@ The instance-level state `millheater.0.info.connection` is `true` when at least 
 
 | State | Description |
 | --- | --- |
-| `unreachable` | Official offline indicator; `true` when the heater cannot be reached |
 | `connection` | Legacy compatibility state with the inverse value; `true` when the heater is online |
 | `deviceType` | Detected type: `Convection`, `Oil`, `Panel`, `Storage`, `Unknown` or `Wi-Fi Socket` |
 | `host` | Configured IP address or hostname |
 | `name` | Name configured for this device in the adapter |
+| `unreachable` | Official offline indicator; `true` when the heater cannot be reached |
 
 ### One-time timers – `settings.non_repeatable_timers`
 
