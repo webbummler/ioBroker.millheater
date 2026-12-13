@@ -182,6 +182,7 @@ millheater.0
     │   ├── set_temperature
     │   └── switched_on
     ├── info
+    │   ├── unreachable
     │   ├── connection
     │   ├── deviceType
     │   ├── host
@@ -233,7 +234,7 @@ millheater.0
         └── timezone_offset
 ```
 
-The instance-level state `millheater.0.info.connection` is `true` when at least one configured device is connected. Each device also has its own `info.connection` state.
+The instance-level state `millheater.0.info.connection` is `true` when at least one configured device is connected. Each device has two reachability states: `info.unreachable` is the official offline indicator (`indicator.maintenance.unreach`; `true` when the device cannot be reached), while `info.connection` is retained for compatibility with its deprecated `indicator.reachable` role and the inverse value (`true` when the device is online). Use `info.unreachable` in new scripts and automations.
 
 ### Current values – `control-status`
 
@@ -255,7 +256,8 @@ The instance-level state `millheater.0.info.connection` is `true` when at least 
 
 | State | Description |
 | --- | --- |
-| `connection` | Connection to the heater's local API; independent of whether the heater is switched on |
+| `unreachable` | Official offline indicator; `true` when the heater cannot be reached |
+| `connection` | Legacy compatibility state with the inverse value; `true` when the heater is online |
 | `deviceType` | Detected type: `Convection`, `Oil`, `Panel`, `Storage`, `Unknown` or `Wi-Fi Socket` |
 | `host` | Configured IP address or hostname |
 | `name` | Name configured for this device in the adapter |
@@ -391,7 +393,7 @@ A heater reboot is required for a change to take effect. Use `system.reboot` to 
 
 Every configured device has a card in the device manager of the admin (tab *Devices*, admin 7.6.20 or newer). The cards are meant for the daily operation only; adding or removing devices and all settings stay in the instance settings and in the object tree.
 
-- **Status line:** reachability (`info.connection`), fault report (`status.operation_key`, shown as a warning when not empty), an on/off toggle, a heating indicator and the open-window state.
+- **Status line:** reachability (`info.unreachable`; `true` means offline), fault report (`status.operation_key`, shown as a warning when not empty), an on/off toggle, a heating indicator and the open-window state.
 - **On/off:** a click asks for confirmation and writes `control-status.operation_mode`. Switching off sets `Off`; switching on restores the last thermostat mode (`Control individually`, `Weekly program` or `Independent device`), default `Control individually`. The adapter keeps this mode in `native.lastThermostatMode` of the device object, so it survives a restart; the object is only written when the mode changes.
 - **Heating:** The indicator uses the value appropriate for each heater type: oil heaters use `control-status.current_power`, panel and storage heaters use `control-status.control_signal`. Wi-Fi sockets and convection heaters use `control_signal` when available and fall back to `current_power` otherwise.
 - **Values and controls:** room temperature, operation mode (select), target temperature, heating power. The target temperature slider writes `control-status.set_temperature` and is shown in `Control individually` only, because only there the target shown is the temperature the slider sets. In `Off` the device reports 0 °C as set temperature; the card hides the target then.
