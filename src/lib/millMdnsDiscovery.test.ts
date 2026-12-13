@@ -56,14 +56,12 @@ describe("Admin discovery configuration", () => {
 		assert.equal(adminConfig.items._newlyDiscoveredHosts.hidden, true);
 
 		const statusColumn = adminConfig.items.devices.items.find(item => item.attr === "discoveryStatus");
-		assert.equal(statusColumn?.type, "staticText");
-		assert.ok(statusColumn?.hidden?.includes("originalData.devices"));
+		assert.ok(statusColumn);
+		assert.equal(statusColumn.type, "staticText");
+		assert.ok(statusColumn.hidden?.includes("originalData.devices"));
 		assert.equal(adminConfig.items.devices.dependsOnStates.discoveryRunning, ".info.discoveryRunning");
 		assert.ok(adminConfig.items.devices.hidden.includes("_states.discoveryRunning"));
-		assert.equal(
-			adminConfig.items.discoveryRunningInfo.dependsOnStates.discoveryRunning,
-			".info.discoveryRunning",
-		);
+		assert.equal(adminConfig.items.discoveryRunningInfo.dependsOnStates.discoveryRunning, ".info.discoveryRunning");
 		assert.ok(adminConfig.items.discoveryRunningInfo.text.includes("temporarily hidden"));
 	});
 });
