@@ -846,7 +846,7 @@ class Millheater extends utils.Adapter {
 				}
 			}
 
-			const knownMacAddresses = await this.getKnownConfiguredDeviceMacAddresses(configuredHosts);
+			const knownMacAddresses = await this.getKnownConfiguredDeviceMacAddresses();
 			const verificationTimeout = Math.min(this.apiTimeout > 0 ? this.apiTimeout * 1000 : 3_000, 3_000);
 			const merged = await verifyAndMergeMillDevices(
 				candidates,
@@ -897,15 +897,15 @@ class Millheater extends utils.Adapter {
 	}
 
 	/**
-	 * Returns identities already associated with the configured device hosts.
+	 * Returns every MAC identity already represented by a device object tree.
 	 *
-	 * A device may have an existing MAC-based object tree even when its current API
-	 * connection is offline, so its stored host ownership is checked as well.
+	 * Historical trees are included as well: a device may have received a new IP
+	 * address while its previous MAC-based tree still exists and its new address
+	 * has not yet been identified by the running device instance.
 	 *
-	 * @param configuredHosts - Host values in the saved config and current Admin draft.
 	 * @returns Known MAC-based device IDs.
 	 */
-	private async getKnownConfiguredDeviceMacAddresses(configuredHosts: Set<string>): Promise<Set<string>> {
+	private async getKnownConfiguredDeviceMacAddresses(): Promise<Set<string>> {
 		const knownMacAddresses = new Set<string>();
 		for (const device of this.devices) {
 			if (device.id) {
@@ -915,20 +915,8 @@ class Millheater extends utils.Adapter {
 
 		try {
 			const deviceIds = await this.getDeviceTreeRows();
-			const objects = await Promise.all(
-				deviceIds.map(async id => ({ id, object: await this.getObjectAsync(id) })),
-			);
-			for (const { id, object } of objects) {
-				if (!object || typeof object.native !== "object" || object.native === null) {
-					continue;
-				}
-				const native = object.native as Record<string, unknown>;
-				const hosts = [native.host, native.ownerHost]
-					.filter((host): host is string => typeof host === "string")
-					.map(host => host.trim().toLowerCase());
-				if (hosts.some(host => configuredHosts.has(host))) {
-					knownMacAddresses.add(id.toLowerCase());
-				}
+			for (const deviceId of deviceIds) {
+				knownMacAddresses.add(deviceId.toLowerCase());
 			}
 		} catch (error) {
 			this.log.warn(
