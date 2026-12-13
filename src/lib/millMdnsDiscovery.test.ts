@@ -4,8 +4,10 @@ import * as http from "node:http";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
+	getConfiguredMillDeviceMacAddresses,
 	getMillDiscoveredHost,
 	isLocalMillAddress,
+	normalizeMillHost,
 	mergePendingDiscoveryHosts,
 	MillMdnsDiscovery,
 	parseMillMdnsService,
@@ -79,6 +81,29 @@ describe("Admin discovery configuration", () => {
 		assert.equal(discoveryState.common.read, true);
 		assert.equal(discoveryState.common.write, false);
 		assert.equal(discoveryState.common.def, false);
+	});
+});
+
+describe("normalizeMillHost", () => {
+	it("treats omitted and explicit default ports as the same API endpoint", () => {
+		assert.equal(normalizeMillHost("192.168.10.2"), "192.168.10.2:80");
+		assert.equal(normalizeMillHost("192.168.10.2:80"), "192.168.10.2:80");
+		assert.equal(normalizeMillHost("MILL-HEATER.LOCAL"), "mill-heater.local:80");
+	});
+});
+
+describe("getConfiguredMillDeviceMacAddresses", () => {
+	it("skips identities owned by configured devices but allows retired unconfigured trees to be rediscovered", () => {
+		const result = getConfiguredMillDeviceMacAddresses(
+			[
+				{ id: EXPECTED_MAC, host: "", ownerHost: "192.168.10.2" },
+				{ id: "112233445566", host: "", ownerHost: "192.168.10.3" },
+				{ id: "a1b2c3d4e5f6", host: "192.168.10.4:80", ownerHost: "192.168.10.4" },
+			],
+			["192.168.10.2", "192.168.10.4:80"],
+		);
+
+		assert.deepEqual([...result], [EXPECTED_MAC, "a1b2c3d4e5f6"]);
 	});
 });
 
