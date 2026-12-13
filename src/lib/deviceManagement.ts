@@ -72,6 +72,7 @@ const DECIMAL_COMMA = ["de", "ru", "pt", "nl", "fr", "it", "es", "pl", "uk"];
 /** State IDs relative to the device root that the cards use. */
 const S = {
 	unreachable: "info.unreachable",
+	legacyConnection: "info.connection",
 	deviceType: "info.deviceType",
 	modelName: "status.name",
 	operationKey: "status.operation_key",
@@ -284,6 +285,9 @@ export function buildCard(p: CardParameters): DeviceInfo<string> {
 	const status: NonNullable<DeviceInfo<string>["status"]> = {};
 	if (has(S.unreachable)) {
 		status.connection = { stateId: full(S.unreachable), mapping: { true: "disconnected", false: "connected" } };
+	} else if (has(S.legacyConnection)) {
+		// Historical trees may not have info.unreachable until the device is identified again.
+		status.connection = { stateId: full(S.legacyConnection), mapping: { true: "connected", false: "disconnected" } };
 	}
 	if (has(S.operationKey)) {
 		// empty while there is no fault, otherwise the fault text of the device
