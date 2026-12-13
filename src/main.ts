@@ -11,11 +11,7 @@ import * as utils from "@iobroker/adapter-core";
 import { MillHeaterDevice, type MillHeaterDeviceCallbacks, type MillHeaterDeviceConfig } from "./lib/millHeaterDevice";
 import { DEVICE_CHANNELS, DEVICE_STATES } from "./lib/deviceStates";
 import { MillDeviceManagement } from "./lib/deviceManagement";
-import {
-	MillMdnsDiscovery,
-	mergePendingDiscoveryHosts,
-	verifyAndMergeMillDevices,
-} from "./lib/millMdnsDiscovery";
+import { MillMdnsDiscovery, mergePendingDiscoveryHosts, verifyAndMergeMillDevices } from "./lib/millMdnsDiscovery";
 import { isValidDeviceHost, sanitizeLogMessage } from "./lib/utils";
 
 // Maximum number of MAC-based device trees and configured devices.

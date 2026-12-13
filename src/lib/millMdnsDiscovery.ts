@@ -129,9 +129,7 @@ export function parseMillMdnsService(value: unknown): DiscoveredMillDevice | und
 	}
 
 	const txt =
-		typeof service.txt === "object" && service.txt !== null
-			? (service.txt as Record<string, unknown>)
-			: undefined;
+		typeof service.txt === "object" && service.txt !== null ? (service.txt as Record<string, unknown>) : undefined;
 	const id = typeof txt?.id === "string" ? txt.id.trim() : "";
 	const macMatch = /^mill_[a-z0-9_]*?([0-9a-f]{12})$/i.exec(id);
 	const macAddress = macMatch ? normalizeMacAddress(macMatch[1]) : undefined;
@@ -180,9 +178,7 @@ export class MillMdnsDiscovery {
 	/**
 	 * @param createBonjour - Factory used to create the DNS-SD client; injectable for tests.
 	 */
-	public constructor(
-		private readonly createBonjour: BonjourFactory = onError => new Bonjour({}, onError),
-	) {}
+	public constructor(private readonly createBonjour: BonjourFactory = onError => new Bonjour({}, onError)) {}
 
 	/**
 	 * Searches for Mill services for a fixed period and then releases the mDNS socket.
@@ -490,7 +486,11 @@ export async function verifyAndMergeMillDevices(
 
 			try {
 				const verified = await verifyMillApiDevice(host, candidate.macAddress, timeoutMs, signal);
-				if (devices.length >= maxDevices || configuredHosts.has(hostKey) || knownMacs.has(verified.macAddress)) {
+				if (
+					devices.length >= maxDevices ||
+					configuredHosts.has(hostKey) ||
+					knownMacs.has(verified.macAddress)
+				) {
 					continue;
 				}
 
@@ -543,10 +543,7 @@ export function mergePendingDiscoveryHosts(
 
 	const result: string[] = [];
 	const resultHosts = new Set<string>();
-	const candidates = [
-		...(Array.isArray(pendingHosts) ? pendingHosts : []),
-		...addedHosts,
-	];
+	const candidates = [...(Array.isArray(pendingHosts) ? pendingHosts : []), ...addedHosts];
 
 	for (const candidate of candidates) {
 		if (typeof candidate !== "string" || !candidate.trim()) {

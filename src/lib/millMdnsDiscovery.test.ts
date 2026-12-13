@@ -17,9 +17,7 @@ import {
 const EXPECTED_MAC = "aabbccddeeff";
 type TestBrowser = EventEmitter & { stop(): void };
 
-const adminConfig = JSON.parse(
-	fs.readFileSync(path.join(__dirname, "../../admin/jsonConfig.json"), "utf8"),
-) as {
+const adminConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../admin/jsonConfig.json"), "utf8")) as {
 	items: {
 		discoverDevices: { type: string; command: string; useNative: boolean; jsonData: string };
 		_newlyDiscoveredHosts: { doNotSave: boolean; hidden: boolean };
@@ -58,7 +56,15 @@ describe("isLocalMillAddress", () => {
 		for (const address of ["10.0.0.2", "172.16.0.2", "172.31.255.2", "192.168.10.2", "169.254.1.2"]) {
 			assert.equal(isLocalMillAddress(address), true, address);
 		}
-		for (const address of ["127.0.0.1", "100.64.0.1", "192.0.2.10", "203.0.113.1", "224.0.0.1", "::1", "not-an-ip"]) {
+		for (const address of [
+			"127.0.0.1",
+			"100.64.0.1",
+			"192.0.2.10",
+			"203.0.113.1",
+			"224.0.0.1",
+			"::1",
+			"not-an-ip",
+		]) {
 			assert.equal(isLocalMillAddress(address), false, address);
 		}
 	});
@@ -80,10 +86,7 @@ describe("parseMillMdnsService", () => {
 	});
 
 	it("rejects malformed TXT identities, ports, public addresses and missing IPv4 addresses", () => {
-		assert.equal(
-			parseMillMdnsService({ ...validService, txt: { id: "mill_panel_heater_invalid" } }),
-			undefined,
-		);
+		assert.equal(parseMillMdnsService({ ...validService, txt: { id: "mill_panel_heater_invalid" } }), undefined);
 		assert.equal(parseMillMdnsService({ ...validService, port: 0 }), undefined);
 		assert.equal(parseMillMdnsService({ ...validService, port: 65536 }), undefined);
 		assert.equal(parseMillMdnsService({ ...validService, addresses: ["203.0.113.1"] }), undefined);
@@ -107,13 +110,16 @@ describe("MillMdnsDiscovery", () => {
 			browserStopped = true;
 		};
 
-		const discovery = new MillMdnsDiscovery(() => ({
-			find: () => browser,
-			destroy: (callback?: () => void) => {
-				socketDestroyed = true;
-				callback?.();
-			},
-		}) as never);
+		const discovery = new MillMdnsDiscovery(
+			() =>
+				({
+					find: () => browser,
+					destroy: (callback?: () => void) => {
+						socketDestroyed = true;
+						callback?.();
+					},
+				}) as never,
+		);
 
 		const result = discovery.scan(30_000);
 		browser.emit("up", validService);
@@ -134,10 +140,13 @@ describe("MillMdnsDiscovery", () => {
 	it("rejects a second scan on the same discovery instance", async () => {
 		const browser = new EventEmitter() as TestBrowser;
 		browser.stop = () => undefined;
-		const discovery = new MillMdnsDiscovery(() => ({
-			find: () => browser,
-			destroy: (callback?: () => void) => callback?.(),
-		}) as never);
+		const discovery = new MillMdnsDiscovery(
+			() =>
+				({
+					find: () => browser,
+					destroy: (callback?: () => void) => callback?.(),
+				}) as never,
+		);
 
 		const result = discovery.scan(30_000);
 		await discovery.stop();
@@ -165,9 +174,7 @@ describe("verifyMillApiDevice", () => {
 
 	const closeServer = async (): Promise<void> => {
 		if (server?.listening) {
-			await new Promise<void>((resolve, reject) =>
-				server?.close(error => (error ? reject(error) : resolve())),
-			);
+			await new Promise<void>((resolve, reject) => server?.close(error => (error ? reject(error) : resolve())));
 		}
 		server = undefined;
 	};
@@ -228,10 +235,7 @@ describe("verifyMillApiDevice", () => {
 		const controller = new AbortController();
 		controller.abort();
 
-		await assert.rejects(
-			verifyMillApiDevice("127.0.0.1:80", EXPECTED_MAC, 1_000, controller.signal),
-			/cancelled/,
-		);
+		await assert.rejects(verifyMillApiDevice("127.0.0.1:80", EXPECTED_MAC, 1_000, controller.signal), /cancelled/);
 		await assert.rejects(verifyMillApiDevice("http://127.0.0.1", EXPECTED_MAC, 1_000), /Invalid/);
 	});
 
@@ -260,7 +264,6 @@ describe("verifyMillApiDevice", () => {
 		assert.equal((result.devices[1] as { userDefinedName: string }).userDefinedName, "Hallway");
 	});
 
-
 	it("treats an explicit default port as the same configured host", async () => {
 		const candidates: DiscoveredMillDevice[] = [
 			{ macAddress: EXPECTED_MAC, address: "192.168.10.2", port: 80, name: "Panel" },
@@ -284,18 +287,14 @@ describe("verifyMillApiDevice", () => {
 	});
 
 	it("keeps new-device markers only while the matching row is not saved or removed", () => {
-		const rows = [
-			{ host: "192.168.10.2" },
-			{ host: "192.168.10.3" },
-		];
-		assert.deepEqual(
-			mergePendingDiscoveryHosts(rows, ["192.168.10.2", "192.168.10.99"], ["192.168.10.3"]),
-			["192.168.10.2", "192.168.10.3"],
-		);
+		const rows = [{ host: "192.168.10.2" }, { host: "192.168.10.3" }];
+		assert.deepEqual(mergePendingDiscoveryHosts(rows, ["192.168.10.2", "192.168.10.99"], ["192.168.10.3"]), [
+			"192.168.10.2",
+			"192.168.10.3",
+		]);
 		assert.deepEqual(mergePendingDiscoveryHosts(rows, [], []), []);
-		assert.deepEqual(
-			mergePendingDiscoveryHosts([{ host: "192.168.10.2:80" }], ["192.168.10.2"], []),
-			["192.168.10.2:80"],
-		);
+		assert.deepEqual(mergePendingDiscoveryHosts([{ host: "192.168.10.2:80" }], ["192.168.10.2"], []), [
+			"192.168.10.2:80",
+		]);
 	});
 });
