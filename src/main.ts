@@ -49,7 +49,7 @@ class Millheater extends utils.Adapter {
 		super({
 			...options,
 			name: "millheater",
-			// The adapter core explicitly waits for the ready promise.
+			// The controller invokes the ready callback but does not await its promise.
 			ready: () => this.onReady(),
 		});
 
