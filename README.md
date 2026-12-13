@@ -60,6 +60,8 @@ The adapter currently supports Millheat heater generation 3.
 
 Configure the Mill devices in the adapter's device list. Enter the IP address or hostname for each device, optionally followed by a TCP port from 1 to 65535 (for example, `192.0.2.10:8080`). Up to 84 devices can be managed by one adapter instance.
 
+The **Search for Mill devices** button performs a one-time mDNS search for `_mill._tcp.local` services on the local network. Each candidate is checked against its Mill local API before it is added. Already configured devices are skipped. Newly found entries are marked **New** until you save the configuration. The adapter does not scan automatically or run a background discovery process.
+
 Use a fixed IP address, a DHCP reservation or a hostname that reliably resolves to the heater. The MAC address is used to identify the physical device independently of its network address. If the IP address changes, update the address in the adapter configuration; the adapter can then recognise the device by its MAC address.
 
 ### Configuration parameters
@@ -156,7 +158,7 @@ The adapter uses the MAC address to identify each physical Mill device. The IP a
 - Previously known devices can be recognised again by their MAC address.
 - If a MAC address is missing or invalid, an already established device identity is retained.
 
-The adapter does not automatically scan the network for devices at unknown addresses. If two configured devices report the same MAC address, the duplicate device is disabled to prevent it from overwriting the data of the device already assigned to that MAC address.
+Network discovery is available only when requested from the instance settings; the adapter does not scan in the background. If two configured devices report the same MAC address, the duplicate device is disabled to prevent it from overwriting the data of the device already assigned to that MAC address.
 
 ## Data points
 
