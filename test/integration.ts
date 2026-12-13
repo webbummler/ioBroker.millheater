@@ -3677,9 +3677,8 @@ tests.integration(path.join(__dirname, ".."), {
 					pollInterval2: 60,
 				});
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [
-					{ level: "debug", message: "does not contain a valid model name and MAC address" },
-				]);
+				await mock.waitForRequest("GET", "/status", 0);
+				await waitForPollingRequests(mock, "/status", 2, 1, mock.requests.length);
 				await waitForState(harness, deviceState(MAC_OLD, "info.connection"), state => state.val === false);
 			});
 
