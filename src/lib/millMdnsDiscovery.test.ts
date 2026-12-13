@@ -1,30 +1,47 @@
 import * as assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import * as http from "node:http";
 import {
+	getMillDiscoveredHost,
+	isLocalMillAddress,
+	mergePendingDiscoveryHosts,
 	MillMdnsDiscovery,
 	parseMillMdnsService,
+	verifyAndMergeMillDevices,
 	verifyMillApiDevice,
 	type DiscoveredMillDevice,
+	type MillMdnsTestBrowser,
 } from "./millMdnsDiscovery";
 
 const EXPECTED_MAC = "aabbccddeeff";
 
-describe("parseMillMdnsService", () => {
-	const validService = {
-		type: "mill",
-		protocol: "tcp",
-		port: 80,
-		addresses: ["fe80::1", "192.0.2.10"],
-		txt: {
-			id: "mill_panel_heater_AABBCCDDEEFF",
-			name: "Panel Heater",
-		},
-	};
+const validService = {
+	type: "mill",
+	protocol: "tcp",
+	port: 80,
+	addresses: ["fe80::1", "192.168.10.2"],
+	txt: {
+		id: "mill_panel_heater_AABBCCDDEEFF",
+		name: "Panel Heater",
+	},
+};
 
+describe("isLocalMillAddress", () => {
+	it("accepts private and link-local IPv4 addresses only", () => {
+		for (const address of ["10.0.0.2", "172.16.0.2", "172.31.255.2", "192.168.10.2", "169.254.1.2"]) {
+			assert.equal(isLocalMillAddress(address), true, address);
+		}
+		for (const address of ["127.0.0.1", "192.0.2.10", "203.0.113.1", "224.0.0.1", "::1", "not-an-ip"]) {
+			assert.equal(isLocalMillAddress(address), false, address);
+		}
+	});
+});
+
+describe("parseMillMdnsService", () => {
 	it("parses a Mill service and normalizes its MAC address", () => {
 		assert.deepEqual(parseMillMdnsService(validService), {
 			macAddress: EXPECTED_MAC,
-			address: "192.0.2.10",
+			address: "192.168.10.2",
 			port: 80,
 			name: "Panel Heater",
 		} satisfies DiscoveredMillDevice);
@@ -35,24 +52,70 @@ describe("parseMillMdnsService", () => {
 		assert.equal(parseMillMdnsService({ ...validService, protocol: "udp" }), undefined);
 	});
 
-	it("rejects malformed TXT identities, ports and missing IPv4 addresses", () => {
+	it("rejects malformed TXT identities, ports, public addresses and missing IPv4 addresses", () => {
 		assert.equal(
 			parseMillMdnsService({ ...validService, txt: { id: "mill_panel_heater_invalid" } }),
 			undefined,
 		);
 		assert.equal(parseMillMdnsService({ ...validService, port: 0 }), undefined);
 		assert.equal(parseMillMdnsService({ ...validService, port: 65536 }), undefined);
+		assert.equal(parseMillMdnsService({ ...validService, addresses: ["203.0.113.1"] }), undefined);
 		assert.equal(parseMillMdnsService({ ...validService, addresses: ["fe80::1"] }), undefined);
 		assert.equal(parseMillMdnsService(null), undefined);
+	});
+
+	it("keeps a non-default advertised API port in the configured host", () => {
+		const candidate = parseMillMdnsService({ ...validService, port: 8080 });
+		assert.ok(candidate);
+		assert.equal(getMillDiscoveredHost(candidate), "192.168.10.2:8080");
 	});
 });
 
 describe("MillMdnsDiscovery", () => {
-	it("can be stopped before the search timeout and releases its resources", async () => {
-		const discovery = new MillMdnsDiscovery();
+	it("collects service announcements and closes the browser and socket when stopped", async () => {
+		const browser = new EventEmitter() as MillMdnsTestBrowser;
+		let browserStopped = false;
+		let socketDestroyed = false;
+		browser.stop = () => {
+			browserStopped = true;
+		};
+
+		const discovery = new MillMdnsDiscovery(() => ({
+			find: () => browser,
+			destroy: (callback?: () => void) => {
+				socketDestroyed = true;
+				callback?.();
+			},
+		}) as never);
+
+		const result = discovery.scan(30_000);
+		browser.emit("up", validService);
+		discovery.stop();
+
+		assert.deepEqual(await result, [
+			{
+				macAddress: EXPECTED_MAC,
+				address: "192.168.10.2",
+				port: 80,
+				name: "Panel Heater",
+			},
+		]);
+		assert.equal(browserStopped, true);
+		assert.equal(socketDestroyed, true);
+	});
+
+	it("rejects a second scan on the same discovery instance", async () => {
+		const browser = new EventEmitter() as MillMdnsTestBrowser;
+		browser.stop = () => undefined;
+		const discovery = new MillMdnsDiscovery(() => ({
+			find: () => browser,
+			destroy: (callback?: () => void) => callback?.(),
+		}) as never);
+
 		const result = discovery.scan(30_000);
 		discovery.stop();
-		assert.deepEqual(await result, []);
+		await result;
+		await assert.rejects(discovery.scan(), /already been used/);
 	});
 });
 
@@ -136,7 +199,47 @@ describe("verifyMillApiDevice", () => {
 		const controller = new AbortController();
 		controller.abort();
 
-		await assert.rejects(verifyMillApiDevice("127.0.0.1:80", EXPECTED_MAC, 1_000, controller.signal), /cancelled/);
+		await assert.rejects(
+			verifyMillApiDevice("127.0.0.1:80", EXPECTED_MAC, 1_000, controller.signal),
+			/cancelled/,
+		);
 		await assert.rejects(verifyMillApiDevice("http://127.0.0.1", EXPECTED_MAC, 1_000), /Invalid/);
+	});
+
+	it("appends only API-verified devices and skips configured hosts and MACs", async () => {
+		await startServer((_request, response) => {
+			response.writeHead(200, { "Content-Type": "application/json" });
+			response.end(
+				JSON.stringify({
+					status: "ok",
+					name: "Mill HeaterGen3Panel",
+					custom_name: "Hallway",
+					mac_address: "AA:BB:CC:DD:EE:FF",
+				}),
+			);
+		});
+
+		const candidates: DiscoveredMillDevice[] = [
+			{ macAddress: EXPECTED_MAC, address: "127.0.0.1", port: Number(host.split(":")[1]), name: "Panel" },
+			{ macAddress: "112233445566", address: "127.0.0.1", port: Number(host.split(":")[1]), name: "Duplicate" },
+		];
+		const configured = [{ userDefinedName: "Existing", host: "192.168.10.9", pollWhenOff: true }];
+
+		const result = await verifyAndMergeMillDevices(candidates, configured, [], 1_000, 84);
+		assert.equal(result.devices.length, 2);
+		assert.deepEqual(result.newlyDiscoveredHosts, [host]);
+		assert.equal(result.devices[1].userDefinedName, "Hallway");
+	});
+
+	it("keeps new-device markers only while the matching row is not saved or removed", () => {
+		const rows = [
+			{ host: "192.168.10.2" },
+			{ host: "192.168.10.3" },
+		];
+		assert.deepEqual(
+			mergePendingDiscoveryHosts(rows, ["192.168.10.2", "192.168.10.99"], ["192.168.10.3"]),
+			["192.168.10.2", "192.168.10.3"],
+		);
+		assert.deepEqual(mergePendingDiscoveryHosts(rows, [], []), []);
 	});
 });
