@@ -244,6 +244,26 @@ class Millheater extends utils.Adapter {
 	}
 
 	/**
+	 * Updates the official unreachable state and derives the legacy reachable state from it.
+	 *
+	 * Historical trees that predate info.unreachable keep only their existing compatibility state.
+	 *
+	 * @param deviceId - MAC-based device ID.
+	 * @param unreachable - Whether the device is unreachable.
+	 */
+	private async setDeviceUnreachable(deviceId: string, unreachable: boolean): Promise<void> {
+		const unreachableId = `${deviceId}.info.unreachable`;
+		const unreachableObject = await this.getObjectAsync(unreachableId);
+
+		if (unreachableObject) {
+			await this.setState(unreachableId, unreachable, true);
+		}
+
+		// Always derive the legacy state from the new state, even for historical trees.
+		await this.setState(`${deviceId}.info.connection`, !unreachable, true);
+	}
+
+	/**
 	 * Creates the device object tree and its state metadata.
 	 *
 	 * @param device - The Mill heater device whose objects are created.
@@ -278,7 +298,7 @@ class Millheater extends utils.Adapter {
 					continue;
 				}
 
-				await this.setState(`${existingDeviceId}.info.connection`, false, true);
+				await this.setDeviceUnreachable(existingDeviceId, true);
 
 				await this.extendObject(existingDeviceId, {
 					native: {
@@ -319,9 +339,20 @@ class Millheater extends utils.Adapter {
 			});
 
 			// Also reactivate an existing tree when its MAC address returns.
-			await this.extendObject(deviceId, {
-				common: { name: device.userDefinedName },
+			// Replace statusStates so only the official offline state remains configured.
+			const existingDeviceObject = await this.getObjectAsync(deviceId);
+			if (!existingDeviceObject) {
+				throw new Error(`Device object ${deviceId} disappeared during initialization.`);
+			}
+			await this.setObject(deviceId, {
+				...existingDeviceObject,
+				common: {
+					...existingDeviceObject.common,
+					name: device.userDefinedName,
+					statusStates: { offlineId: "info.unreachable" },
+				},
 				native: {
+					...(existingDeviceObject.native as Record<string, unknown>),
 					host: device.configuredHost,
 					ownerHost: normalizedHost,
 					retiredAt: 0,
@@ -351,8 +382,8 @@ class Millheater extends utils.Adapter {
 				});
 			}
 
-			// A new MAC starts offline until its status has been successfully processed.
-			this.setStateChanged(`${deviceId}.info.connection`, false, true);
+			// A new MAC starts unreachable until its status has been successfully processed.
+			await this.setDeviceUnreachable(deviceId, true);
 		});
 	}
 
@@ -524,15 +555,13 @@ class Millheater extends utils.Adapter {
 						}
 					}
 
-					// Use setState because its Promise can be awaited.
+					// Keep the official unreachable state and its legacy mirror in sync.
 					offlineWrites.push(
-						this.setState(`${deviceId}.info.connection`, false, true)
-							.then(() => undefined)
-							.catch(error => {
-								this.log.warn(
-									`Could not set existing Mill device ${deviceId} offline: ${error instanceof Error ? error.message : String(error)}`,
-								);
-							}),
+						this.setDeviceUnreachable(deviceId, true).catch(error => {
+							this.log.warn(
+								`Could not set existing Mill device ${deviceId} offline: ${error instanceof Error ? error.message : String(error)}`,
+							);
+						}),
 					);
 				}
 
@@ -579,7 +608,7 @@ class Millheater extends utils.Adapter {
 					return;
 				}
 
-				await this.setState(`${normalizedPreviousDeviceId}.info.connection`, false, true);
+				await this.setDeviceUnreachable(normalizedPreviousDeviceId, true);
 
 				await this.extendObject(normalizedPreviousDeviceId, {
 					native: {
@@ -665,13 +694,13 @@ class Millheater extends utils.Adapter {
 			}
 			// Keep the old tree and its values, mark it offline and remove its write routing.
 			if (normalizedPreviousDeviceId && normalizedPreviousDeviceId !== normalizedDeviceId) {
-				const oldConnectionStateId = `${normalizedPreviousDeviceId}.info.connection`;
+				const oldUnreachableStateId = `${normalizedPreviousDeviceId}.info.unreachable`;
 
-				this.log.debug(`MAC change: setting ${oldConnectionStateId} to false.`);
+				this.log.debug(`MAC change: setting ${oldUnreachableStateId} to true.`);
 
-				await this.setState(oldConnectionStateId, false, true);
+				await this.setDeviceUnreachable(normalizedPreviousDeviceId, true);
 
-				this.log.debug(`MAC change: setState completed for ${oldConnectionStateId}.`);
+				this.log.debug(`MAC change: setDeviceUnreachable completed for ${normalizedPreviousDeviceId}.`);
 
 				await this.extendObject(normalizedPreviousDeviceId, {
 					native: {
@@ -701,9 +730,9 @@ class Millheater extends utils.Adapter {
 			return;
 		}
 
-		const connected = this.devices.some(device => device.isConnected);
+		const connected = this.devices.some(device => !device.isUnreachable);
 		this.log.debug(
-			`Adapter connection state: ${connected}; devices: ${this.devices.map(device => `${device.name}=${device.isConnected}`).join(", ")}.`,
+			`Adapter connection state: ${connected}; devices: ${this.devices.map(device => `${device.name}=${device.isUnreachable ? "unreachable" : "reachable"}`).join(", ")}.`,
 		);
 		this.setStateChanged("info.connection", connected, true);
 	}
