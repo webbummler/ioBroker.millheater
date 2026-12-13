@@ -358,6 +358,9 @@ export async function verifyMillApiDevice(
 			}
 		};
 
+		// Register the error handler before an already-aborted signal can destroy the request.
+		request.on("error", error => finish(error));
+
 		if (signal) {
 			signal.addEventListener("abort", abortRequest, { once: true });
 			if (signal.aborted) {
@@ -367,9 +370,17 @@ export async function verifyMillApiDevice(
 		}
 
 		request.on("response", response => {
+			response.on("error", error => finish(error));
+			response.on("close", () => {
+				if (!settled && !response.complete) {
+					finish(new Error("Mill status response was incomplete."));
+				}
+			});
+
 			if (response.statusCode === undefined || response.statusCode < 200 || response.statusCode >= 300) {
-				response.resume();
-				finish(new Error(`Mill API verification failed with HTTP ${response.statusCode ?? "unknown"}.`));
+				const statusCode = response.statusCode ?? "unknown";
+				response.destroy();
+				finish(new Error(`Mill API verification failed with HTTP ${statusCode}.`));
 				return;
 			}
 
@@ -386,12 +397,6 @@ export async function verifyMillApiDevice(
 				responseText += decoder.write(buffer);
 			});
 
-			response.on("error", error => finish(error));
-			response.on("close", () => {
-				if (!settled && !response.complete) {
-					finish(new Error("Mill status response was incomplete."));
-				}
-			});
 			response.on("end", () => {
 				if (settled) {
 					return;
@@ -427,7 +432,6 @@ export async function verifyMillApiDevice(
 			});
 		});
 
-		request.on("error", error => finish(error));
 		request.end();
 	});
 }
