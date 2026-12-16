@@ -429,15 +429,24 @@ class Millheater extends utils.Adapter {
 
 			this.log.debug(`Creating device objects for ${deviceId}: device metadata updated.`);
 
+			const isNewDeviceTree = !deviceIds.includes(normalizedDeviceId);
+
 			for (const [id, name] of DEVICE_CHANNELS) {
 				if (!device.isChannelSupported(id)) {
 					continue;
+				}
+
+				if (isNewDeviceTree) {
+					this.log.debug(`Creating device objects for ${deviceId}: creating channel ${id}.`);
 				}
 				await this.setObjectNotExists(`${deviceId}.${id}`, {
 					type: "channel",
 					common: { name },
 					native: {},
 				});
+				if (isNewDeviceTree) {
+					this.log.debug(`Creating device objects for ${deviceId}: channel ${id} created.`);
+				}
 			}
 
 			for (const state of DEVICE_STATES) {
@@ -445,11 +454,17 @@ class Millheater extends utils.Adapter {
 					continue;
 				}
 
+				if (isNewDeviceTree) {
+					this.log.debug(`Creating device objects for ${deviceId}: creating state ${state.id}.`);
+				}
 				await this.setObjectNotExists(`${deviceId}.${state.id}`, {
 					type: "state",
 					common: state.common,
 					native: {},
 				});
+				if (isNewDeviceTree) {
+					this.log.debug(`Creating device objects for ${deviceId}: state ${state.id} created.`);
+				}
 			}
 
 			this.log.debug(`Creating device objects for ${deviceId}: channels and states created.`);
