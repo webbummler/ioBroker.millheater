@@ -1,3 +1,4 @@
+import { appendFileSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import * as http from "node:http";
 import * as assert from "node:assert/strict";
@@ -1034,8 +1035,44 @@ async function seedDeviceTree(
 
 // The integration bootstrap starts with the default empty device list.
 // The adapter must remain available so the first Mill device can be discovered in Admin.
+const TEST_FAILURES_FILE = path.join(__dirname, "..", "test-failures.log");
+writeFileSync(TEST_FAILURES_FILE, "", "utf8");
+
 tests.integration(path.join(__dirname, ".."), {
-	defineAdditionalTests: ({ suite }) => {
+	defineAdditionalTests: ({ suite: defineSuite }) => {
+		const suite: SuiteFunction = (title, callback) =>
+			defineSuite(title, getHarness => {
+				let logStartIndex = 0;
+
+				beforeEach(() => {
+					logStartIndex = getTestHarness(getHarness).getLogs().length;
+				});
+
+				afterEach(function (this: Mocha.Context) {
+					const failedTest = this.currentTest;
+					if (failedTest?.state !== "failed") {
+						return;
+					}
+
+					const logs = getTestHarness(getHarness).getLogs().slice(logStartIndex);
+					const section = [
+						"=".repeat(50),
+						`FAILED: ${failedTest.fullTitle()}`,
+						"=".repeat(50),
+						"",
+						...(logs.length > 0
+							? logs.map(log => log.raw)
+								: ["(No adapter logs were captured during this test.)"]),
+						"",
+						"",
+					].join("\n");
+
+					appendFileSync(TEST_FAILURES_FILE, section, "utf8");
+				});
+
+				callback(getHarness);
+			});
+
 		suite("01 - Empty configuration and discovery status", getHarness => {
 			before(async function (this: Mocha.Context) {
 				this.timeout(35000);
