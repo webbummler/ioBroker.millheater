@@ -1043,42 +1043,41 @@ tests.integration(path.join(__dirname, ".."), {
 		const suite: SuiteFunction = Object.assign(
 			(title: Parameters<SuiteFunction>[0], callback: SuiteCallback) =>
 				defineSuite(title, getHarness => {
-				let logStartIndex = 0;
+					let logStartIndex = 0;
 
-				beforeEach(() => {
-					logStartIndex = getTestHarness(getHarness).getLogs().length;
-				});
+					beforeEach(() => {
+						logStartIndex = getTestHarness(getHarness).getLogs().length;
+					});
 
-				afterEach(function (this: Mocha.Context) {
-					const failedTest = this.currentTest;
-					if (failedTest?.state !== "failed") {
-						return;
-					}
+					afterEach(function (this: Mocha.Context) {
+						const failedTest = this.currentTest;
+						if (failedTest?.state !== "failed") {
+							return;
+						}
 
-					const logs = getTestHarness(getHarness).getLogs().slice(logStartIndex);
-					const section = [
-						"=".repeat(50),
-						`FAILED: ${failedTest.fullTitle()}`,
-						"=".repeat(50),
-						"",
-						...(logs.length > 0
-							? logs.map(log => log.raw)
+						const logs = getTestHarness(getHarness).getLogs().slice(logStartIndex);
+						const section = [
+							"=".repeat(50),
+							`FAILED: ${failedTest.fullTitle()}`,
+							"=".repeat(50),
+							"",
+							...(logs.length > 0
+								? logs.map(log => log.raw)
 								: ["(No adapter logs were captured during this test.)"]),
-						"",
-						"",
-					].join("\n");
+							"",
+							"",
+						].join("\n");
 
-					appendFileSync(TEST_FAILURES_FILE, section, "utf8");
-				});
+						appendFileSync(TEST_FAILURES_FILE, section, "utf8");
+					});
 
-				callback(getHarness);
+					callback(getHarness);
 				}),
 			{
 				only: defineSuite.only,
 				skip: defineSuite.skip,
 			},
 		);
-
 		suite("01 - Empty configuration and discovery status", getHarness => {
 			before(async function (this: Mocha.Context) {
 				this.timeout(35000);
