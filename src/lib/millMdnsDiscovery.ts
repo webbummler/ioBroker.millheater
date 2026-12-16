@@ -212,6 +212,7 @@ export class MillMdnsDiscovery {
 	private finishPromise: Promise<void> | undefined;
 
 	/**
+	 * @param timers - Timer functions supplied by the owning adapter or by tests.
 	 * @param createBonjour - Factory used to create the DNS-SD client; injectable for tests.
 	 */
 	public constructor(
@@ -345,6 +346,7 @@ export function getMillDiscoveredHost(candidate: DiscoveredMillDevice): string {
  * @param host - Validated IPv4 address, optionally followed by the advertised TCP port.
  * @param expectedMacAddress - MAC address extracted from the mDNS TXT id.
  * @param timeoutMs - Maximum total time allowed for the HTTP request.
+ * @param timers - Timer functions supplied by the owning adapter.
  * @param signal - Optional cancellation signal, e.g. when the adapter unloads.
  * @returns Status identity confirmed by the device.
  */
@@ -487,6 +489,7 @@ export async function verifyMillApiDevice(
  * @param knownMacAddresses - MAC IDs already owned by configured device instances.
  * @param timeoutMs - Total timeout for each local Mill API request.
  * @param maxDevices - Maximum number of configured devices.
+ * @param timers - Timer functions supplied by the owning adapter.
  * @param signal - Optional cancellation signal.
  * @returns Original rows and newly verified devices, plus the pending highlight hosts.
  */
