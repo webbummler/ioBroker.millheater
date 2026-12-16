@@ -526,7 +526,7 @@ function getVerificationFailureCategory(error: unknown): string {
 	const message = error instanceof Error ? error.message : String(error);
 	const httpStatus = /HTTP (\d+)/.exec(message)?.[1];
 	if (httpStatus) {
-		return \`HTTP \${httpStatus}\`;
+		return "HTTP " + httpStatus;
 	}
 	if (/timeout/i.test(message)) {
 		return "timeout";
@@ -540,7 +540,11 @@ function getVerificationFailureCategory(error: unknown): string {
 	if (/Mill status response/i.test(message)) {
 		return "invalid status response";
 	}
-	if (/\b(?:ECONNREFUSED|ECONNRESET|EHOSTUNREACH|ENETUNREACH|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EADDRNOTAVAIL)\b/.test(message)) {
+	if (
+		/\b(?:ECONNREFUSED|ECONNRESET|EHOSTUNREACH|ENETUNREACH|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EADDRNOTAVAIL)\b/.test(
+			message,
+		)
+	) {
 		return "network error";
 	}
 	return "other verification error";

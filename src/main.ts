@@ -891,8 +891,15 @@ class Millheater extends utils.Adapter {
 			const rejectionDetails = Object.entries(merged.rejectedCandidateReasons)
 				.map(([reason, count]) => `${count} ${reason}`)
 				.join(", ");
+			const summaryParts = [
+				`${candidates.length} candidate(s)`,
+				`${merged.newlyDiscoveredHosts.length} added`,
+				`${merged.skippedConfiguredHosts} configured-host duplicate(s)`,
+				`${merged.skippedKnownMacs} known-MAC duplicate(s)`,
+				`${merged.rejectedCandidates} verification failure(s)`,
+			];
 			this.log.debug(
-				`mDNS discovery: ${candidates.length} candidate(s), ${merged.newlyDiscoveredHosts.length} added, ${merged.skippedConfiguredHosts} configured-host duplicate(s), ${merged.skippedKnownMacs} known-MAC duplicate(s), ${merged.rejectedCandidates} verification failure(s)${rejectionDetails ? ` (${rejectionDetails})` : ""}.`,
+				`mDNS discovery: ${summaryParts.join(", ")}${rejectionDetails ? ` (${rejectionDetails})` : ""}.`,
 			);
 
 			if (merged.devices.length >= MAX_DEVICE_TREES && merged.newlyDiscoveredHosts.length === 0) {

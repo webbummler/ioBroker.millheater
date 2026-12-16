@@ -277,7 +277,7 @@ describe("MillMdnsDiscovery", () => {
 
 		const result = discovery.scan(30_000);
 		for (let index = 0; index < MAX_MDNS_CANDIDATES + 5; index++) {
-			const macAddress = index.toString(16).padStart(12, "0");
+			const macAddress = (index + 1).toString(16).padStart(12, "0");
 			browser.emit("up", {
 				...validService,
 				txt: { ...validService.txt, id: `mill_panel_${macAddress}` },
