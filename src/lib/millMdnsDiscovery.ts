@@ -20,9 +20,9 @@ const MAX_STATUS_RESPONSE_SIZE = 64 * 1024;
 /** Timer functions supplied by the owning adapter or by a test. */
 export interface MillDiscoveryTimers<TTimer> {
 	/** Schedules a timer using the owning adapter's timer mechanism. */
-	setTimeout(callback: () => void, delayMs: number): TTimer | null | undefined;
-	/** Clears a timer created by the matching setTimeout function. */
-	clearTimeout(timer: TTimer): void;
+	schedule(callback: () => void, delayMs: number): TTimer | null | undefined;
+	/** Cancels a timer created by the matching schedule function. */
+	cancel(timer: TTimer): void;
 }
 
 /**
@@ -261,7 +261,7 @@ export class MillMdnsDiscovery<TTimer> {
 				browser.on("srv-update", updated => collect(updated));
 				browser.on("txt-update", updated => collect(updated));
 
-				this.timer = this.timers.setTimeout(() => this.finish(), timeoutMs);
+				this.timer = this.timers.schedule(() => this.finish(), timeoutMs);
 			} catch (error) {
 				this.finish(error);
 			}
@@ -286,7 +286,7 @@ export class MillMdnsDiscovery<TTimer> {
 		this.finished = true;
 
 		if (this.timer !== undefined && this.timer !== null) {
-			this.timers.clearTimeout(this.timer);
+			this.timers.cancel(this.timer);
 			this.timer = undefined;
 		}
 
@@ -379,7 +379,7 @@ export async function verifyMillApiDevice<TTimer>(
 		const decoder = new StringDecoder("utf8");
 
 		const request = http.request(url, { method: "GET" });
-		const totalTimeout = timers.setTimeout(() => {
+		const totalTimeout = timers.schedule(() => {
 			request.destroy(new Error("Timeout verifying the Mill device."));
 		}, timeoutMs);
 		const abortRequest = (): void => {
@@ -391,7 +391,7 @@ export async function verifyMillApiDevice<TTimer>(
 			}
 			settled = true;
 			if (totalTimeout !== undefined && totalTimeout !== null) {
-				timers.clearTimeout(totalTimeout);
+				timers.cancel(totalTimeout);
 			}
 			signal?.removeEventListener("abort", abortRequest);
 
