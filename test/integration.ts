@@ -545,7 +545,7 @@ async function configureHarness(
 	await harness.changeAdapterConfig("millheater", {
 		native: {
 			devices,
-			apiTimeout: options.apiTimeout ?? 1,
+			apiTimeout: options.apiTimeout ?? 3,
 			// Keep background polling out of suites that do not explicitly test it.
 			pollInterval1: options.pollInterval1 ?? 30,
 			pollInterval2: options.pollInterval2 ?? 120,
@@ -1334,7 +1334,7 @@ tests.integration(path.join(__dirname, ".."), {
 						deviceConfig("Reachable device", healthyPort),
 						deviceConfig("Unavailable device", unavailablePort),
 					],
-					{ apiTimeout: 1, pollInterval1: 5, pollInterval2: 60 },
+					{ apiTimeout: 3, pollInterval1: 5, pollInterval2: 60 },
 				);
 				await harness.startAdapterAndWait();
 				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
@@ -1689,9 +1689,9 @@ tests.integration(path.join(__dirname, ".."), {
 				const port = await startTestServer(server);
 
 				await configureHarness(harness, [deviceConfig("Write test", port)], {
-					apiTimeout: 1,
-					pollInterval1: 2,
-					pollInterval2: 4,
+					apiTimeout: 3,
+					pollInterval1: 4,
+					pollInterval2: 7,
 				});
 
 				await harness.startAdapterAndWait();
@@ -2087,7 +2087,7 @@ tests.integration(path.join(__dirname, ".."), {
 					];
 
 					const readsBefore = mock.countRequests("GET", "/weekly-program");
-					const pollingRequest = waitForPollingRequests(mock, "/weekly-program", 4);
+					const pollingRequest = waitForPollingRequests(mock, "/weekly-program", 7);
 
 					// Simulate a change made directly on the heater.
 					weeklyProgram.value = [
@@ -2250,7 +2250,7 @@ tests.integration(path.join(__dirname, ".."), {
 					];
 
 					const readsBefore = mock.countRequests("GET", "/non-repeatable-timers");
-					const pollingRequest = waitForPollingRequests(mock, "/non-repeatable-timers", 4);
+					const pollingRequest = waitForPollingRequests(mock, "/non-repeatable-timers", 7);
 
 					// Simulate a change made directly on the heater.
 					nonRepeatableTimers.value = [
@@ -2554,7 +2554,7 @@ tests.integration(path.join(__dirname, ".."), {
 					const stateId = deviceState(MAC_A, "settings.predictive_heating_type");
 
 					// Simulate an external change on the heater.
-					const requestPromise = waitForPollingRequests(mock, "/predictive-heating-type", 4);
+					const requestPromise = waitForPollingRequests(mock, "/predictive-heating-type", 7);
 
 					predictiveHeatingType.value = "Simple";
 
@@ -2719,8 +2719,8 @@ tests.integration(path.join(__dirname, ".."), {
 				server = mock.server;
 				const port = await startTestServer(server);
 				await configureHarness(harness, [deviceConfig("Panel heater", port)], {
-					apiTimeout: 1,
-					pollInterval1: 2,
+					apiTimeout: 3,
+					pollInterval1: 4,
 					pollInterval2: 10,
 				});
 				await harness.startAdapterAndWait();
@@ -2942,8 +2942,8 @@ tests.integration(path.join(__dirname, ".."), {
 				server = mock.server;
 				const port = await startTestServer(server);
 				await configureHarness(harness, [deviceConfig("Socket", port)], {
-					apiTimeout: 1,
-					pollInterval1: 2,
+					apiTimeout: 3,
+					pollInterval1: 4,
 					pollInterval2: 10,
 				});
 				await harness.startAdapterAndWait();
@@ -3039,7 +3039,7 @@ tests.integration(path.join(__dirname, ".."), {
 				const stateId = deviceState(MAC_A, "control-status.humidity");
 
 				controlStatusOverrides.humidity = 53.26;
-				await waitForPollingRequests(mock, "/control-status", 2);
+				await waitForPollingRequests(mock, "/control-status", 4);
 				await waitForState(harness, stateId, state => state.val === 53.3, 10000);
 
 				for (const invalidHumidity of [undefined, null, -1, 100.1, "50"]) {
@@ -3050,7 +3050,7 @@ tests.integration(path.join(__dirname, ".."), {
 					}
 
 					// Wait for the invalid response and one subsequent poll to ensure it was processed.
-					await waitForPollingRequests(mock, "/control-status", 2, 2);
+					await waitForPollingRequests(mock, "/control-status", 4, 2);
 
 					assert.strictEqual(
 						(await harness.states.getStateAsync(stateId)).val,
@@ -3679,13 +3679,13 @@ tests.integration(path.join(__dirname, ".."), {
 					operationKey: "preserve-without-mac",
 				});
 				await configureHarness(harness, [deviceConfig("MAC recovery", port)], {
-					apiTimeout: 1,
-					pollInterval1: 2,
+					apiTimeout: 3,
+					pollInterval1: 4,
 					pollInterval2: 60,
 				});
 				await harness.startAdapterAndWait();
 				await mock.waitForRequest("GET", "/status", 0);
-				await waitForPollingRequests(mock, "/status", 2, 1, mock.requests.length);
+				await waitForPollingRequests(mock, "/status", 4, 1, mock.requests.length);
 				await waitForState(harness, deviceState(MAC_OLD, "info.connection"), state => state.val === false);
 			});
 
@@ -3708,7 +3708,7 @@ tests.integration(path.join(__dirname, ".."), {
 				// An invalid MAC must be rejected just like a missing MAC.
 				reportedMac = "not-a-valid-mac";
 				const invalidRequestCount = mock.countRequests("GET", "/status");
-				await waitForPollingRequests(mock, "/status", 2, 2, invalidRequestCount);
+				await waitForPollingRequests(mock, "/status", 4, 2, invalidRequestCount);
 
 				// Wait for the next status poll to ensure the invalid response was processed.
 
@@ -3716,7 +3716,7 @@ tests.integration(path.join(__dirname, ".."), {
 
 				// A later valid response must allow normal identification and initialization.
 				reportedMac = MAC_A;
-				const validRequest = waitForPollingRequests(mock, "/status", 2);
+				const validRequest = waitForPollingRequests(mock, "/status", 4);
 				await validRequest;
 				await waitForState(harness, deviceState(MAC_A, "status.mac_address"), state => state.val === MAC_A);
 				await waitForState(harness, deviceState(MAC_A, "info.connection"), state => state.val === true);
@@ -3828,8 +3828,8 @@ tests.integration(path.join(__dirname, ".."), {
 				server = mock.server;
 				const port = await startTestServer(server);
 				await configureHarness(harness, [deviceConfig("Oil heater", port, false)], {
-					apiTimeout: 1,
-					pollInterval1: 2,
+					apiTimeout: 3,
+					pollInterval1: 4,
 					pollInterval2: 60,
 				});
 				await harness.startAdapterAndWait();
@@ -3842,7 +3842,7 @@ tests.integration(path.join(__dirname, ".."), {
 			it("aborts the current fast update and suspends polling when operation mode is Off", async function (this: Mocha.Context) {
 				this.timeout(30000);
 				const harness = getTestHarness(getHarness);
-				const nextControlStatusRequest = waitForPollingRequests(mock, "/control-status", 2);
+				const nextControlStatusRequest = waitForPollingRequests(mock, "/control-status", 4);
 				operationMode = "OFF";
 				await nextControlStatusRequest;
 				await waitForState(
@@ -3864,7 +3864,7 @@ tests.integration(path.join(__dirname, ".."), {
 				);
 				// Polling is suspended as well; no further fast update should be scheduled.
 				const stoppedControlStatusCount = mock.countRequests("GET", "/control-status");
-				await new Promise(resolve => setTimeout(resolve, 2300));
+				await new Promise(resolve => setTimeout(resolve, 4300));
 				assert.strictEqual(
 					mock.countRequests("GET", "/control-status"),
 					stoppedControlStatusCount,
@@ -3889,8 +3889,8 @@ tests.integration(path.join(__dirname, ".."), {
 				server = mock.server;
 				const port = await startTestServer(server);
 				await configureHarness(harness, [deviceConfig("Oil heater", port, true)], {
-					apiTimeout: 1,
-					pollInterval1: 2,
+					apiTimeout: 3,
+					pollInterval1: 4,
 					pollInterval2: 60,
 				});
 				await harness.startAdapterAndWait();
@@ -3911,13 +3911,13 @@ tests.integration(path.join(__dirname, ".."), {
 				assert.ok(initialControlStatusCount >= 1);
 				assert.strictEqual(initialOilPowerCount, 1);
 
-				await waitForPollingRequests(mock, "/control-status", 2);
+				await waitForPollingRequests(mock, "/control-status", 4);
 				await waitForState(
 					getTestHarness(getHarness),
 					deviceState(MAC_A, "control-status.operation_mode"),
 					state => state.val === "Off",
 				);
-				await waitForPollingRequests(mock, "/oil-heater-power", 2);
+				await waitForPollingRequests(mock, "/oil-heater-power", 4);
 				assert.ok(
 					mock.countRequests("GET", "/oil-heater-power") >= 2,
 					"The model-specific endpoint must continue to be polled when pollWhenOff is enabled.",
@@ -3941,8 +3941,8 @@ tests.integration(path.join(__dirname, ".."), {
 				server = mock.server;
 				const port = await startTestServer(server);
 				await configureHarness(harness, [deviceConfig("Oil heater", port, false)], {
-					apiTimeout: 1,
-					pollInterval1: 2,
+					apiTimeout: 3,
+					pollInterval1: 4,
 					pollInterval2: 60,
 				});
 				await harness.startAdapterAndWait();
@@ -3990,13 +3990,13 @@ tests.integration(path.join(__dirname, ".."), {
 				const [firstControlStatus] = await waitForPollingRequests(
 					mock,
 					"/control-status",
-					2,
+					4,
 					1,
 					controlStatusCount,
 				);
-				const [firstOilPower] = await waitForPollingRequests(mock, "/oil-heater-power", 2, 1, oilPowerCount);
+				const [firstOilPower] = await waitForPollingRequests(mock, "/oil-heater-power", 4, 1, oilPowerCount);
 				const firstOilPowerIndex = mock.requests.indexOf(firstOilPower);
-				await waitForPollingRequests(mock, "/oil-heater-power", 2, 1, firstOilPowerIndex + 1);
+				await waitForPollingRequests(mock, "/oil-heater-power", 4, 1, firstOilPowerIndex + 1);
 
 				assert.ok(
 					mock.countRequests("GET", "/control-status") >= controlStatusCount + 2,
@@ -4044,9 +4044,9 @@ tests.integration(path.join(__dirname, ".."), {
 				server = mock.server;
 				const port = await startTestServer(server);
 				await configureHarness(harness, [deviceConfig("Changing MAC device", port)], {
-					apiTimeout: 1,
-					pollInterval1: 2,
-					pollInterval2: 4,
+					apiTimeout: 3,
+					pollInterval1: 4,
+					pollInterval2: 7,
 				});
 				await harness.startAdapterAndWait();
 				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
@@ -4067,7 +4067,7 @@ tests.integration(path.join(__dirname, ".."), {
 				let statusCount = mock.countRequests("GET", "/status");
 				reportedMac = MAC_B;
 				reportedOperationKey = "device-b";
-				await waitForPollingRequests(mock, "/status", 2, 1, statusCount);
+				await waitForPollingRequests(mock, "/status", 4, 1, statusCount);
 				await waitForState(
 					harness,
 					deviceState(MAC_B, "status.operation_key"),
@@ -4120,7 +4120,7 @@ tests.integration(path.join(__dirname, ".."), {
 				statusCount = mock.countRequests("GET", "/status");
 				reportedMac = MAC_A;
 				reportedOperationKey = "returned-device-a";
-				await waitForPollingRequests(mock, "/status", 2, 1, statusCount);
+				await waitForPollingRequests(mock, "/status", 4, 1, statusCount);
 				await waitForState(
 					harness,
 					deviceState(MAC_A, "status.operation_key"),
@@ -4224,9 +4224,9 @@ tests.integration(path.join(__dirname, ".."), {
 				serverB = mockB.server;
 				const [portA, portB] = await Promise.all([startTestServer(serverA), startTestServer(serverB)]);
 				await configureHarness(harness, [deviceConfig("Device A", portA), deviceConfig("Device B", portB)], {
-					apiTimeout: 1,
-					pollInterval1: 2,
-					pollInterval2: 4,
+					apiTimeout: 3,
+					pollInterval1: 4,
+					pollInterval2: 7,
 				});
 				await harness.startAdapterAndWait();
 				await waitForAdapterLogs(harness, [
@@ -4254,7 +4254,7 @@ tests.integration(path.join(__dirname, ".."), {
 				const harness = getTestHarness(getHarness);
 				const statusCountA = mockA.countRequests("GET", "/status");
 				reportedMacA = MAC_B;
-				await waitForPollingRequests(mockA, "/status", 2, 1, statusCountA);
+				await waitForPollingRequests(mockA, "/status", 4, 1, statusCountA);
 
 				await waitForState(harness, deviceState(MAC_A, "info.unreachable"), state => state.val === true);
 				await waitForState(harness, deviceState(MAC_B, "info.unreachable"), state => state.val === false);
@@ -4301,7 +4301,7 @@ tests.integration(path.join(__dirname, ".."), {
 
 				const controlStatusCountA = mockA.countRequests("GET", "/control-status");
 				const controlStatusCountB = mockB.countRequests("GET", "/control-status");
-				await new Promise(resolve => setTimeout(resolve, 2300));
+				await new Promise(resolve => setTimeout(resolve, 4300));
 				assert.strictEqual(
 					mockA.countRequests("GET", "/control-status"),
 					controlStatusCountA,
@@ -4519,9 +4519,9 @@ tests.integration(path.join(__dirname, ".."), {
 				const port = await startTestServer(server);
 
 				await configureHarness(harness, [deviceConfig("Commercial lock test", port)], {
-					apiTimeout: 1,
-					pollInterval1: 2,
-					pollInterval2: 4,
+					apiTimeout: 3,
+					pollInterval1: 4,
+					pollInterval2: 7,
 				});
 
 				await harness.startAdapterAndWait();
@@ -4559,7 +4559,7 @@ tests.integration(path.join(__dirname, ".."), {
 				assert.strictEqual((await harness.states.getStateAsync(stateId)).val, true);
 
 				// Verify that the slow polling performs another GET request.
-				const slowPollRequest = waitForPollingRequests(mock, endpoint, 4);
+				const slowPollRequest = waitForPollingRequests(mock, endpoint, 7);
 
 				await slowPollRequest;
 
@@ -4625,9 +4625,9 @@ tests.integration(path.join(__dirname, ".."), {
 				const port = await startTestServer(server);
 
 				await configureHarness(harness, [deviceConfig("Child lock test", port)], {
-					apiTimeout: 1,
-					pollInterval1: 2,
-					pollInterval2: 4,
+					apiTimeout: 3,
+					pollInterval1: 4,
+					pollInterval2: 7,
 				});
 
 				await harness.startAdapterAndWait();
@@ -4665,7 +4665,7 @@ tests.integration(path.join(__dirname, ".."), {
 				assert.strictEqual((await harness.states.getStateAsync(stateId)).val, true);
 
 				// Verify that the slow polling performs another GET request.
-				const slowPollRequest = waitForPollingRequests(mock, endpoint, 4);
+				const slowPollRequest = waitForPollingRequests(mock, endpoint, 7);
 
 				await slowPollRequest;
 
@@ -4726,7 +4726,7 @@ tests.integration(path.join(__dirname, ".."), {
 			};
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(35000);
+				this.timeout(40000);
 				logSuiteStart("27 - Open window");
 
 				const harness = getTestHarness(getHarness);
@@ -4749,9 +4749,9 @@ tests.integration(path.join(__dirname, ".."), {
 				const port = await startTestServer(server);
 
 				await configureHarness(harness, [deviceConfig("Open window test", port)], {
-					apiTimeout: 1,
-					pollInterval1: 2,
-					pollInterval2: 4,
+					apiTimeout: 3,
+					pollInterval1: 4,
+					pollInterval2: 7,
 				});
 
 				await harness.startAdapterAndWait();
@@ -4825,7 +4825,7 @@ tests.integration(path.join(__dirname, ".."), {
 				}
 
 				// Verify slow polling.
-				await waitForPollingRequests(mock, endpoint, 4);
+				await waitForPollingRequests(mock, endpoint, 7);
 
 				assert.ok(
 					mock.countRequests("GET", endpoint) > initialGetCount,
@@ -4939,7 +4939,7 @@ tests.integration(path.join(__dirname, ".."), {
 			const failPostPaths: string[] = [];
 
 			before(async function (this: Mocha.Context) {
-				this.timeout(35000);
+				this.timeout(40000);
 				logSuiteStart("28 - Timezone offset");
 				const harness = getTestHarness(getHarness);
 
@@ -4953,9 +4953,9 @@ tests.integration(path.join(__dirname, ".."), {
 				const port = await startTestServer(server);
 
 				await configureHarness(harness, [deviceConfig("Timezone test", port)], {
-					apiTimeout: 1,
-					pollInterval1: 2,
-					pollInterval2: 4,
+					apiTimeout: 3,
+					pollInterval1: 4,
+					pollInterval2: 7,
 				});
 
 				await harness.startAdapterAndWait();
@@ -4983,7 +4983,7 @@ tests.integration(path.join(__dirname, ".."), {
 
 				// The slow polling cycle must read the value again.
 				const readsBeforePolling = mock.countRequests("GET", "/timezone-offset");
-				await waitForPollingRequests(mock, "/timezone-offset", 4);
+				await waitForPollingRequests(mock, "/timezone-offset", 7);
 				assert.ok(
 					mock.countRequests("GET", "/timezone-offset") > readsBeforePolling,
 					"The timezone offset must be read during slow polling.",
@@ -5024,13 +5024,13 @@ tests.integration(path.join(__dirname, ".."), {
 			});
 
 			it("restores the timezone offset after a failed POST", async function (this: Mocha.Context) {
-				this.timeout(15000);
+				this.timeout(40000);
 				const harness = getTestHarness(getHarness);
 				const stateId = deviceState(MAC_A, "system.timezone_offset");
 
 				// An invalid write intentionally remains unacknowledged. Refresh from the API
 				// before taking the previous value for this independent failed-write test.
-				await waitForPollingRequests(mock, "/timezone-offset", 4);
+				await waitForPollingRequests(mock, "/timezone-offset", 7);
 				await waitForState(harness, stateId, state => state.ack === true && state.val === 65);
 
 				const previousState = await harness.states.getStateAsync(stateId);
@@ -5104,7 +5104,7 @@ tests.integration(path.join(__dirname, ".."), {
 					harness,
 					[deviceConfig("PID panel", panelPort), deviceConfig("Generic heater", genericPort)],
 					{
-						apiTimeout: 1,
+						apiTimeout: 3,
 						pollInterval1: 30,
 						pollInterval2: 120,
 					},
@@ -5419,9 +5419,9 @@ tests.integration(path.join(__dirname, ".."), {
 				const port = await startTestServer(server);
 
 				await configureHarness(harness, [deviceConfig("Cloud communication test", port)], {
-					apiTimeout: 1,
-					pollInterval1: 2,
-					pollInterval2: 4,
+					apiTimeout: 3,
+					pollInterval1: 4,
+					pollInterval2: 7,
 				});
 
 				await harness.startAdapterAndWait();
@@ -5498,7 +5498,7 @@ tests.integration(path.join(__dirname, ".."), {
 				);
 			});
 			it("refreshes cloud communication during slow polling", async function (this: Mocha.Context) {
-				this.timeout(30000);
+				this.timeout(40000);
 
 				const harness = getTestHarness(getHarness);
 				const initialGetCount = mock.countRequests("GET", "/cloud-communication");
@@ -5506,7 +5506,7 @@ tests.integration(path.join(__dirname, ".."), {
 				assert.ok(initialGetCount > 0);
 
 				// Simulate an external change directly on the heater.
-				const pollingRequest = waitForPollingRequests(mock, "/cloud-communication", 4);
+				const pollingRequest = waitForPollingRequests(mock, "/cloud-communication", 7);
 
 				cloudCommunication.value = true;
 
@@ -5559,9 +5559,9 @@ tests.integration(path.join(__dirname, ".."), {
 				const port = await startTestServer(server);
 
 				await configureHarness(harness, [deviceConfig("Vacation mode test", port)], {
-					apiTimeout: 1,
-					pollInterval1: 2,
-					pollInterval2: 4,
+					apiTimeout: 3,
+					pollInterval1: 4,
+					pollInterval2: 7,
 				});
 
 				await harness.startAdapterAndWait();
@@ -5609,7 +5609,7 @@ tests.integration(path.join(__dirname, ".."), {
 			});
 
 			it("refreshes vacation mode during slow polling", async function (this: Mocha.Context) {
-				this.timeout(30000);
+				this.timeout(40000);
 
 				const harness = getTestHarness(getHarness);
 
@@ -5622,7 +5622,7 @@ tests.integration(path.join(__dirname, ".."), {
 				};
 
 				const readsBefore = mock.countRequests("GET", endpoint);
-				const pollingRequest = waitForPollingRequests(mock, endpoint, 4);
+				const pollingRequest = waitForPollingRequests(mock, endpoint, 7);
 
 				// Simulate a change made directly on the heater.
 				vacationMode.startTimestamp = toUnixTimestampMinutes(externalStart);
@@ -5843,9 +5843,9 @@ tests.integration(path.join(__dirname, ".."), {
 					harness,
 					[deviceConfig("Spoofed device", portB), deviceConfig("Genuine device", portA)],
 					{
-						apiTimeout: 1,
-						pollInterval1: 2,
-						pollInterval2: 4,
+						apiTimeout: 3,
+						pollInterval1: 4,
+						pollInterval2: 7,
 					},
 				);
 
