@@ -306,13 +306,17 @@ class Millheater extends utils.Adapter {
 			throw new Error("Cannot create device objects before the MAC address has been registered.");
 		}
 
-		this.log.debug(`Creating device objects for ${deviceId} (${device.configuredHost}): waiting for device-tree lock.`);
+		this.log.debug(
+			`Creating device objects for ${deviceId} (${device.configuredHost}): waiting for device-tree lock.`,
+		);
 		await this.deviceTreeCleanupMutex.runExclusive(async () => {
 			this.log.debug(`Creating device objects for ${deviceId}: device-tree lock acquired.`);
 			const normalizedDeviceId = deviceId.toLowerCase();
 			const normalizedHost = device.configuredHost.trim().toLowerCase();
 			const deviceIds = await this.getDeviceTreeRows();
-			this.log.debug(`Creating device objects for ${deviceId}: found ${deviceIds.length} existing device tree(s).`);
+			this.log.debug(
+				`Creating device objects for ${deviceId}: found ${deviceIds.length} existing device tree(s).`,
+			);
 
 			// Retire an older MAC tree still associated with this host.
 			// This also handles MAC changes detected immediately after an adapter restart.
