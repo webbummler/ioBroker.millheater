@@ -12,7 +12,8 @@ import {
 	mergePendingDiscoveryHosts,
 	MAX_MDNS_CANDIDATES,
 	MAX_MDNS_VERIFICATIONS,
-	MILL_MDNS_REQUERY_INTERVAL_MS,
+	MILL_MDNS_DISCOVERY_TIMEOUT_MS,
+	MILL_MDNS_QUIET_PERIOD_MS,
 	MillMdnsDiscovery,
 	parseMillMdnsService,
 	verifyAndMergeMillDevices,
@@ -81,7 +82,7 @@ describe("Admin discovery configuration", () => {
 		assert.equal(adminConfig.items.discoverDevices.type, "sendTo");
 		assert.equal(adminConfig.items.discoverDevices.command, "discoverMillDevices");
 		assert.equal(adminConfig.items.discoverDevices.useNative, true);
-		assert.equal(adminConfig.items.discoverDevices.timeout, 30_000);
+		assert.equal(adminConfig.items.discoverDevices.timeout, 25_000);
 		assert.ok(adminConfig.items.discoverDevices.jsonData.includes("_newlyDiscoveredHosts"));
 
 		assert.equal(adminConfig.items._newlyDiscoveredHosts.type, "chips");
@@ -229,38 +230,54 @@ describe("MillMdnsDiscovery", () => {
 		assert.equal(socketDestroyed, true);
 	});
 
-	it("repeats the mDNS query halfway through a ten-second search", async () => {
+	it("finishes after a short quiet period following the last service announcement", async () => {
 		const scheduled: Array<{ callback: () => void; delayMs: number }> = [];
+		const cancelled: number[] = [];
 		const timers: MillDiscoveryTimers<number> = {
 			schedule: (callback, delayMs) => {
 				scheduled.push({ callback, delayMs });
 				return scheduled.length - 1;
 			},
-			cancel: () => undefined,
+			cancel: timer => cancelled.push(timer),
 		};
-		const browser = new EventEmitter() as TestBrowser & { update(): void };
-		let queryCount = 0;
-		browser.stop = () => undefined;
-		browser.update = () => queryCount++;
+		const browser = new EventEmitter() as TestBrowser;
+		let browserStopped = false;
+		let socketDestroyed = false;
+		browser.stop = () => {
+			browserStopped = true;
+		};
 
 		const discovery = new MillMdnsDiscovery(
 			timers,
 			() =>
 				({
 					find: () => browser,
-					destroy: (callback?: () => void) => callback?.(),
+					destroy: (callback?: () => void) => {
+						socketDestroyed = true;
+						callback?.();
+					},
 				}) as never,
 		);
 
-		const result = discovery.scan(10_000);
-		assert.deepEqual(
-			scheduled.map(timer => timer.delayMs),
-			[MILL_MDNS_REQUERY_INTERVAL_MS, 10_000],
-		);
-		scheduled[0].callback();
-		assert.equal(queryCount, 1);
-		await discovery.stop();
-		assert.deepEqual(await result, []);
+		const result = discovery.scan();
+		assert.equal(scheduled[0].delayMs, MILL_MDNS_DISCOVERY_TIMEOUT_MS);
+
+		browser.emit("up", validService);
+		assert.equal(scheduled[1].delayMs, MILL_MDNS_QUIET_PERIOD_MS);
+
+		browser.emit("up", {
+			...validService,
+			txt: { ...validService.txt, id: "mill_panel_112233445566" },
+		});
+		assert.equal(scheduled[2].delayMs, MILL_MDNS_QUIET_PERIOD_MS);
+		assert.deepEqual(cancelled, [1]);
+
+		// The quiet period starts again after the second device is announced.
+		scheduled[2].callback();
+
+		assert.equal((await result).length, 2);
+		assert.equal(browserStopped, true);
+		assert.equal(socketDestroyed, true);
 	});
 
 	it("limits candidates to four batches of API verifications", async () => {

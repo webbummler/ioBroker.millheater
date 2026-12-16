@@ -12,16 +12,16 @@ import Bonjour from "bonjour-service";
 import { normalizeMacAddress } from "./millHeaterDevice";
 import { isValidDeviceHost } from "./utils";
 
-/** Total time spent listening for mDNS service announcements. */
-export const MILL_MDNS_DISCOVERY_TIMEOUT_MS = 10_000;
-/** The second mDNS query is sent halfway through the discovery window. */
-export const MILL_MDNS_REQUERY_INTERVAL_MS = 5_000;
+/** Maximum time to wait for service announcements when no candidate is found. */
+export const MILL_MDNS_DISCOVERY_TIMEOUT_MS = 2_500;
+/** Finish shortly after the last valid service announcement has been received. */
+export const MILL_MDNS_QUIET_PERIOD_MS = 750;
 /** Maximum number of local Mill API identity checks performed concurrently. */
 export const MAX_MDNS_VERIFICATIONS = 12;
 /**
  * Keep at most four batches of concurrent API checks per search.
- * Each verification is capped at three seconds, leaving the ten-second scan
- * plus twelve seconds of verification inside the Admin response timeout.
+ * Each verification is capped at three seconds, so candidate checks take at most
+ * twelve seconds after the short mDNS discovery window.
  */
 export const MAX_MDNS_CANDIDATES = MAX_MDNS_VERIFICATIONS * 4;
 const MAX_STATUS_RESPONSE_SIZE = 64 * 1024;
@@ -223,7 +223,7 @@ export class MillMdnsDiscovery<TTimer> {
 	private bonjour: BonjourInstance | undefined;
 	private browser: BonjourBrowser | undefined;
 	private timer: TTimer | null | undefined;
-	private requeryTimer: TTimer | null | undefined;
+	private quietTimer: TTimer | null | undefined;
 	private resolveResult: ((devices: DiscoveredMillDevice[]) => void) | undefined;
 	private rejectResult: ((error: Error) => void) | undefined;
 	private finished = false;
@@ -239,9 +239,10 @@ export class MillMdnsDiscovery<TTimer> {
 	) {}
 
 	/**
-	 * Searches for Mill services for a fixed period and then releases the mDNS socket.
+	 * Sends one mDNS query and collects announcements until the network has been quiet,
+	 * with a hard timeout in case no service responds.
 	 *
-	 * @param timeoutMs - How long to listen for service announcements.
+	 * @param timeoutMs - Maximum time to listen for service announcements.
 	 * @returns Unique Mill service candidates keyed by their advertised MAC address.
 	 */
 	public scan(timeoutMs = MILL_MDNS_DISCOVERY_TIMEOUT_MS): Promise<DiscoveredMillDevice[]> {
@@ -268,30 +269,29 @@ export class MillMdnsDiscovery<TTimer> {
 
 				const collect = (service: unknown): void => {
 					const candidate = parseMillMdnsService(service);
-					if (candidate && (this.found.has(candidate.macAddress) || this.found.size < MAX_MDNS_CANDIDATES)) {
-						this.found.set(candidate.macAddress, candidate);
+					if (
+						!candidate ||
+						(!this.found.has(candidate.macAddress) && this.found.size >= MAX_MDNS_CANDIDATES)
+					) {
+						return;
 					}
+
+					this.found.set(candidate.macAddress, candidate);
+
+					// The initial query is sent by bonjour.find(). Once at least one
+					// candidate arrived, finish after a short period without new services.
+					if (this.quietTimer !== undefined && this.quietTimer !== null) {
+						this.timers.cancel(this.quietTimer);
+					}
+					this.quietTimer = this.timers.schedule(() => {
+						this.quietTimer = undefined;
+						this.finish();
+					}, MILL_MDNS_QUIET_PERIOD_MS);
 				};
 
 				browser.on("up", collect);
 				browser.on("srv-update", updated => collect(updated));
 				browser.on("txt-update", updated => collect(updated));
-
-				// Bonjour sends an initial query from find(). Repeat it halfway through the
-				// window so devices that missed the first multicast request get another chance.
-				if (timeoutMs > MILL_MDNS_REQUERY_INTERVAL_MS) {
-					this.requeryTimer = this.timers.schedule(() => {
-						this.requeryTimer = undefined;
-						if (this.finished) {
-							return;
-						}
-						try {
-							this.browser?.update();
-						} catch {
-							// Keep the initial search alive if the optional repeat query fails.
-						}
-					}, MILL_MDNS_REQUERY_INTERVAL_MS);
-				}
 
 				this.timer = this.timers.schedule(() => this.finish(), timeoutMs);
 			} catch (error) {
@@ -317,9 +317,9 @@ export class MillMdnsDiscovery<TTimer> {
 		}
 		this.finished = true;
 
-		if (this.requeryTimer !== undefined && this.requeryTimer !== null) {
-			this.timers.cancel(this.requeryTimer);
-			this.requeryTimer = undefined;
+		if (this.quietTimer !== undefined && this.quietTimer !== null) {
+			this.timers.cancel(this.quietTimer);
+			this.quietTimer = undefined;
 		}
 		if (this.timer !== undefined && this.timer !== null) {
 			this.timers.cancel(this.timer);
