@@ -230,8 +230,14 @@ describe("verifyMillApiDevice", () => {
 	};
 
 	const closeServer = async (): Promise<void> => {
-		if (server?.listening) {
-			await new Promise<void>((resolve, reject) => server?.close(error => (error ? reject(error) : resolve())));
+		const currentServer = server;
+		if (currentServer?.listening) {
+			const closePromise = new Promise<void>((resolve, reject) => {
+				currentServer.close(error => (error ? reject(error) : resolve()));
+			});
+			// Close active requests as well as stopping the listener.
+			currentServer.closeAllConnections();
+			await closePromise;
 		}
 		server = undefined;
 	};
@@ -289,10 +295,18 @@ describe("verifyMillApiDevice", () => {
 	});
 
 	it("cancels a request when its signal is aborted after the request starts", async () => {
-		await startServer(() => undefined);
+		let requestStarted!: () => void;
+		const requestStartedPromise = new Promise<void>(resolve => {
+			requestStarted = resolve;
+		});
+
+		await startServer(() => requestStarted());
 
 		const controller = new AbortController();
 		const pending = verifyMillApiDevice(host, EXPECTED_MAC, 10_000, controller.signal);
+
+		// Abort only after the server has received the HTTP request.
+		await requestStartedPromise;
 		controller.abort();
 
 		await assert.rejects(pending, /cancelled/);
