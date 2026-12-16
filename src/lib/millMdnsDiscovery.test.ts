@@ -1,6 +1,7 @@
 import * as assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import * as http from "node:http";
+import * as nodeTimers from "node:timers";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
@@ -14,9 +15,14 @@ import {
 	verifyAndMergeMillDevices,
 	verifyMillApiDevice,
 	type DiscoveredMillDevice,
+	type MillDiscoveryTimers,
 } from "./millMdnsDiscovery";
 
 const EXPECTED_MAC = "aabbccddeeff";
+const testTimers: MillDiscoveryTimers = {
+	setTimeout: (callback, delayMs) => nodeTimers.setTimeout(callback, delayMs),
+	clearTimeout: timer => nodeTimers.clearTimeout(timer),
+};
 type TestBrowser = EventEmitter & { stop(): void };
 
 const ioPackageConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../io-package.json"), "utf8")) as {
@@ -168,6 +174,7 @@ describe("MillMdnsDiscovery", () => {
 		};
 
 		const discovery = new MillMdnsDiscovery(
+			testTimers,
 			() =>
 				({
 					find: () => browser,
@@ -198,6 +205,7 @@ describe("MillMdnsDiscovery", () => {
 		const browser = new EventEmitter() as TestBrowser;
 		browser.stop = () => undefined;
 		const discovery = new MillMdnsDiscovery(
+			testTimers,
 			() =>
 				({
 					find: () => browser,
@@ -220,6 +228,7 @@ describe("MillMdnsDiscovery", () => {
 		};
 
 		const discovery = new MillMdnsDiscovery(
+			testTimers,
 			() =>
 				({
 					find: () => browser,
@@ -244,7 +253,7 @@ describe("MillMdnsDiscovery", () => {
 			browserStopped = true;
 		};
 
-		const discovery = new MillMdnsDiscovery(onError => {
+		const discovery = new MillMdnsDiscovery(testTimers, onError => {
 			reportError = onError;
 			return {
 				find: () => browser,
@@ -264,7 +273,7 @@ describe("MillMdnsDiscovery", () => {
 	});
 
 	it("rejects a scan when Bonjour initialization throws", async () => {
-		const discovery = new MillMdnsDiscovery(() => {
+		const discovery = new MillMdnsDiscovery(testTimers, () => {
 			throw new Error("Bonjour initialization failed");
 		});
 
@@ -304,6 +313,9 @@ describe("verifyMillApiDevice", () => {
 
 	afterEach(async () => closeServer());
 
+	const verify = (requestHost: string, expectedMac: string, timeoutMs: number, signal?: AbortSignal) =>
+		verifyMillApiDevice(requestHost, expectedMac, timeoutMs, testTimers, signal);
+
 	it("accepts a /status response that confirms the advertised MAC", async () => {
 		await startServer((_request, response) => {
 			response.writeHead(200, { "Content-Type": "application/json" });
@@ -317,7 +329,7 @@ describe("verifyMillApiDevice", () => {
 			);
 		});
 
-		assert.deepEqual(await verifyMillApiDevice(host, EXPECTED_MAC, 1_000), {
+		assert.deepEqual(await verify(host, EXPECTED_MAC, 1_000), {
 			macAddress: EXPECTED_MAC,
 			modelName: "Mill HeaterGen3Panel",
 			customName: "Living room",
@@ -336,7 +348,7 @@ describe("verifyMillApiDevice", () => {
 			);
 		});
 
-		await assert.rejects(verifyMillApiDevice(host, EXPECTED_MAC, 1_000), /does not match/);
+		await assert.rejects(verify(host, EXPECTED_MAC, 1_000), /does not match/);
 	});
 
 	it("rejects non-success HTTP responses and malformed API payloads", async () => {
@@ -344,20 +356,20 @@ describe("verifyMillApiDevice", () => {
 			response.writeHead(503);
 			response.end("unavailable");
 		});
-		await assert.rejects(verifyMillApiDevice(host, EXPECTED_MAC, 1_000), /HTTP 503/);
+		await assert.rejects(verify(host, EXPECTED_MAC, 1_000), /HTTP 503/);
 
 		await closeServer();
 		await startServer((_request, response) => {
 			response.writeHead(200, { "Content-Type": "application/json" });
 			response.end("{invalid");
 		});
-		await assert.rejects(verifyMillApiDevice(host, EXPECTED_MAC, 1_000), /JSON/);
+		await assert.rejects(verify(host, EXPECTED_MAC, 1_000), /JSON/);
 	});
 
 	it("times out when the Mill API does not send a response", async () => {
 		await startServer(() => undefined);
 
-		await assert.rejects(verifyMillApiDevice(host, EXPECTED_MAC, 50), /Timeout verifying the Mill device/);
+		await assert.rejects(verify(host, EXPECTED_MAC, 50), /Timeout verifying the Mill device/);
 	});
 
 	it("rejects a status response that exceeds the maximum allowed size", async () => {
@@ -366,7 +378,7 @@ describe("verifyMillApiDevice", () => {
 			response.end(Buffer.alloc(64 * 1024 + 1, 0x20));
 		});
 
-		await assert.rejects(verifyMillApiDevice(host, EXPECTED_MAC, 1_000), /exceeds the allowed size/);
+		await assert.rejects(verify(host, EXPECTED_MAC, 1_000), /exceeds the allowed size/);
 	});
 
 	it("cancels a request when its signal is aborted after the request starts", async () => {
@@ -378,7 +390,7 @@ describe("verifyMillApiDevice", () => {
 		await startServer(() => requestStarted());
 
 		const controller = new AbortController();
-		const pending = verifyMillApiDevice(host, EXPECTED_MAC, 10_000, controller.signal);
+		const pending = verify(host, EXPECTED_MAC, 10_000, controller.signal);
 
 		// Abort only after the server has received the HTTP request.
 		await requestStartedPromise;
@@ -391,8 +403,8 @@ describe("verifyMillApiDevice", () => {
 		const controller = new AbortController();
 		controller.abort();
 
-		await assert.rejects(verifyMillApiDevice("127.0.0.1:80", EXPECTED_MAC, 1_000, controller.signal), /cancelled/);
-		await assert.rejects(verifyMillApiDevice("http://127.0.0.1", EXPECTED_MAC, 1_000), /Invalid/);
+		await assert.rejects(verify("127.0.0.1:80", EXPECTED_MAC, 1_000, controller.signal), /cancelled/);
+		await assert.rejects(verify("http://127.0.0.1", EXPECTED_MAC, 1_000), /Invalid/);
 	});
 
 	it("appends only API-verified devices and skips configured hosts and MACs", async () => {
@@ -414,7 +426,7 @@ describe("verifyMillApiDevice", () => {
 		];
 		const configured = [{ userDefinedName: "Existing", host: "192.168.10.9", pollWhenOff: true }];
 
-		const result = await verifyAndMergeMillDevices(candidates, configured, [], 1_000, 84);
+		const result = await verifyAndMergeMillDevices(candidates, configured, [], 1_000, 84, testTimers);
 		assert.equal(result.devices.length, 2);
 		assert.deepEqual(result.newlyDiscoveredHosts, [host]);
 		assert.equal((result.devices[1] as { userDefinedName: string }).userDefinedName, "Hallway");
@@ -426,7 +438,7 @@ describe("verifyMillApiDevice", () => {
 		];
 		const configured = [{ userDefinedName: "Existing", host: "192.168.10.2:80", pollWhenOff: true }];
 
-		const result = await verifyAndMergeMillDevices(candidates, configured, [], 1_000, 84);
+		const result = await verifyAndMergeMillDevices(candidates, configured, [], 1_000, 84, testTimers);
 		assert.deepEqual(result.devices, configured);
 		assert.deepEqual(result.newlyDiscoveredHosts, []);
 	});
@@ -437,7 +449,7 @@ describe("verifyMillApiDevice", () => {
 		];
 		const configured = [{ userDefinedName: "Existing", host: "192.168.10.9", pollWhenOff: true }];
 
-		const result = await verifyAndMergeMillDevices(candidates, configured, [EXPECTED_MAC], 1_000, 84);
+		const result = await verifyAndMergeMillDevices(candidates, configured, [EXPECTED_MAC], 1_000, 84, testTimers);
 		assert.deepEqual(result.devices, configured);
 		assert.deepEqual(result.newlyDiscoveredHosts, []);
 	});
