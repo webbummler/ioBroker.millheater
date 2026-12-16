@@ -166,10 +166,15 @@
             "xl": 6
         },
         "_newlyDiscoveredHosts": {
-            "type": "text",
+            "type": "chips",
             "default": [],
             "hidden": true,
-            "doNotSave": true
+            "doNotSave": true,
+            "xs": 12,
+            "sm": 12,
+            "md": 12,
+            "lg": 12,
+            "xl": 12
         }
     }
 }
