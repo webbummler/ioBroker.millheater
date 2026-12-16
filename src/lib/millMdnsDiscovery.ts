@@ -19,7 +19,9 @@ const MAX_STATUS_RESPONSE_SIZE = 64 * 1024;
 
 /** Timer functions supplied by the owning adapter or by a test. */
 export interface MillDiscoveryTimers<TTimer> {
+	/** Schedules a timer using the owning adapter's timer mechanism. */
 	setTimeout(callback: () => void, delayMs: number): TTimer | null | undefined;
+	/** Clears a timer created by the matching setTimeout function. */
 	clearTimeout(timer: TTimer): void;
 }
 
