@@ -1040,8 +1040,9 @@ writeFileSync(TEST_FAILURES_FILE, "", "utf8");
 
 tests.integration(path.join(__dirname, ".."), {
 	defineAdditionalTests: ({ suite: defineSuite }) => {
-		const suite: SuiteFunction = (title, callback) =>
-			defineSuite(title, getHarness => {
+		const suite: SuiteFunction = Object.assign(
+			(title: Parameters<SuiteFunction>[0], callback: SuiteCallback) =>
+				defineSuite(title, getHarness => {
 				let logStartIndex = 0;
 
 				beforeEach(() => {
@@ -1071,7 +1072,12 @@ tests.integration(path.join(__dirname, ".."), {
 				});
 
 				callback(getHarness);
-			});
+				}),
+			{
+				only: defineSuite.only,
+				skip: defineSuite.skip,
+			},
+		);
 
 		suite("01 - Empty configuration and discovery status", getHarness => {
 			before(async function (this: Mocha.Context) {
