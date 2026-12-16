@@ -954,9 +954,7 @@ class Millheater extends utils.Adapter {
 				deviceIds.map(async id => {
 					const object = await this.getObjectAsync(id);
 					const native =
-						object && typeof object.native === "object"
-							? (object.native as Record<string, unknown>)
-							: {};
+						object && typeof object.native === "object" ? (object.native as Record<string, unknown>) : {};
 					return { id, host: native.host, ownerHost: native.ownerHost };
 				}),
 			);
