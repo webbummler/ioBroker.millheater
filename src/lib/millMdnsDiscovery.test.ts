@@ -563,7 +563,7 @@ describe("verifyMillApiDevice", () => {
 			port: Number(host.split(":")[1]),
 			name: "Panel",
 		};
-		const result = await verifyAndMergeMillDevices([candidate], [], [], 1_000, MAX_MILL_DEVICES, testTimers);
+		const result = await verifyAndMergeMillDevices([candidate], [], [], 1_000, 84, testTimers);
 
 		assert.equal(result.rejectedCandidates, 1);
 		assert.deepEqual(result.rejectedCandidateReasons, { "HTTP 503": 1 });
