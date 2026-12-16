@@ -19,7 +19,7 @@ const MAX_STATUS_RESPONSE_SIZE = 64 * 1024;
 
 /** Timer functions supplied by the owning adapter or by a test. */
 export interface MillDiscoveryTimers<TTimer> {
-	setTimeout(callback: () => void, delayMs: number): TTimer | undefined;
+	setTimeout(callback: () => void, delayMs: number): TTimer | null | undefined;
 	clearTimeout(timer: TTimer): void;
 }
 
@@ -205,7 +205,7 @@ export class MillMdnsDiscovery<TTimer> {
 	private readonly found = new Map<string, DiscoveredMillDevice>();
 	private bonjour: BonjourInstance | undefined;
 	private browser: BonjourBrowser | undefined;
-	private timer: TTimer | undefined;
+	private timer: TTimer | null | undefined;
 	private resolveResult: ((devices: DiscoveredMillDevice[]) => void) | undefined;
 	private rejectResult: ((error: Error) => void) | undefined;
 	private finished = false;
@@ -283,7 +283,7 @@ export class MillMdnsDiscovery<TTimer> {
 		}
 		this.finished = true;
 
-		if (this.timer !== undefined) {
+		if (this.timer !== undefined && this.timer !== null) {
 			this.timers.clearTimeout(this.timer);
 			this.timer = undefined;
 		}
@@ -388,7 +388,7 @@ export async function verifyMillApiDevice<TTimer>(
 				return;
 			}
 			settled = true;
-			if (totalTimeout !== undefined) {
+			if (totalTimeout !== undefined && totalTimeout !== null) {
 				timers.clearTimeout(totalTimeout);
 			}
 			signal?.removeEventListener("abort", abortRequest);
