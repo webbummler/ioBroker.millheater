@@ -13,6 +13,7 @@ import { DEVICE_CHANNELS, DEVICE_STATES } from "./lib/deviceStates";
 import { MillDeviceManagement } from "./lib/deviceManagement";
 import {
 	getConfiguredMillDeviceMacAddresses,
+	MAX_MILL_DEVICES as MAX_DEVICE_TREES,
 	MillMdnsDiscovery,
 	type MillDiscoveryTimers,
 	mergePendingDiscoveryHosts,
@@ -20,9 +21,6 @@ import {
 	verifyAndMergeMillDevices,
 } from "./lib/millMdnsDiscovery";
 import { isValidDeviceHost, sanitizeLogMessage } from "./lib/utils";
-
-// Maximum number of MAC-based device trees and configured devices.
-const MAX_DEVICE_TREES = 2 * 42;
 
 interface ConfiguredMillDevice extends MillHeaterDeviceConfig {
 	host: string;
@@ -890,11 +888,12 @@ class Millheater extends utils.Adapter {
 				merged.newlyDiscoveredHosts,
 			);
 
-			if (merged.rejectedCandidates > 0) {
-				this.log.debug(
-					`mDNS discovery ignored ${merged.rejectedCandidates} candidate(s) whose local Mill API identity could not be verified.`,
-				);
-			}
+			const rejectionDetails = Object.entries(merged.rejectedCandidateReasons)
+				.map(([reason, count]) => `${count} ${reason}`)
+				.join(", ");
+			this.log.debug(
+				`mDNS discovery: ${candidates.length} candidate(s), ${merged.newlyDiscoveredHosts.length} added, ${merged.skippedConfiguredHosts} configured-host duplicate(s), ${merged.skippedKnownMacs} known-MAC duplicate(s), ${merged.rejectedCandidates} verification failure(s)${rejectionDetails ? ` (${rejectionDetails})` : ""}.`,
+			);
 
 			if (merged.devices.length >= MAX_DEVICE_TREES && merged.newlyDiscoveredHosts.length === 0) {
 				respond({ result: "deviceLimitReached" });

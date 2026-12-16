@@ -1055,12 +1055,21 @@ tests.integration(path.join(__dirname, ".."), {
 							return;
 						}
 
+						const failure = failedTest.err;
+						const failureDetails =
+							failure instanceof Error
+								? (failure.stack ?? `${failure.name}: ${failure.message}`)
+								: String(failure ?? "No Mocha error details available.");
 						const logs = getTestHarness(getHarness).getLogs().slice(logStartIndex);
 						const section = [
 							"=".repeat(50),
 							`FAILED: ${failedTest.fullTitle()}`,
 							"=".repeat(50),
 							"",
+							"Mocha error:",
+							...failureDetails.split("\n"),
+							"",
+							"Adapter logs:",
 							...(logs.length > 0
 								? logs.map(log => log.raw)
 								: ["(No adapter logs were captured during this test.)"]),

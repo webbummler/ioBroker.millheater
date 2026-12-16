@@ -12,8 +12,15 @@ import Bonjour from "bonjour-service";
 import { normalizeMacAddress } from "./millHeaterDevice";
 import { isValidDeviceHost } from "./utils";
 
-export const MILL_MDNS_DISCOVERY_TIMEOUT_MS = 5_000;
-export const MAX_MDNS_CANDIDATES = 48;
+/** Maximum number of configured Mill devices supported by the adapter. */
+export const MAX_MILL_DEVICES = 2 * 42;
+/** Maximum number of validated service candidates retained during one search. */
+export const MAX_MDNS_CANDIDATES = MAX_MILL_DEVICES;
+/** Total time spent listening for mDNS service announcements. */
+export const MILL_MDNS_DISCOVERY_TIMEOUT_MS = 10_000;
+/** The second mDNS query is sent halfway through the discovery window. */
+export const MILL_MDNS_REQUERY_INTERVAL_MS = 5_000;
+/** Maximum number of local Mill API identity checks performed concurrently. */
 export const MAX_MDNS_VERIFICATIONS = 12;
 const MAX_STATUS_RESPONSE_SIZE = 64 * 1024;
 
@@ -123,6 +130,12 @@ export interface MillDiscoveryMergeResult {
 	newlyDiscoveredHosts: string[];
 	/** Number of candidates that could not be verified. */
 	rejectedCandidates: number;
+	/** Verification failures grouped by safe, non-address-specific reason. */
+	rejectedCandidateReasons: Record<string, number>;
+	/** Candidates skipped because their host is already configured. */
+	skippedConfiguredHosts: number;
+	/** Candidates skipped because their MAC identity is already known. */
+	skippedKnownMacs: number;
 }
 
 /**
@@ -208,6 +221,7 @@ export class MillMdnsDiscovery<TTimer> {
 	private bonjour: BonjourInstance | undefined;
 	private browser: BonjourBrowser | undefined;
 	private timer: TTimer | null | undefined;
+	private requeryTimer: TTimer | null | undefined;
 	private resolveResult: ((devices: DiscoveredMillDevice[]) => void) | undefined;
 	private rejectResult: ((error: Error) => void) | undefined;
 	private finished = false;
@@ -261,6 +275,22 @@ export class MillMdnsDiscovery<TTimer> {
 				browser.on("srv-update", updated => collect(updated));
 				browser.on("txt-update", updated => collect(updated));
 
+				// Bonjour sends an initial query from find(). Repeat it halfway through the
+				// window so devices that missed the first multicast request get another chance.
+				if (timeoutMs > MILL_MDNS_REQUERY_INTERVAL_MS) {
+					this.requeryTimer = this.timers.schedule(() => {
+						this.requeryTimer = undefined;
+						if (this.finished) {
+							return;
+						}
+						try {
+							this.browser?.update();
+						} catch {
+							// Keep the initial search alive if the optional repeat query fails.
+						}
+					}, MILL_MDNS_REQUERY_INTERVAL_MS);
+				}
+
 				this.timer = this.timers.schedule(() => this.finish(), timeoutMs);
 			} catch (error) {
 				this.finish(error);
@@ -285,6 +315,10 @@ export class MillMdnsDiscovery<TTimer> {
 		}
 		this.finished = true;
 
+		if (this.requeryTimer !== undefined && this.requeryTimer !== null) {
+			this.timers.cancel(this.requeryTimer);
+			this.requeryTimer = undefined;
+		}
 		if (this.timer !== undefined && this.timer !== null) {
 			this.timers.cancel(this.timer);
 			this.timer = undefined;
@@ -483,6 +517,36 @@ export async function verifyMillApiDevice<TTimer>(
 }
 
 /**
+ * Converts a failed /status check into a concise diagnostic category without retaining host addresses.
+ *
+ * @param error - Error returned by the local Mill API verification request.
+ * @returns A stable category suitable for aggregated debug logging.
+ */
+function getVerificationFailureCategory(error: unknown): string {
+	const message = error instanceof Error ? error.message : String(error);
+	const httpStatus = /HTTP (\d+)/.exec(message)?.[1];
+	if (httpStatus) {
+		return \`HTTP \${httpStatus}\`;
+	}
+	if (/timeout/i.test(message)) {
+		return "timeout";
+	}
+	if (/MAC address/i.test(message)) {
+		return "MAC mismatch";
+	}
+	if (/JSON/i.test(message)) {
+		return "invalid JSON response";
+	}
+	if (/Mill status response/i.test(message)) {
+		return "invalid status response";
+	}
+	if (/\b(?:ECONNREFUSED|ECONNRESET|EHOSTUNREACH|ENETUNREACH|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EADDRNOTAVAIL)\b/.test(message)) {
+		return "network error";
+	}
+	return "other verification error";
+}
+
+/**
  * Verifies candidates and appends only devices that are not configured already.
  *
  * Requests are sent with a small concurrency limit so a large or malformed DNS-SD
@@ -523,7 +587,10 @@ export async function verifyAndMergeMillDevices<TTimer>(
 			.filter((mac): mac is string => mac !== undefined),
 	);
 	const newlyDiscoveredHosts: string[] = [];
+	const rejectedCandidateReasons: Record<string, number> = {};
 	let rejectedCandidates = 0;
+	let skippedConfiguredHosts = 0;
+	let skippedKnownMacs = 0;
 	let nextCandidate = 0;
 
 	const worker = async (): Promise<void> => {
@@ -532,17 +599,26 @@ export async function verifyAndMergeMillDevices<TTimer>(
 			const host = getMillDiscoveredHost(candidate);
 			const hostKey = normalizeMillHost(host);
 
-			if (configuredHosts.has(hostKey) || knownMacs.has(candidate.macAddress)) {
+			if (configuredHosts.has(hostKey)) {
+				skippedConfiguredHosts++;
+				continue;
+			}
+			if (knownMacs.has(candidate.macAddress)) {
+				skippedKnownMacs++;
 				continue;
 			}
 
 			try {
 				const verified = await verifyMillApiDevice(host, candidate.macAddress, timeoutMs, timers, signal);
-				if (
-					devices.length >= maxDevices ||
-					configuredHosts.has(hostKey) ||
-					knownMacs.has(verified.macAddress)
-				) {
+				if (devices.length >= maxDevices) {
+					continue;
+				}
+				if (configuredHosts.has(hostKey)) {
+					skippedConfiguredHosts++;
+					continue;
+				}
+				if (knownMacs.has(verified.macAddress)) {
+					skippedKnownMacs++;
 					continue;
 				}
 
@@ -554,8 +630,10 @@ export async function verifyAndMergeMillDevices<TTimer>(
 				configuredHosts.add(hostKey);
 				knownMacs.add(verified.macAddress);
 				newlyDiscoveredHosts.push(host);
-			} catch {
+			} catch (error) {
 				rejectedCandidates++;
+				const reason = getVerificationFailureCategory(error);
+				rejectedCandidateReasons[reason] = (rejectedCandidateReasons[reason] ?? 0) + 1;
 			}
 		}
 	};
@@ -567,7 +645,14 @@ export async function verifyAndMergeMillDevices<TTimer>(
 		throw new Error("Mill device discovery was cancelled.");
 	}
 
-	return { devices, newlyDiscoveredHosts, rejectedCandidates };
+	return {
+		devices,
+		newlyDiscoveredHosts,
+		rejectedCandidates,
+		rejectedCandidateReasons,
+		skippedConfiguredHosts,
+		skippedKnownMacs,
+	};
 }
 
 /**

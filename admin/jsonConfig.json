@@ -11,7 +11,7 @@
             "color": "primary",
             "icon": "search",
             "showProcess": true,
-            "timeout": 25000,
+            "timeout": 40000,
             "jsonData": "{\"devices\": ${JSON.stringify(data.devices || [])}, \"_newlyDiscoveredHosts\": ${JSON.stringify(data._newlyDiscoveredHosts || [])}}",
             "useNative": true,
             "result": {

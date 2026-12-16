@@ -10,6 +10,9 @@ import {
 	isLocalMillAddress,
 	normalizeMillHost,
 	mergePendingDiscoveryHosts,
+	MAX_MDNS_CANDIDATES,
+	MAX_MILL_DEVICES,
+	MILL_MDNS_REQUERY_INTERVAL_MS,
 	MillMdnsDiscovery,
 	parseMillMdnsService,
 	verifyAndMergeMillDevices,
@@ -36,7 +39,7 @@ const ioPackageConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../i
 
 const adminConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../admin/jsonConfig.json"), "utf8")) as {
 	items: {
-		discoverDevices: { type: string; command: string; useNative: boolean; jsonData: string };
+		discoverDevices: { type: string; command: string; useNative: boolean; jsonData: string; timeout: number };
 		_newlyDiscoveredHosts: {
 			type: string;
 			default: unknown;
@@ -78,6 +81,7 @@ describe("Admin discovery configuration", () => {
 		assert.equal(adminConfig.items.discoverDevices.type, "sendTo");
 		assert.equal(adminConfig.items.discoverDevices.command, "discoverMillDevices");
 		assert.equal(adminConfig.items.discoverDevices.useNative, true);
+		assert.equal(adminConfig.items.discoverDevices.timeout, 40_000);
 		assert.ok(adminConfig.items.discoverDevices.jsonData.includes("_newlyDiscoveredHosts"));
 
 		assert.equal(adminConfig.items._newlyDiscoveredHosts.type, "chips");
@@ -223,6 +227,66 @@ describe("MillMdnsDiscovery", () => {
 		]);
 		assert.equal(browserStopped, true);
 		assert.equal(socketDestroyed, true);
+	});
+
+	it("repeats the mDNS query halfway through a ten-second search", async () => {
+		const scheduled: Array<{ callback: () => void; delayMs: number }> = [];
+		const timers: MillDiscoveryTimers<number> = {
+			schedule: (callback, delayMs) => {
+				scheduled.push({ callback, delayMs });
+				return scheduled.length - 1;
+			},
+			cancel: () => undefined,
+		};
+		const browser = new EventEmitter() as TestBrowser & { update(): void };
+		let queryCount = 0;
+		browser.stop = () => undefined;
+		browser.update = () => queryCount++;
+
+		const discovery = new MillMdnsDiscovery(
+			timers,
+			() =>
+				({
+					find: () => browser,
+					destroy: (callback?: () => void) => callback?.(),
+				}) as never,
+		);
+
+		const result = discovery.scan(10_000);
+		assert.deepEqual(
+			scheduled.map(timer => timer.delayMs),
+			[MILL_MDNS_REQUERY_INTERVAL_MS, 10_000],
+		);
+		scheduled[0].callback();
+		assert.equal(queryCount, 1);
+		await discovery.stop();
+		assert.deepEqual(await result, []);
+	});
+
+	it("collects candidates up to the supported device limit", async () => {
+		const browser = new EventEmitter() as TestBrowser;
+		browser.stop = () => undefined;
+		const discovery = new MillMdnsDiscovery(
+			testTimers,
+			() =>
+				({
+					find: () => browser,
+					destroy: (callback?: () => void) => callback?.(),
+				}) as never,
+		);
+
+		const result = discovery.scan(30_000);
+		for (let index = 0; index < MAX_MDNS_CANDIDATES + 5; index++) {
+			const macAddress = index.toString(16).padStart(12, "0");
+			browser.emit("up", {
+				...validService,
+				txt: { ...validService.txt, id: `mill_panel_${macAddress}` },
+			});
+		}
+		await discovery.stop();
+
+		assert.equal(MAX_MDNS_CANDIDATES, MAX_MILL_DEVICES);
+		assert.equal((await result).length, MAX_MILL_DEVICES);
 	});
 
 	it("rejects a second scan on the same discovery instance", async () => {
@@ -457,6 +521,9 @@ describe("verifyMillApiDevice", () => {
 		const result = await verifyAndMergeMillDevices(candidates, configured, [], 1_000, 84, testTimers);
 		assert.equal(result.devices.length, 2);
 		assert.deepEqual(result.newlyDiscoveredHosts, [host]);
+		assert.equal(result.skippedConfiguredHosts, 1);
+		assert.equal(result.skippedKnownMacs, 0);
+		assert.equal(result.rejectedCandidates, 0);
 		assert.equal((result.devices[1] as { userDefinedName: string }).userDefinedName, "Hallway");
 	});
 
@@ -469,6 +536,7 @@ describe("verifyMillApiDevice", () => {
 		const result = await verifyAndMergeMillDevices(candidates, configured, [], 1_000, 84, testTimers);
 		assert.deepEqual(result.devices, configured);
 		assert.deepEqual(result.newlyDiscoveredHosts, []);
+		assert.equal(result.skippedConfiguredHosts, 1);
 	});
 
 	it("skips a MAC address that already exists in the adapter's device tree", async () => {
@@ -480,6 +548,25 @@ describe("verifyMillApiDevice", () => {
 		const result = await verifyAndMergeMillDevices(candidates, configured, [EXPECTED_MAC], 1_000, 84, testTimers);
 		assert.deepEqual(result.devices, configured);
 		assert.deepEqual(result.newlyDiscoveredHosts, []);
+		assert.equal(result.skippedKnownMacs, 1);
+	});
+
+	it("aggregates verification failures by safe diagnostic category", async () => {
+		await startServer((_request, response) => {
+			response.writeHead(503);
+			response.end("unavailable");
+		});
+
+		const candidate: DiscoveredMillDevice = {
+			macAddress: EXPECTED_MAC,
+			address: "127.0.0.1",
+			port: Number(host.split(":")[1]),
+			name: "Panel",
+		};
+		const result = await verifyAndMergeMillDevices([candidate], [], [], 1_000, MAX_MILL_DEVICES, testTimers);
+
+		assert.equal(result.rejectedCandidates, 1);
+		assert.deepEqual(result.rejectedCandidateReasons, { "HTTP 503": 1 });
 	});
 
 	it("keeps new-device markers only while the matching row is not saved or removed", () => {
