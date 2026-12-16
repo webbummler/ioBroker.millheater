@@ -3,7 +3,7 @@
     "type": "panel",
     "items": {
         "discoverDevices": {
-            "type": "sendto",
+            "type": "sendTo",
             "command": "discoverMillDevices",
             "label": "Search for Mill devices",
             "help": "Searches the local network for Mill devices. Verified devices assigned to a currently configured host are skipped. Previously removed devices can be discovered again when their identity can be verified. Review new entries and save the configuration to apply them.",
