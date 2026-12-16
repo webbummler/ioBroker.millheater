@@ -16,6 +16,7 @@ import {
 	verifyMillApiDevice,
 	type DiscoveredMillDevice,
 	type MillDiscoveryTimers,
+	type VerifiedMillDevice,
 } from "./millMdnsDiscovery";
 
 const EXPECTED_MAC = "aabbccddeeff";
@@ -336,8 +337,12 @@ describe("verifyMillApiDevice", () => {
 
 	afterEach(async () => closeServer());
 
-	const verify = (requestHost: string, expectedMac: string, timeoutMs: number, signal?: AbortSignal) =>
-		verifyMillApiDevice(requestHost, expectedMac, timeoutMs, testTimers, signal);
+	const verify = (
+		requestHost: string,
+		expectedMac: string,
+		timeoutMs: number,
+		signal?: AbortSignal,
+	): Promise<VerifiedMillDevice> => verifyMillApiDevice(requestHost, expectedMac, timeoutMs, testTimers, signal);
 
 	it("accepts a /status response that confirms the advertised MAC", async () => {
 		await startServer((_request, response) => {
