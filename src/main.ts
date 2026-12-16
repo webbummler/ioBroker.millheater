@@ -37,7 +37,7 @@ class Millheater extends utils.Adapter {
 
 	private isUnloading = false;
 	private configuredDeviceHosts = new Set<string>();
-	private mdnsDiscovery: MillMdnsDiscovery | undefined;
+	private mdnsDiscovery: MillMdnsDiscovery<NonNullable<ReturnType<Millheater["setTimeout"]>>> | undefined;
 	private mdnsAbortController: AbortController | undefined;
 	private mdnsDiscoveryRunning = false;
 
@@ -840,7 +840,7 @@ class Millheater extends utils.Adapter {
 		}
 
 		this.mdnsDiscoveryRunning = true;
-		const timers: MillDiscoveryTimers<Parameters<utils.Adapter["clearTimeout"]>[0]> = {
+		const timers: MillDiscoveryTimers<NonNullable<ReturnType<Millheater["setTimeout"]>>> = {
 			setTimeout: (callback, delayMs) => this.setTimeout(callback, delayMs),
 			clearTimeout: timer => this.clearTimeout(timer),
 		};
