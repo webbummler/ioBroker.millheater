@@ -19,7 +19,7 @@ import {
 } from "./millMdnsDiscovery";
 
 const EXPECTED_MAC = "aabbccddeeff";
-const testTimers: MillDiscoveryTimers = {
+const testTimers: MillDiscoveryTimers<NodeJS.Timeout> = {
 	setTimeout: (callback, delayMs) => nodeTimers.setTimeout(callback, delayMs),
 	clearTimeout: timer => nodeTimers.clearTimeout(timer),
 };
