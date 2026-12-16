@@ -36,7 +36,17 @@ const ioPackageConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../i
 const adminConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../admin/jsonConfig.json"), "utf8")) as {
 	items: {
 		discoverDevices: { type: string; command: string; useNative: boolean; jsonData: string };
-		_newlyDiscoveredHosts: { doNotSave: boolean; hidden: boolean };
+		_newlyDiscoveredHosts: {
+			type: string;
+			default: unknown;
+			doNotSave: boolean;
+			hidden: boolean;
+			xs: number;
+			sm: number;
+			md: number;
+			lg: number;
+			xl: number;
+		};
 		discoveryRunningInfo: {
 			type: string;
 			text: string;
@@ -64,12 +74,25 @@ const validService = {
 
 describe("Admin discovery configuration", () => {
 	it("uses a manual sendTo action and keeps discovery-only state out of the saved configuration", () => {
-		assert.equal(adminConfig.items.discoverDevices.type, "sendto");
+		assert.equal(adminConfig.items.discoverDevices.type, "sendTo");
 		assert.equal(adminConfig.items.discoverDevices.command, "discoverMillDevices");
 		assert.equal(adminConfig.items.discoverDevices.useNative, true);
 		assert.ok(adminConfig.items.discoverDevices.jsonData.includes("_newlyDiscoveredHosts"));
+
+		assert.equal(adminConfig.items._newlyDiscoveredHosts.type, "chips");
+		assert.deepEqual(adminConfig.items._newlyDiscoveredHosts.default, []);
 		assert.equal(adminConfig.items._newlyDiscoveredHosts.doNotSave, true);
 		assert.equal(adminConfig.items._newlyDiscoveredHosts.hidden, true);
+		assert.deepEqual(
+			[
+				adminConfig.items._newlyDiscoveredHosts.xs,
+				adminConfig.items._newlyDiscoveredHosts.sm,
+				adminConfig.items._newlyDiscoveredHosts.md,
+				adminConfig.items._newlyDiscoveredHosts.lg,
+				adminConfig.items._newlyDiscoveredHosts.xl,
+			],
+			[12, 12, 12, 12, 12],
+		);
 
 		const statusColumn = adminConfig.items.devices.items.find(item => item.attr === "discoveryStatus");
 		assert.ok(statusColumn);
