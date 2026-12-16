@@ -13,7 +13,6 @@ import { DEVICE_CHANNELS, DEVICE_STATES } from "./lib/deviceStates";
 import { MillDeviceManagement } from "./lib/deviceManagement";
 import {
 	getConfiguredMillDeviceMacAddresses,
-	MAX_MILL_DEVICES as MAX_DEVICE_TREES,
 	MillMdnsDiscovery,
 	type MillDiscoveryTimers,
 	mergePendingDiscoveryHosts,
@@ -21,6 +20,9 @@ import {
 	verifyAndMergeMillDevices,
 } from "./lib/millMdnsDiscovery";
 import { isValidDeviceHost, sanitizeLogMessage } from "./lib/utils";
+
+// Maximum number of MAC-based device trees and configured devices.
+const MAX_DEVICE_TREES = 2 * 42;
 
 interface ConfiguredMillDevice extends MillHeaterDeviceConfig {
 	host: string;

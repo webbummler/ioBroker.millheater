@@ -12,16 +12,18 @@ import Bonjour from "bonjour-service";
 import { normalizeMacAddress } from "./millHeaterDevice";
 import { isValidDeviceHost } from "./utils";
 
-/** Maximum number of configured Mill devices supported by the adapter. */
-export const MAX_MILL_DEVICES = 2 * 42;
-/** Maximum number of validated service candidates retained during one search. */
-export const MAX_MDNS_CANDIDATES = MAX_MILL_DEVICES;
 /** Total time spent listening for mDNS service announcements. */
 export const MILL_MDNS_DISCOVERY_TIMEOUT_MS = 10_000;
 /** The second mDNS query is sent halfway through the discovery window. */
 export const MILL_MDNS_REQUERY_INTERVAL_MS = 5_000;
 /** Maximum number of local Mill API identity checks performed concurrently. */
 export const MAX_MDNS_VERIFICATIONS = 12;
+/**
+ * Keep at most four batches of concurrent API checks per search.
+ * Each verification is capped at three seconds, leaving the ten-second scan
+ * plus twelve seconds of verification inside the Admin response timeout.
+ */
+export const MAX_MDNS_CANDIDATES = MAX_MDNS_VERIFICATIONS * 4;
 const MAX_STATUS_RESPONSE_SIZE = 64 * 1024;
 
 /** Timer functions supplied by the owning adapter or by a test. */

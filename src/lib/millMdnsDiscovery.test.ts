@@ -11,7 +11,7 @@ import {
 	normalizeMillHost,
 	mergePendingDiscoveryHosts,
 	MAX_MDNS_CANDIDATES,
-	MAX_MILL_DEVICES,
+	MAX_MDNS_VERIFICATIONS,
 	MILL_MDNS_REQUERY_INTERVAL_MS,
 	MillMdnsDiscovery,
 	parseMillMdnsService,
@@ -81,7 +81,7 @@ describe("Admin discovery configuration", () => {
 		assert.equal(adminConfig.items.discoverDevices.type, "sendTo");
 		assert.equal(adminConfig.items.discoverDevices.command, "discoverMillDevices");
 		assert.equal(adminConfig.items.discoverDevices.useNative, true);
-		assert.equal(adminConfig.items.discoverDevices.timeout, 40_000);
+		assert.equal(adminConfig.items.discoverDevices.timeout, 30_000);
 		assert.ok(adminConfig.items.discoverDevices.jsonData.includes("_newlyDiscoveredHosts"));
 
 		assert.equal(adminConfig.items._newlyDiscoveredHosts.type, "chips");
@@ -263,7 +263,7 @@ describe("MillMdnsDiscovery", () => {
 		assert.deepEqual(await result, []);
 	});
 
-	it("collects candidates up to the supported device limit", async () => {
+	it("limits candidates to four batches of API verifications", async () => {
 		const browser = new EventEmitter() as TestBrowser;
 		browser.stop = () => undefined;
 		const discovery = new MillMdnsDiscovery(
@@ -285,8 +285,8 @@ describe("MillMdnsDiscovery", () => {
 		}
 		await discovery.stop();
 
-		assert.equal(MAX_MDNS_CANDIDATES, MAX_MILL_DEVICES);
-		assert.equal((await result).length, MAX_MILL_DEVICES);
+		assert.equal(MAX_MDNS_CANDIDATES, MAX_MDNS_VERIFICATIONS * 4);
+		assert.equal((await result).length, MAX_MDNS_CANDIDATES);
 	});
 
 	it("rejects a second scan on the same discovery instance", async () => {
