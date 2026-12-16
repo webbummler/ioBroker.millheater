@@ -17,6 +17,12 @@ export const MAX_MDNS_CANDIDATES = 48;
 export const MAX_MDNS_VERIFICATIONS = 12;
 const MAX_STATUS_RESPONSE_SIZE = 64 * 1024;
 
+/** Timer functions supplied by the owning adapter or by a test. */
+export interface MillDiscoveryTimers {
+	setTimeout(callback: () => void, delayMs: number): NodeJS.Timeout;
+	clearTimeout(timer: NodeJS.Timeout): void;
+}
+
 /**
  * Normalizes an adapter host for duplicate checks.
  *
@@ -208,7 +214,10 @@ export class MillMdnsDiscovery {
 	/**
 	 * @param createBonjour - Factory used to create the DNS-SD client; injectable for tests.
 	 */
-	public constructor(private readonly createBonjour: BonjourFactory = onError => new Bonjour({}, onError)) {}
+	public constructor(
+		private readonly timers: MillDiscoveryTimers,
+		private readonly createBonjour: BonjourFactory = onError => new Bonjour({}, onError),
+	) {}
 
 	/**
 	 * Searches for Mill services for a fixed period and then releases the mDNS socket.
@@ -249,7 +258,7 @@ export class MillMdnsDiscovery {
 				browser.on("srv-update", updated => collect(updated));
 				browser.on("txt-update", updated => collect(updated));
 
-				this.timer = setTimeout(() => this.finish(), timeoutMs);
+				this.timer = this.timers.setTimeout(() => this.finish(), timeoutMs);
 			} catch (error) {
 				this.finish(error);
 			}
@@ -274,7 +283,7 @@ export class MillMdnsDiscovery {
 		this.finished = true;
 
 		if (this.timer) {
-			clearTimeout(this.timer);
+			this.timers.clearTimeout(this.timer);
 			this.timer = undefined;
 		}
 
@@ -343,6 +352,7 @@ export async function verifyMillApiDevice(
 	host: string,
 	expectedMacAddress: string,
 	timeoutMs: number,
+	timers: MillDiscoveryTimers,
 	signal?: AbortSignal,
 ): Promise<VerifiedMillDevice> {
 	const expectedMac = normalizeMacAddress(expectedMacAddress);
@@ -365,7 +375,7 @@ export async function verifyMillApiDevice(
 		const decoder = new StringDecoder("utf8");
 
 		const request = http.request(url, { method: "GET" });
-		const totalTimeout = setTimeout(() => {
+		const totalTimeout = timers.setTimeout(() => {
 			request.destroy(new Error("Timeout verifying the Mill device."));
 		}, timeoutMs);
 		const abortRequest = (): void => {
@@ -376,7 +386,7 @@ export async function verifyMillApiDevice(
 				return;
 			}
 			settled = true;
-			clearTimeout(totalTimeout);
+			timers.clearTimeout(totalTimeout);
 			signal?.removeEventListener("abort", abortRequest);
 
 			if (error) {
@@ -486,6 +496,7 @@ export async function verifyAndMergeMillDevices(
 	knownMacAddresses: Iterable<string>,
 	timeoutMs: number,
 	maxDevices: number,
+	timers: MillDiscoveryTimers,
 	signal?: AbortSignal,
 ): Promise<MillDiscoveryMergeResult> {
 	const devices = Array.isArray(configuredRows) ? configuredRows.slice() : [];
@@ -519,7 +530,7 @@ export async function verifyAndMergeMillDevices(
 			}
 
 			try {
-				const verified = await verifyMillApiDevice(host, candidate.macAddress, timeoutMs, signal);
+				const verified = await verifyMillApiDevice(host, candidate.macAddress, timeoutMs, timers, signal);
 				if (
 					devices.length >= maxDevices ||
 					configuredHosts.has(hostKey) ||
