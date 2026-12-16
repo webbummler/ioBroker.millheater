@@ -528,7 +528,7 @@ function getVerificationFailureCategory(error: unknown): string {
 	const message = error instanceof Error ? error.message : String(error);
 	const httpStatus = /HTTP (\d+)/.exec(message)?.[1];
 	if (httpStatus) {
-		return "HTTP " + httpStatus;
+		return `HTTP ${httpStatus}`;
 	}
 	if (/timeout/i.test(message)) {
 		return "timeout";
