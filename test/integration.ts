@@ -1059,7 +1059,7 @@ tests.integration(path.join(__dirname, ".."), {
 						const failureDetails =
 							failure instanceof Error
 								? `${failure.name}: ${failure.message}\n${String(failure.stack)}`
-								: String(failure ?? "No Mocha error details available.");
+								: "No Mocha error details available.";
 						const logs = getTestHarness(getHarness).getLogs().slice(logStartIndex);
 						const section = [
 							"=".repeat(50),
