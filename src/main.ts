@@ -840,7 +840,7 @@ class Millheater extends utils.Adapter {
 		}
 
 		this.mdnsDiscoveryRunning = true;
-		const timers: MillDiscoveryTimers = {
+		const timers: MillDiscoveryTimers<Parameters<utils.Adapter["clearTimeout"]>[0]> = {
 			setTimeout: (callback, delayMs) => this.setTimeout(callback, delayMs),
 			clearTimeout: timer => this.clearTimeout(timer),
 		};
