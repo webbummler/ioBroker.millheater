@@ -14,6 +14,7 @@ import { MillDeviceManagement } from "./lib/deviceManagement";
 import {
 	getConfiguredMillDeviceMacAddresses,
 	MillMdnsDiscovery,
+	type MillDiscoveryTimers,
 	mergePendingDiscoveryHosts,
 	normalizeMillHost,
 	verifyAndMergeMillDevices,
@@ -839,7 +840,11 @@ class Millheater extends utils.Adapter {
 		}
 
 		this.mdnsDiscoveryRunning = true;
-		const discovery = new MillMdnsDiscovery();
+		const timers: MillDiscoveryTimers = {
+			setTimeout: (callback, delayMs) => this.setTimeout(callback, delayMs),
+			clearTimeout: timer => this.clearTimeout(timer),
+		};
+		const discovery = new MillMdnsDiscovery(timers);
 		const abortController = new AbortController();
 		this.mdnsDiscovery = discovery;
 		this.mdnsAbortController = abortController;
@@ -876,6 +881,7 @@ class Millheater extends utils.Adapter {
 				knownMacAddresses,
 				verificationTimeout,
 				MAX_DEVICE_TREES,
+				timers,
 				abortController.signal,
 			);
 			const pendingHosts = mergePendingDiscoveryHosts(
