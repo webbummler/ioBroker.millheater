@@ -851,7 +851,13 @@ export class MillHeaterDevice {
 		const identityChanged = previousDeviceId !== undefined && previousDeviceId !== newDeviceId;
 
 		try {
+			this.adapter.log.debug(
+				`MAC identification for ${this.userDefinedName}: registering ${newDeviceId}${previousDeviceId ? ` (previously ${previousDeviceId})` : ""}.`,
+			);
 			const accepted = await this.callbacks.onIdentified(this, newDeviceId, previousDeviceId);
+			this.adapter.log.debug(
+				`MAC identification for ${this.userDefinedName}: registration ${accepted ? "accepted" : "rejected"}.`,
+			);
 			if (!accepted) {
 				this.disable(
 					`MAC address ${sanitizeLogMessage(macAddress)} is already assigned to another configured device.`,
@@ -868,7 +874,9 @@ export class MillHeaterDevice {
 			this.deviceId = newDeviceId;
 			// The new MAC needs its own object tree, which is only considered created after successful setup.
 			this.isObjectsCreated = false;
+			this.adapter.log.debug(`MAC identification for ${this.userDefinedName}: creating objects for ${newDeviceId}.`);
 			await this.callbacks.createObjects(this);
+			this.adapter.log.debug(`MAC identification for ${this.userDefinedName}: object creation completed for ${newDeviceId}.`);
 			await this.loadThermostatMode();
 			this.isObjectsCreated = true;
 
