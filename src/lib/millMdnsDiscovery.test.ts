@@ -210,6 +210,66 @@ describe("MillMdnsDiscovery", () => {
 		await result;
 		await assert.rejects(discovery.scan(), /already been used/);
 	});
+
+	it("finishes after the discovery timeout and releases its resources", async () => {
+		const browser = new EventEmitter() as TestBrowser;
+		let browserStopped = false;
+		let socketDestroyed = false;
+		browser.stop = () => {
+			browserStopped = true;
+		};
+
+		const discovery = new MillMdnsDiscovery(
+			() =>
+				({
+					find: () => browser,
+					destroy: (callback?: () => void) => {
+						socketDestroyed = true;
+						callback?.();
+					},
+				}) as never,
+		);
+
+		assert.deepEqual(await discovery.scan(10), []);
+		assert.equal(browserStopped, true);
+		assert.equal(socketDestroyed, true);
+	});
+
+	it("rejects a scan when Bonjour reports an error and releases its resources", async () => {
+		const browser = new EventEmitter() as TestBrowser;
+		let reportError!: (error: Error) => void;
+		let browserStopped = false;
+		let socketDestroyed = false;
+		browser.stop = () => {
+			browserStopped = true;
+		};
+
+		const discovery = new MillMdnsDiscovery(onError => {
+			reportError = onError;
+			return {
+				find: () => browser,
+				destroy: (callback?: () => void) => {
+					socketDestroyed = true;
+					callback?.();
+				},
+			} as never;
+		});
+
+		const result = discovery.scan(1_000);
+		reportError(new Error("mDNS socket error"));
+
+		await assert.rejects(result, /mDNS socket error/);
+		assert.equal(browserStopped, true);
+		assert.equal(socketDestroyed, true);
+	});
+
+	it("rejects a scan when Bonjour initialization throws", async () => {
+		const discovery = new MillMdnsDiscovery(() => {
+			throw new Error("Bonjour initialization failed");
+		});
+
+		await assert.rejects(discovery.scan(), /Bonjour initialization failed/);
+	});
 });
 
 describe("verifyMillApiDevice", () => {
@@ -292,6 +352,21 @@ describe("verifyMillApiDevice", () => {
 			response.end("{invalid");
 		});
 		await assert.rejects(verifyMillApiDevice(host, EXPECTED_MAC, 1_000), /JSON/);
+	});
+
+	it("times out when the Mill API does not send a response", async () => {
+		await startServer(() => undefined);
+
+		await assert.rejects(verifyMillApiDevice(host, EXPECTED_MAC, 50), /Timeout verifying the Mill device/);
+	});
+
+	it("rejects a status response that exceeds the maximum allowed size", async () => {
+		await startServer((_request, response) => {
+			response.writeHead(200, { "Content-Type": "application/json" });
+			response.end(Buffer.alloc(64 * 1024 + 1, 0x20));
+		});
+
+		await assert.rejects(verifyMillApiDevice(host, EXPECTED_MAC, 1_000), /exceeds the allowed size/);
 	});
 
 	it("cancels a request when its signal is aborted after the request starts", async () => {
