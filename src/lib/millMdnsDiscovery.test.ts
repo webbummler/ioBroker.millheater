@@ -21,8 +21,8 @@ import {
 
 const EXPECTED_MAC = "aabbccddeeff";
 const testTimers: MillDiscoveryTimers<NodeJS.Timeout> = {
-	setTimeout: (callback, delayMs) => nodeTimers.setTimeout(callback, delayMs),
-	clearTimeout: timer => nodeTimers.clearTimeout(timer),
+	schedule: (callback, delayMs) => nodeTimers.setTimeout(callback, delayMs),
+	cancel: timer => nodeTimers.clearTimeout(timer),
 };
 type TestBrowser = EventEmitter & { stop(): void };
 
