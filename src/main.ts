@@ -803,7 +803,9 @@ class Millheater extends utils.Adapter {
 
 				this.log.debug(`MAC change: setDeviceUnreachable completed for ${normalizedPreviousDeviceId}.`);
 
+				this.log.debug(`MAC change: reading previous device tree ${normalizedPreviousDeviceId}.`);
 				const previousDeviceObject = await this.getObjectAsync(normalizedPreviousDeviceId);
+				this.log.debug(`MAC change: previous device tree read completed for ${normalizedPreviousDeviceId}.`);
 				if (!previousDeviceObject) {
 					throw new Error(`Previous device object ${normalizedPreviousDeviceId} is missing during MAC change.`);
 				}
