@@ -730,6 +730,14 @@ class Millheater extends utils.Adapter {
 			// Check the persistent ownership information of an existing device tree.
 			const existingTree = await this.getObjectAsync(normalizedDeviceId);
 
+			if (existingTree && existingTree.type !== "device") {
+				this.log.error(
+					`Object ${normalizedDeviceId} exists but is not a device tree; refusing claim by ${device.userDefinedName}.`,
+				);
+				await retirePreviousDeviceTree();
+				return false;
+			}
+
 			if (existingTree) {
 				const native =
 					typeof existingTree.native === "object" ? (existingTree.native as Record<string, unknown>) : {};
@@ -776,10 +784,7 @@ class Millheater extends utils.Adapter {
 			}
 			// Persist the accepted ownership before registering the device.
 			if (existingTree) {
-				const existingNative =
-					typeof existingTree.native === "object" && existingTree.native !== null
-						? (existingTree.native as Record<string, unknown>)
-						: {};
+				const existingNative = existingTree.native;
 
 				this.log.debug(`MAC change: updating ownership metadata for existing tree ${normalizedDeviceId}.`);
 				await this.setObject(normalizedDeviceId, {
@@ -806,14 +811,13 @@ class Millheater extends utils.Adapter {
 				this.log.debug(`MAC change: reading previous device tree ${normalizedPreviousDeviceId}.`);
 				const previousDeviceObject = await this.getObjectAsync(normalizedPreviousDeviceId);
 				this.log.debug(`MAC change: previous device tree read completed for ${normalizedPreviousDeviceId}.`);
-				if (!previousDeviceObject) {
-					throw new Error(`Previous device object ${normalizedPreviousDeviceId} is missing during MAC change.`);
+				if (!previousDeviceObject || previousDeviceObject.type !== "device") {
+					throw new Error(
+						`Previous device object ${normalizedPreviousDeviceId} is missing or is not a device during MAC change.`,
+					);
 				}
 
-				const previousNative =
-					typeof previousDeviceObject.native === "object" && previousDeviceObject.native !== null
-						? (previousDeviceObject.native as Record<string, unknown>)
-						: {};
+				const previousNative = previousDeviceObject.native;
 
 				this.log.debug(`MAC change: retiring previous device tree ${normalizedPreviousDeviceId}.`);
 				await this.setObject(normalizedPreviousDeviceId, {
