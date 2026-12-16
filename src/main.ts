@@ -306,10 +306,13 @@ class Millheater extends utils.Adapter {
 			throw new Error("Cannot create device objects before the MAC address has been registered.");
 		}
 
+		this.log.debug(`Creating device objects for ${deviceId} (${device.configuredHost}): waiting for device-tree lock.`);
 		await this.deviceTreeCleanupMutex.runExclusive(async () => {
+			this.log.debug(`Creating device objects for ${deviceId}: device-tree lock acquired.`);
 			const normalizedDeviceId = deviceId.toLowerCase();
 			const normalizedHost = device.configuredHost.trim().toLowerCase();
 			const deviceIds = await this.getDeviceTreeRows();
+			this.log.debug(`Creating device objects for ${deviceId}: found ${deviceIds.length} existing device tree(s).`);
 
 			// Retire an older MAC tree still associated with this host.
 			// This also handles MAC changes detected immediately after an adapter restart.
@@ -370,6 +373,8 @@ class Millheater extends utils.Adapter {
 				},
 			});
 
+			this.log.debug(`Creating device objects for ${deviceId}: device root object exists.`);
+
 			// Also reactivate an existing tree when its MAC address returns.
 			// Read the existing device object to validate it and check for the deprecated onlineId.
 			const existingDeviceObject = await this.getObjectAsync(deviceId);
@@ -422,6 +427,8 @@ class Millheater extends utils.Adapter {
 				});
 			}
 
+			this.log.debug(`Creating device objects for ${deviceId}: device metadata updated.`);
+
 			for (const [id, name] of DEVICE_CHANNELS) {
 				if (!device.isChannelSupported(id)) {
 					continue;
@@ -445,8 +452,11 @@ class Millheater extends utils.Adapter {
 				});
 			}
 
+			this.log.debug(`Creating device objects for ${deviceId}: channels and states created.`);
+
 			// A new MAC starts unreachable until its status has been successfully processed.
 			await this.setDeviceUnreachable(deviceId, true);
+			this.log.debug(`Creating device objects for ${deviceId}: initialization completed.`);
 		});
 	}
 
@@ -782,6 +792,7 @@ class Millheater extends utils.Adapter {
 
 			// Claim the MAC only after all ownership checks have succeeded.
 			this.devicesById.set(normalizedDeviceId, device);
+			this.log.debug(`MAC change: registered ${normalizedDeviceId} for ${device.userDefinedName}.`);
 
 			return true;
 		});
