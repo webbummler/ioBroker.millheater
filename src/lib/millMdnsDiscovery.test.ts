@@ -254,13 +254,14 @@ describe("MillMdnsDiscovery", () => {
 		let destroyed = false;
 		const discovery = new MillMdnsDiscovery(
 			timers,
-			() => ({
-				find: () => browser,
-				destroy: (callback?: () => void) => {
-					destroyed = true;
-					callback?.();
-				},
-			}) as never,
+			() =>
+				({
+					find: () => browser,
+					destroy: (callback?: () => void) => {
+						destroyed = true;
+						callback?.();
+					},
+				}) as never,
 		);
 
 		const result = discovery.scan();
@@ -280,19 +281,16 @@ describe("MillMdnsDiscovery", () => {
 		let destroyed = false;
 		const browser = new EventEmitter() as TestBrowser;
 		browser.stop = () => undefined;
-		const discovery = new MillMdnsDiscovery(
-			testTimers,
-			onError => {
-				reportError = onError;
-				return {
-					find: () => browser,
-					destroy: (callback?: () => void) => {
-						destroyed = true;
-						callback?.();
-					},
-				} as never;
-			},
-		);
+		const discovery = new MillMdnsDiscovery(testTimers, onError => {
+			reportError = onError;
+			return {
+				find: () => browser,
+				destroy: (callback?: () => void) => {
+					destroyed = true;
+					callback?.();
+				},
+			} as never;
+		});
 
 		const result = discovery.scan(30_000);
 		const rejected = assert.rejects(result, /socket error/);
@@ -313,10 +311,11 @@ describe("MillMdnsDiscovery", () => {
 		browser.stop = () => undefined;
 		const discovery = new MillMdnsDiscovery(
 			testTimers,
-			() => ({
-				find: () => browser,
-				destroy: (callback?: () => void) => callback?.(),
-			}) as never,
+			() =>
+				({
+					find: () => browser,
+					destroy: (callback?: () => void) => callback?.(),
+				}) as never,
 		);
 
 		await assert.rejects(discovery.scan(0), /timeout must be between/);
