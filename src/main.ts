@@ -1053,13 +1053,13 @@ class Millheater extends utils.Adapter {
 	}
 
 	/**
-	 * Returns MAC identities that belong to hosts in the current Admin draft.
+	 * Returns MAC identities that should be treated as known by the current Admin draft.
 	 *
-	 * Historical trees whose previous host is no longer present in the draft remain
-	 * available for rediscovery and can be reused after their API identity is verified.
+	 * The saved runtime config is deliberately not used because Admin may send an
+	 * unsaved draft. Historical trees can be reused after their API identity is verified.
 	 *
-	 * @param configuredHosts - Hosts in the saved config and current Admin draft.
-	 * @returns MAC IDs already owned by a configured device.
+	 * @param configuredHosts - Hosts present in the current Admin draft.
+	 * @returns MAC IDs already represented by the current draft or conservatively retained.
 	 */
 	private async getKnownDeviceMacAddresses(configuredHosts: Set<string>): Promise<Set<string>> {
 		const knownMacAddresses = new Set<string>();
