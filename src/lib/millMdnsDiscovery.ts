@@ -17,6 +17,8 @@ import { isValidDeviceHost } from "./utils";
  * Keep the full window open because devices may announce at different times.
  */
 export const MILL_MDNS_DISCOVERY_TIMEOUT_MS = 5_000;
+/** Interval between repeated DNS-SD PTR queries during one discovery scan. */
+export const MILL_MDNS_QUERY_INTERVAL_MS = 1_000;
 /** Maximum number of local Mill API identity checks performed concurrently. */
 export const MAX_MDNS_VERIFICATIONS = 12;
 /**
@@ -309,6 +311,7 @@ export class MillMdnsDiscovery<TTimer> {
 	private bonjour: BonjourInstance | undefined;
 	private browser: BonjourBrowser | undefined;
 	private timer: TTimer | null | undefined;
+	private queryTimer: TTimer | null | undefined;
 	private resolveResult: ((devices: DiscoveredMillDevice[]) => void) | undefined;
 	private rejectResult: ((error: Error) => void) | undefined;
 	private finished = false;
@@ -339,7 +342,30 @@ export class MillMdnsDiscovery<TTimer> {
 	}
 
 	/**
-	 * Sends one mDNS query and collects announcements until the network has been quiet,
+	 * Schedules another PTR query while the discovery window is still active.
+	 */
+	private scheduleNextQuery(): void {
+		this.queryTimer = this.timers.schedule(() => {
+			this.queryTimer = undefined;
+			if (this.finished || !this.browser) {
+				return;
+			}
+
+			try {
+				this.browser.update();
+				this.writeDebugLog("mDNS discovery: repeated _mill._tcp.local query.");
+			} catch (error) {
+				this.writeDebugLog(`mDNS discovery: repeated query failed: ${toDiscoveryError(error).message}.`);
+			}
+
+			if (!this.finished) {
+				this.scheduleNextQuery();
+			}
+		}, MILL_MDNS_QUERY_INTERVAL_MS);
+	}
+
+	/**
+	 * Sends repeated mDNS queries and collects announcements until the network has been quiet,
 	 * with a hard timeout in case no service responds.
 	 *
 	 * @param timeoutMs - Maximum time to listen for service announcements.
@@ -403,6 +429,7 @@ export class MillMdnsDiscovery<TTimer> {
 				});
 
 				this.timer = this.timers.schedule(() => this.finish(), timeoutMs);
+				this.scheduleNextQuery();
 			} catch (error) {
 				this.finish(error);
 			}
@@ -433,6 +460,10 @@ export class MillMdnsDiscovery<TTimer> {
 		if (this.timer !== undefined && this.timer !== null) {
 			this.timers.cancel(this.timer);
 			this.timer = undefined;
+		}
+		if (this.queryTimer !== undefined && this.queryTimer !== null) {
+			this.timers.cancel(this.queryTimer);
+			this.queryTimer = undefined;
 		}
 
 		try {
