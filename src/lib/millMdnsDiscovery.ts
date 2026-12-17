@@ -383,7 +383,11 @@ export class MillMdnsDiscovery<TTimer> {
 	public constructor(
 		private readonly timers: MillDiscoveryTimers<TTimer>,
 		private readonly createBonjour: BonjourFactory = (interfaceAddress, onError) =>
-			new Bonjour({ interface: interfaceAddress }, onError),
+			// bonjour-service forwards these options to multicast-dns, but its ServiceConfig type omits them.
+			new Bonjour(
+				{ interface: interfaceAddress } as unknown as ConstructorParameters<typeof Bonjour>[0],
+				onError,
+			),
 		private readonly debugLog?: (message: string) => void,
 		private readonly getInterfaces: MdnsInterfaceProvider = getMdnsIPv4Interfaces,
 	) {}
