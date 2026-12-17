@@ -237,7 +237,7 @@ function getMillMdnsServiceLogDetails(value: unknown): string {
 		: [];
 
 	return [
-		`name=${JSON.stringify(typeof service.name === "string" ? service.name.slice(0, 80) : undefined)}` ,
+		`name=${JSON.stringify(typeof service.name === "string" ? service.name.slice(0, 80) : undefined)}`,
 		`host=${JSON.stringify(typeof service.host === "string" ? service.host.slice(0, 128) : undefined)}`,
 		`type=${JSON.stringify(typeof service.type === "string" ? service.type : undefined)}`,
 		`protocol=${JSON.stringify(typeof service.protocol === "string" ? service.protocol : undefined)}`,
