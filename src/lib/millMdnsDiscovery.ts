@@ -73,6 +73,12 @@ export function getConfiguredMillDeviceMacAddresses(
 	const configured = new Set(Array.from(configuredHosts).filter(isValidDeviceHost).map(normalizeMillHost));
 	const result = new Set<string>();
 
+	// An empty Admin draft means no MAC tree is currently configured. Existing trees
+	// can be reused after the candidate's /status response confirms its MAC address.
+	if (configured.size === 0) {
+		return result;
+	}
+
 	for (const tree of trees) {
 		const owners = [tree.host, tree.ownerHost]
 			.filter((host): host is string => typeof host === "string" && isValidDeviceHost(host.trim()))
