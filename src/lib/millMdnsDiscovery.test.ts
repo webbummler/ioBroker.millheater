@@ -373,6 +373,19 @@ describe("MillMdnsDiscovery", () => {
 		assert.deepEqual(destroyed.sort(), ["192.0.2.10", "198.51.100.10"]);
 	});
 
+	it("rejects discovery when no usable IPv4 interface is available", async () => {
+		const discovery = new MillMdnsDiscovery(
+			testTimers,
+			() => {
+				throw new Error("Bonjour must not be created without an interface.");
+			},
+			undefined,
+			() => [],
+		);
+
+		await assert.rejects(discovery.scan(), /No usable IPv4 network interfaces are available/);
+	});
+
 	it("continues discovery when one interface cannot be initialized", async () => {
 		const browser = new EventEmitter() as TestBrowser;
 		browser.stop = () => undefined;
@@ -445,6 +458,39 @@ describe("MillMdnsDiscovery", () => {
 		await discovery.stop();
 
 		assert.equal((await result).length, 1);
+	});
+
+	it("rejects discovery and closes every socket when all interfaces report errors", async () => {
+		const reportedErrors: ((error: Error) => void)[] = [];
+		const destroyed: string[] = [];
+		const discovery = new MillMdnsDiscovery(
+			testTimers,
+			(interfaceAddress, onError) => {
+				reportedErrors.push(onError);
+				const browser = new EventEmitter() as TestBrowser;
+				browser.stop = () => undefined;
+				return {
+					find: () => browser,
+					destroy: (callback?: () => void) => {
+						destroyed.push(interfaceAddress);
+						callback?.();
+					},
+				} as never;
+			},
+			undefined,
+			() => [
+				{ name: "eth0", address: "192.0.2.10" },
+				{ name: "wlan0", address: "198.51.100.10" },
+			],
+		);
+
+		const result = discovery.scan(30_000);
+		const rejected = assert.rejects(result, /failed on every available network interface/);
+		reportedErrors[0](new Error("first socket error"));
+		reportedErrors[1](new Error("second socket error"));
+
+		await rejected;
+		assert.deepEqual(destroyed.sort(), ["192.0.2.10", "198.51.100.10"]);
 	});
 
 	it("logs valid and rejected service announcements without exposing interface addresses", async () => {
