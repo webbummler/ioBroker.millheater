@@ -13,6 +13,7 @@ import {
 	MAX_MDNS_CANDIDATES,
 	MAX_MDNS_VERIFICATIONS,
 	MILL_MDNS_DISCOVERY_TIMEOUT_MS,
+	MILL_MDNS_QUERY_INTERVAL_MS,
 	MillMdnsDiscovery,
 	parseMillMdnsService,
 	verifyAndMergeMillDevices,
@@ -271,26 +272,65 @@ describe("MillMdnsDiscovery", () => {
 		);
 
 		const result = discovery.scan();
-		assert.equal(scheduled.length, 1);
+		assert.equal(scheduled.length, 2);
 		assert.equal(scheduled[0].delayMs, MILL_MDNS_DISCOVERY_TIMEOUT_MS);
+		assert.equal(scheduled[1].delayMs, MILL_MDNS_QUERY_INTERVAL_MS);
 
 		browser.emit("up", validService);
 		// Receiving the first device must not shorten the discovery window.
-		assert.equal(scheduled.length, 1);
+		assert.equal(scheduled.length, 2);
 
 		browser.emit("up", {
 			...validService,
 			txt: { ...validService.txt, id: "mill_panel_112233445566" },
 		});
-		assert.equal(scheduled.length, 1);
+		assert.equal(scheduled.length, 2);
 
 		// Only the hard discovery timeout finishes the scan.
 		scheduled[0].callback();
 
 		assert.equal((await result).length, 2);
-		assert.deepEqual(cancelled, [0]);
+		assert.deepEqual(cancelled, [0, 1]);
 		assert.equal(browserStopped, true);
 		assert.equal(socketDestroyed, true);
+	});
+
+	it("repeats the service query until the discovery window ends", async () => {
+		const scheduled: Array<{ callback: () => void; delayMs: number }> = [];
+		const cancelled: number[] = [];
+		const timers: MillDiscoveryTimers<number> = {
+			schedule: (callback, delayMs) => {
+				scheduled.push({ callback, delayMs });
+				return scheduled.length - 1;
+			},
+			cancel: timer => cancelled.push(timer),
+		};
+		const browser = new EventEmitter() as TestBrowser;
+		let queryCount = 0;
+		browser.stop = () => undefined;
+		(browser as TestBrowser & { update(): void }).update = () => queryCount++;
+
+		const discovery = new MillMdnsDiscovery(
+			timers,
+			() =>
+				({
+					find: () => browser,
+					destroy: (callback?: () => void) => callback?.(),
+				}) as never,
+		);
+
+		const result = discovery.scan();
+		assert.equal(scheduled[1].delayMs, MILL_MDNS_QUERY_INTERVAL_MS);
+		assert.equal(queryCount, 0);
+
+		// A missed response to the first multicast query can be recovered by a retry.
+		scheduled[1].callback();
+		assert.equal(queryCount, 1);
+		assert.equal(scheduled[2].delayMs, MILL_MDNS_QUERY_INTERVAL_MS);
+
+		await discovery.stop();
+		await result;
+		assert.deepEqual(cancelled, [0, 2]);
 	});
 
 	it("logs valid and rejected service announcements with identifying details", async () => {
