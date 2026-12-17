@@ -459,9 +459,11 @@ export class MillMdnsDiscovery<TTimer> {
 	public constructor(
 		private readonly timers: MillDiscoveryTimers<TTimer>,
 		private readonly createBonjour: BonjourFactory = (interfaceAddress, onError) =>
-			// bonjour-service forwards these options to multicast-dns, but its ServiceConfig type omits them.
+			// Bind on all local addresses so the socket can receive multicast datagrams.
+			// Keep the selected interface for multicast membership and outgoing queries.
+			// bonjour-service's ServiceConfig type omits these multicast-dns options.
 			new Bonjour(
-				{ interface: interfaceAddress } as unknown as ConstructorParameters<typeof Bonjour>[0],
+				{ bind: "0.0.0.0", interface: interfaceAddress } as unknown as ConstructorParameters<typeof Bonjour>[0],
 				onError,
 			),
 		private readonly debugLog?: (message: string) => void,
