@@ -3758,8 +3758,8 @@ tests.integration(path.join(__dirname, ".."), {
 
 				// An invalid MAC must be rejected just like a missing MAC.
 				reportedMac = "not-a-valid-mac";
-				const invalidRequestCount = mock.countRequests("GET", "/status");
-				await waitForPollingRequests(mock, "/status", 4, 2, invalidRequestCount);
+				const invalidRequestIndex = mock.requests.length;
+				await waitForPollingRequests(mock, "/status", 4, 2, invalidRequestIndex);
 
 				// Wait for the next status poll to ensure the invalid response was processed.
 
@@ -4023,8 +4023,8 @@ tests.integration(path.join(__dirname, ".."), {
 				this.timeout(70000);
 				const harness = getTestHarness(getHarness);
 				const controlStatusCount = mock.countRequests("GET", "/control-status");
-				const oilPowerCount = mock.countRequests("GET", "/oil-heater-power");
-				const operationModeWrite = mock.waitForRequest("POST", "/operation-mode", mock.requests.length);
+				const requestIndex = mock.requests.length;
+				const operationModeWrite = mock.waitForRequest("POST", "/operation-mode", requestIndex);
 
 				await harness.states.setStateAsync(deviceState(MAC_A, "control-status.operation_mode"), {
 					val: "Control individually",
@@ -4043,9 +4043,9 @@ tests.integration(path.join(__dirname, ".."), {
 					"/control-status",
 					4,
 					1,
-					controlStatusCount,
+					requestIndex,
 				);
-				const [firstOilPower] = await waitForPollingRequests(mock, "/oil-heater-power", 4, 1, oilPowerCount);
+				const [firstOilPower] = await waitForPollingRequests(mock, "/oil-heater-power", 4, 1, requestIndex);
 				const firstOilPowerIndex = mock.requests.indexOf(firstOilPower);
 				await waitForPollingRequests(mock, "/oil-heater-power", 4, 1, firstOilPowerIndex + 1);
 
@@ -4115,10 +4115,10 @@ tests.integration(path.join(__dirname, ".."), {
 				this.timeout(75000);
 				const harness = getTestHarness(getHarness);
 
-				let statusCount = mock.countRequests("GET", "/status");
+				let statusRequestIndex = mock.requests.length;
 				reportedMac = MAC_B;
 				reportedOperationKey = "device-b";
-				await waitForPollingRequests(mock, "/status", 4, 1, statusCount);
+				await waitForPollingRequests(mock, "/status", 7, 1, statusRequestIndex);
 				await waitForState(
 					harness,
 					deviceState(MAC_B, "status.operation_key"),
@@ -4168,10 +4168,10 @@ tests.integration(path.join(__dirname, ".."), {
 					state => state.ack === true && state.val === 24,
 				);
 
-				statusCount = mock.countRequests("GET", "/status");
+				statusRequestIndex = mock.requests.length;
 				reportedMac = MAC_A;
 				reportedOperationKey = "returned-device-a";
-				await waitForPollingRequests(mock, "/status", 4, 1, statusCount);
+				await waitForPollingRequests(mock, "/status", 7, 1, statusRequestIndex);
 				await waitForState(
 					harness,
 					deviceState(MAC_A, "status.operation_key"),
@@ -4303,9 +4303,9 @@ tests.integration(path.join(__dirname, ".."), {
 			it("disables the changing device without taking the existing MAC owner offline", async function (this: Mocha.Context) {
 				this.timeout(30000);
 				const harness = getTestHarness(getHarness);
-				const statusCountA = mockA.countRequests("GET", "/status");
+				const statusRequestIndexA = mockA.requests.length;
 				reportedMacA = MAC_B;
-				await waitForPollingRequests(mockA, "/status", 4, 1, statusCountA);
+				await waitForPollingRequests(mockA, "/status", 7, 1, statusRequestIndexA);
 
 				await waitForState(harness, deviceState(MAC_A, "info.unreachable"), state => state.val === true);
 				await waitForState(harness, deviceState(MAC_B, "info.unreachable"), state => state.val === false);
