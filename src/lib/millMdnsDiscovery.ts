@@ -218,7 +218,6 @@ export function parseMillMdnsService(value: unknown): DiscoveredMillDevice | und
 	};
 }
 
-
 /**
  * Formats the relevant fields of an untrusted DNS-SD record for debug logging.
  *
@@ -238,14 +237,14 @@ function getMillMdnsServiceLogDetails(value: unknown): string {
 		: [];
 
 	return [
-		"name=" + JSON.stringify(typeof service.name === "string" ? service.name.slice(0, 80) : undefined),
-		"host=" + JSON.stringify(typeof service.host === "string" ? service.host.slice(0, 128) : undefined),
-		"type=" + JSON.stringify(typeof service.type === "string" ? service.type : undefined),
-		"protocol=" + JSON.stringify(typeof service.protocol === "string" ? service.protocol : undefined),
-		"port=" + JSON.stringify(typeof service.port === "number" ? service.port : undefined),
-		"addresses=" + JSON.stringify(addresses),
-		"txt.id=" + JSON.stringify(typeof txt?.id === "string" ? txt.id.slice(0, 128) : undefined),
-		"txt.name=" + JSON.stringify(typeof txt?.name === "string" ? txt.name.slice(0, 80) : undefined),
+		`name=${JSON.stringify(typeof service.name === "string" ? service.name.slice(0, 80) : undefined)}` ,
+		`host=${JSON.stringify(typeof service.host === "string" ? service.host.slice(0, 128) : undefined)}`,
+		`type=${JSON.stringify(typeof service.type === "string" ? service.type : undefined)}`,
+		`protocol=${JSON.stringify(typeof service.protocol === "string" ? service.protocol : undefined)}`,
+		`port=${JSON.stringify(typeof service.port === "number" ? service.port : undefined)}`,
+		`addresses=${JSON.stringify(addresses)}`,
+		`txt.id=${JSON.stringify(typeof txt?.id === "string" ? txt.id.slice(0, 128) : undefined)}`,
+		`txt.name=${JSON.stringify(typeof txt?.name === "string" ? txt.name.slice(0, 80) : undefined)}`,
 	].join(", ");
 }
 
@@ -312,6 +311,7 @@ export class MillMdnsDiscovery<TTimer> {
 	/**
 	 * @param timers - Timer functions supplied by the owning adapter or by tests.
 	 * @param createBonjour - Factory used to create the DNS-SD client; injectable for tests.
+	 * @param debugLog - Optional callback for detailed DNS-SD diagnostics.
 	 */
 	public constructor(
 		private readonly timers: MillDiscoveryTimers<TTimer>,
@@ -347,14 +347,14 @@ export class MillMdnsDiscovery<TTimer> {
 			return Promise.reject(new Error("The mDNS discovery timeout must be between 1 and 30000 ms."));
 		}
 
-		this.writeDebugLog("mDNS discovery: starting _mill._tcp.local scan (window " + timeoutMs + " ms).");
+		this.writeDebugLog(`mDNS discovery: starting _mill._tcp.local scan (window ${timeoutMs} ms).`);
 		return new Promise((resolve, reject) => {
 			this.resolveResult = resolve;
 			this.rejectResult = reject;
 
 			try {
 				const instance = this.createBonjour(error => {
-					this.writeDebugLog("mDNS discovery: Bonjour reported an error: " + error.message + ".");
+					this.writeDebugLog(`mDNS discovery: Bonjour reported an error: ${error.message}.`);
 					// Queue the callback so this.bonjour has been assigned before cleanup starts.
 					queueMicrotask(() => this.finish(error));
 				});
@@ -369,14 +369,14 @@ export class MillMdnsDiscovery<TTimer> {
 					const candidate = parseMillMdnsService(service);
 					if (!candidate) {
 						const reason = getMillMdnsServiceRejectionReason(service);
-						this.writeDebugLog("mDNS discovery: ignored " + event + " event (" + reason + "); " + details + ".");
+						this.writeDebugLog(`mDNS discovery: ignored ${event} event (${reason}); ${details}.`);
 						return;
 					}
 
 					const isNewCandidate = !this.found.has(candidate.macAddress);
 					if (isNewCandidate && this.found.size >= MAX_MDNS_CANDIDATES) {
 						this.writeDebugLog(
-							"mDNS discovery: ignored " + event + " event because the candidate limit was reached; " + details + ".",
+							`mDNS discovery: ignored ${event} event because the candidate limit was reached; ${details}.`,
 						);
 						return;
 					}
@@ -385,10 +385,7 @@ export class MillMdnsDiscovery<TTimer> {
 					// announce their services later than the first responding heater.
 					this.found.set(candidate.macAddress, candidate);
 					this.writeDebugLog(
-						"mDNS discovery: " + event + " event " + (isNewCandidate ? "added" : "updated") +
-							" candidate MAC=" + candidate.macAddress + " address=" + candidate.address +
-							" port=" + candidate.port + " name=" + JSON.stringify(candidate.name) +
-							"; " + this.found.size + " unique candidate(s).",
+						`mDNS discovery: ${event} event ${isNewCandidate ? "added" : "updated"} candidate MAC=${candidate.macAddress} address=${candidate.address} port=${candidate.port} name=${JSON.stringify(candidate.name)}; ${this.found.size} unique candidate(s).`,
 					);
 				};
 
@@ -396,7 +393,7 @@ export class MillMdnsDiscovery<TTimer> {
 				browser.on("srv-update", service => collect("srv-update", service));
 				browser.on("txt-update", service => collect("txt-update", service));
 				browser.on("down", service => {
-					this.writeDebugLog("mDNS discovery: down event; " + getMillMdnsServiceLogDetails(service) + ".");
+					this.writeDebugLog(`mDNS discovery: down event; ${getMillMdnsServiceLogDetails(service)}.`);
 				});
 
 				this.timer = this.timers.schedule(() => this.finish(), timeoutMs);
@@ -422,10 +419,8 @@ export class MillMdnsDiscovery<TTimer> {
 			return;
 		}
 		this.finished = true;
-		const errorDetails = error
-			? "; error: " + (error instanceof Error ? error.message : String(error))
-			: "";
-		this.writeDebugLog("mDNS discovery: scan completed with " + this.found.size + " unique candidate(s)" + errorDetails + ".");
+		const errorDetails = error ? `; error: ${toDiscoveryError(error).message}` : "";
+		this.writeDebugLog(`mDNS discovery: scan completed with ${this.found.size} unique candidate(s)${errorDetails}.`);
 
 		if (this.timer !== undefined && this.timer !== null) {
 			this.timers.cancel(this.timer);
