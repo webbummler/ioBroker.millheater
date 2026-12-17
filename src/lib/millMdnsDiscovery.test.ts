@@ -127,6 +127,18 @@ describe("normalizeMillHost", () => {
 });
 
 describe("getConfiguredMillDeviceMacAddresses", () => {
+	it("allows old MAC trees to be rediscovered when the current Admin draft is empty", () => {
+		const result = getConfiguredMillDeviceMacAddresses(
+			[
+				{ id: EXPECTED_MAC, host: "", ownerHost: "192.168.10.2" },
+				{ id: "112233445566", host: "", ownerHost: "" },
+			],
+			[],
+		);
+
+		assert.deepEqual([...result], []);
+	});
+
 	it("skips identities owned by configured devices but allows retired unconfigured trees to be rediscovered", () => {
 		const result = getConfiguredMillDeviceMacAddresses(
 			[
