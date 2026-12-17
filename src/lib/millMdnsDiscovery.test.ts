@@ -549,7 +549,11 @@ describe("MillMdnsDiscovery", () => {
 
 		assert.ok(messages.some(message => message.includes("UDP socket bound on interface")));
 		assert.ok(messages.some(message => message.includes("multicast membership ready on interface")));
-		assert.ok(messages.some(message => message.includes("multicast warning on interface") && message.includes("ENETUNREACH")));
+		assert.ok(
+			messages.some(
+				message => message.includes("multicast warning on interface") && message.includes("ENETUNREACH"),
+			),
+		);
 
 		const summary = messages.find(message => message.includes("UDP diagnostics on interface"));
 		assert.ok(summary);
