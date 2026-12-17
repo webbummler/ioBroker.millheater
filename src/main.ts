@@ -974,13 +974,9 @@ class Millheater extends utils.Adapter {
 				return;
 			}
 
+			// Use the current Admin draft as the source of truth. The adapter's saved
+			// devices may differ while the user is editing an empty or modified table.
 			const configuredHosts = new Set<string>();
-			for (const host of this.configuredDeviceHosts) {
-				configuredHosts.add(normalizeMillHost(host));
-			}
-			for (const device of this.devices) {
-				configuredHosts.add(normalizeMillHost(device.configuredHost));
-			}
 			for (const row of payload.devices) {
 				if (row && typeof row === "object") {
 					const host = (row as Record<string, unknown>).host;
@@ -1057,21 +1053,16 @@ class Millheater extends utils.Adapter {
 	}
 
 	/**
-	 * Returns MAC identities that are already assigned to configured device hosts.
+	 * Returns MAC identities that belong to hosts in the current Admin draft.
 	 *
-	 * Historical trees whose previous host is no longer configured remain available
-	 * for rediscovery and can be reused by the existing device ownership logic.
+	 * Historical trees whose previous host is no longer present in the draft remain
+	 * available for rediscovery and can be reused after their API identity is verified.
 	 *
 	 * @param configuredHosts - Hosts in the saved config and current Admin draft.
 	 * @returns MAC IDs already owned by a configured device.
 	 */
 	private async getKnownDeviceMacAddresses(configuredHosts: Set<string>): Promise<Set<string>> {
 		const knownMacAddresses = new Set<string>();
-		for (const device of this.devices) {
-			if (device.id) {
-				knownMacAddresses.add(device.id.toLowerCase());
-			}
-		}
 
 		try {
 			const deviceIds = await this.getDeviceTreeRows();
