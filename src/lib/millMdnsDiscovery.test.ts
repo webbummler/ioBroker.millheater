@@ -519,6 +519,48 @@ describe("MillMdnsDiscovery", () => {
 		assert.ok(messages.some(message => message.includes("scan completed with 1 unique candidate(s)")));
 	});
 
+	it("reports socket readiness, multicast warnings and received Mill responses", async () => {
+		const mdns = new EventEmitter();
+		const browser = new EventEmitter() as TestBrowser;
+		browser.stop = () => undefined;
+		const messages: string[] = [];
+		const discovery = new MillMdnsDiscovery(
+			testTimers,
+			() =>
+				({
+					server: { mdns },
+					find: () => browser,
+					destroy: (callback?: () => void) => callback?.(),
+				}) as never,
+			message => messages.push(message),
+			getTestInterfaces,
+		);
+
+		const result = discovery.scan(30_000);
+		mdns.emit("ready");
+		mdns.emit("networkInterface");
+		mdns.emit("warning", Object.assign(new Error("multicast setup warning"), { code: "ENETUNREACH" }));
+		mdns.emit("packet", { type: "query", answers: [] });
+		mdns.emit("packet", { type: "response", answers: [{ type: "PTR", name: "_mill._tcp.local." }] });
+		mdns.emit("packet", { type: "response", answers: [{ type: "PTR", name: "_http._tcp.local." }] });
+
+		await discovery.stop();
+		await result;
+
+		assert.ok(messages.some(message => message.includes("UDP socket bound on interface")));
+		assert.ok(messages.some(message => message.includes("multicast membership ready on interface")));
+		assert.ok(messages.some(message => message.includes("multicast warning on interface") && message.includes("ENETUNREACH")));
+
+		const summary = messages.find(message => message.includes("UDP diagnostics on interface"));
+		assert.ok(summary);
+		assert.ok(summary.includes("socket bound=true"));
+		assert.ok(summary.includes("multicast membership ready=true"));
+		assert.ok(summary.includes("received packets=3"));
+		assert.ok(summary.includes("DNS responses=2"));
+		assert.ok(summary.includes("Mill service responses=1"));
+		assert.ok(summary.includes("warnings=1 (ENETUNREACH)"));
+	});
+
 	it("limits candidates to four batches of API verifications", async () => {
 		const browser = new EventEmitter() as TestBrowser;
 		browser.stop = () => undefined;
