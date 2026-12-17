@@ -10,8 +10,6 @@ import {
 	isLocalMillAddress,
 	normalizeMillHost,
 	mergePendingDiscoveryHosts,
-	MAX_MDNS_CANDIDATES,
-	MAX_MDNS_VERIFICATIONS,
 	MILL_MDNS_DISCOVERY_TIMEOUT_MS,
 	MillMdnsDiscovery,
 	parseMillMdnsService,
@@ -254,13 +252,16 @@ describe("MillMdnsDiscovery", () => {
 		const browser = new EventEmitter() as TestBrowser;
 		browser.stop = () => undefined;
 		let destroyed = false;
-		const discovery = new MillMdnsDiscovery(timers, () => ({
-			find: () => browser,
-			destroy: (callback?: () => void) => {
-				destroyed = true;
-				callback?.();
-			},
-		}) as never);
+		const discovery = new MillMdnsDiscovery(
+			timers,
+			() => ({
+				find: () => browser,
+				destroy: (callback?: () => void) => {
+					destroyed = true;
+					callback?.();
+				},
+			}) as never,
+		);
 
 		const result = discovery.scan();
 		assert.equal(scheduled.length, 1);
@@ -279,16 +280,19 @@ describe("MillMdnsDiscovery", () => {
 		let destroyed = false;
 		const browser = new EventEmitter() as TestBrowser;
 		browser.stop = () => undefined;
-		const discovery = new MillMdnsDiscovery(testTimers, onError => {
-			reportError = onError;
-			return {
-				find: () => browser,
-				destroy: (callback?: () => void) => {
-					destroyed = true;
-					callback?.();
-				},
-			} as never;
-		});
+		const discovery = new MillMdnsDiscovery(
+			testTimers,
+			onError => {
+				reportError = onError;
+				return {
+					find: () => browser,
+					destroy: (callback?: () => void) => {
+						destroyed = true;
+						callback?.();
+					},
+				} as never;
+			},
+		);
 
 		const result = discovery.scan(30_000);
 		const rejected = assert.rejects(result, /socket error/);
@@ -307,10 +311,13 @@ describe("MillMdnsDiscovery", () => {
 	it("rejects invalid timeouts and prevents reusing a discovery instance", async () => {
 		const browser = new EventEmitter() as TestBrowser;
 		browser.stop = () => undefined;
-		const discovery = new MillMdnsDiscovery(testTimers, () => ({
-			find: () => browser,
-			destroy: (callback?: () => void) => callback?.(),
-		}) as never);
+		const discovery = new MillMdnsDiscovery(
+			testTimers,
+			() => ({
+				find: () => browser,
+				destroy: (callback?: () => void) => callback?.(),
+			}) as never,
+		);
 
 		await assert.rejects(discovery.scan(0), /timeout must be between/);
 		const result = discovery.scan(30_000);
