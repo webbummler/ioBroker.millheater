@@ -57,10 +57,10 @@ export function normalizeMillHost(host: string): string {
 }
 
 /**
- * Selects MAC-based trees that still belong to a configured device host.
+ * Selects MAC trees that are already represented by the current Admin draft.
  *
- * Retired or otherwise unconfigured trees are deliberately not returned: they
- * can be reused when a previously removed heater is discovered again.
+ * Trees with no ownership metadata are treated conservatively as known while the
+ * draft contains devices. An empty draft allows old trees to be rediscovered and reused.
  *
  * @param trees - Existing MAC-based device trees and their stored host ownership.
  * @param configuredHosts - Hosts in the saved config and current Admin draft.
