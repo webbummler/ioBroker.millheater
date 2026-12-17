@@ -358,6 +358,19 @@ export function getMillDiscoveredHost(candidate: DiscoveredMillDevice): string {
 }
 
 /**
+ * Converts an unknown thrown value into an Error instance.
+ *
+ * @param value - Value thrown by a library or callback.
+ * @returns A useful Error instance.
+ */
+function toDiscoveryError(value: unknown): Error {
+	if (value instanceof Error) {
+		return value;
+	}
+	return new Error(typeof value === "string" ? value : "Unknown Mill discovery error.");
+}
+
+/**
  * Checks the identity of an mDNS candidate against its Mill local API.
  *
  * @param host - Validated IPv4 address, optionally followed by the advertised TCP port.
