@@ -98,6 +98,45 @@ type BonjourBrowser = ReturnType<BonjourInstance["find"]>;
 type BonjourFactory = (interfaceAddress: string, onError: (error: Error) => void) => BonjourInstance;
 type MdnsInterfaceProvider = () => MdnsNetworkInterface[];
 
+/** Minimal DNS packet shape used for safe mDNS diagnostics. */
+interface MulticastDnsPacket {
+	type?: unknown;
+	answers?: unknown;
+	authorities?: unknown;
+	additionals?: unknown;
+}
+
+/** Minimal DNS resource-record shape used for Mill response detection. */
+interface MulticastDnsRecord {
+	name?: unknown;
+	type?: unknown;
+}
+
+/** Internal multicast-dns event surface exposed by bonjour-service at runtime. */
+interface MulticastDnsEmitter {
+	on(event: "warning", listener: (error: Error) => void): this;
+	on(event: "ready" | "networkInterface", listener: () => void): this;
+	on(event: "packet", listener: (packet: unknown) => void): this;
+}
+
+/** Runtime shape of bonjour-service's private server wrapper. */
+interface BonjourInstanceInternals {
+	server?: {
+		mdns?: MulticastDnsEmitter;
+	};
+}
+
+/** Aggregate socket diagnostics for one network interface. */
+interface MdnsInterfaceDiagnostics {
+	socketBound: boolean;
+	multicastMembershipReady: boolean;
+	receivedPackets: number;
+	receivedResponses: number;
+	millServiceResponses: number;
+	warningCount: number;
+	warningCodes: Set<string>;
+}
+
 /** A usable IPv4 address assigned to a network interface. */
 export interface MdnsNetworkInterface {
 	/** Operating-system interface name, used for diagnostics only. */
@@ -318,6 +357,42 @@ function getMillMdnsServiceLogDetails(value: unknown): string {
  * @param value - Raw Bonjour service announcement.
  * @returns A stable reason suitable for debug logging.
  */
+/**
+ * Checks whether a decoded DNS packet contains the Mill service PTR record.
+ *
+ * @param value - Decoded DNS packet received by multicast-dns.
+ * @returns Whether the packet advertises the Mill DNS-SD service type.
+ */
+function isMillMdnsResponse(value: unknown): boolean {
+	if (!value || typeof value !== "object") {
+		return false;
+	}
+
+	const packet = value as MulticastDnsPacket;
+	if (packet.type !== "response") {
+		return false;
+	}
+
+	const records = [
+		...(Array.isArray(packet.answers) ? packet.answers : []),
+		...(Array.isArray(packet.authorities) ? packet.authorities : []),
+		...(Array.isArray(packet.additionals) ? packet.additionals : []),
+	];
+
+	return records.some(record => {
+		if (!record || typeof record !== "object") {
+			return false;
+		}
+
+		const dnsRecord = record as MulticastDnsRecord;
+		return (
+			dnsRecord.type === "PTR" &&
+			typeof dnsRecord.name === "string" &&
+			dnsRecord.name.replace(/\\.$/, "").toLowerCase() === "_mill._tcp.local"
+		);
+	});
+}
+
 function getMillMdnsServiceRejectionReason(value: unknown): string {
 	if (!value || typeof value !== "object") {
 		return "service record is not an object";
@@ -366,6 +441,7 @@ export class MillMdnsDiscovery<TTimer> {
 	private readonly found = new Map<string, DiscoveredMillDevice>();
 	private readonly resources: { interfaceName: string; instance: BonjourInstance; browser: BonjourBrowser }[] = [];
 	private readonly failedInterfaces = new Set<string>();
+	private readonly interfaceDiagnostics = new Map<string, MdnsInterfaceDiagnostics>();
 	private timer: TTimer | null | undefined;
 	private resolveResult: ((devices: DiscoveredMillDevice[]) => void) | undefined;
 	private rejectResult: ((error: Error) => void) | undefined;
@@ -406,6 +482,82 @@ export class MillMdnsDiscovery<TTimer> {
 	}
 
 	/**
+	 * Attaches diagnostics to the underlying multicast-dns emitter.
+	 *
+	 * Listeners are registered before the browser starts so the initial response
+	 * cannot arrive before packet diagnostics are active.
+	 *
+	 * @param instance - Bonjour instance created for this interface.
+	 * @param interfaceName - Interface name used only for diagnostics.
+	 */
+	private attachSocketDiagnostics(instance: BonjourInstance, interfaceName: string): void {
+		const diagnostics: MdnsInterfaceDiagnostics = {
+			socketBound: false,
+			multicastMembershipReady: false,
+			receivedPackets: 0,
+			receivedResponses: 0,
+			millServiceResponses: 0,
+			warningCount: 0,
+			warningCodes: new Set<string>(),
+		};
+		this.interfaceDiagnostics.set(interfaceName, diagnostics);
+
+		// bonjour-service keeps the multicast-dns emitter on its private server object.
+		const mdns = (instance as unknown as BonjourInstanceInternals).server?.mdns;
+		if (!mdns || typeof mdns.on !== "function") {
+			this.writeDebugLog(
+				`mDNS discovery: socket diagnostics unavailable on interface "${interfaceName}" (multicast-dns handle not found).`,
+			);
+			return;
+		}
+
+		mdns.on("ready", () => {
+			diagnostics.socketBound = true;
+			this.writeDebugLog(`mDNS discovery: UDP socket bound on interface "${interfaceName}".`);
+		});
+
+		mdns.on("networkInterface", () => {
+			diagnostics.multicastMembershipReady = true;
+			this.writeDebugLog(`mDNS discovery: multicast membership ready on interface "${interfaceName}".`);
+		});
+
+		mdns.on("warning", error => {
+			diagnostics.warningCount++;
+			const errorCode = getDiscoveryErrorCode(error);
+			diagnostics.warningCodes.add(errorCode);
+			this.writeDebugLog(
+				`mDNS discovery: multicast warning on interface "${interfaceName}" (${errorCode}).`,
+			);
+		});
+
+		mdns.on("packet", packet => {
+			diagnostics.receivedPackets++;
+			if (packet && typeof packet === "object" && (packet as MulticastDnsPacket).type === "response") {
+				diagnostics.receivedResponses++;
+				if (isMillMdnsResponse(packet)) {
+					diagnostics.millServiceResponses++;
+				}
+			}
+		});
+	}
+
+	/** Writes one address-free summary of the underlying UDP socket diagnostics. */
+	private logSocketDiagnostics(): void {
+		for (const [interfaceName, diagnostics] of this.interfaceDiagnostics) {
+			const warningCodes = [...diagnostics.warningCodes].sort().join(", ") || "none";
+			this.writeDebugLog(
+				`mDNS discovery: UDP diagnostics on interface "${interfaceName}": ` +
+					`socket bound=${diagnostics.socketBound}, ` +
+					`multicast membership ready=${diagnostics.multicastMembershipReady}, ` +
+					`received packets=${diagnostics.receivedPackets}, ` +
+					`DNS responses=${diagnostics.receivedResponses}, ` +
+					`Mill service responses=${diagnostics.millServiceResponses}, ` +
+					`warnings=${diagnostics.warningCount} (${warningCodes}).`,
+			);
+		}
+	}
+
+	/**
 	 * Starts one Bonjour browser bound to the supplied network interface.
 	 *
 	 * A failed interface does not prevent discovery from continuing on the others.
@@ -421,6 +573,7 @@ export class MillMdnsDiscovery<TTimer> {
 				queueMicrotask(() => this.handleInterfaceError(networkInterface.name, error));
 			});
 
+			this.attachSocketDiagnostics(instance, networkInterface.name);
 			const browser = instance.find({ type: "mill", protocol: "tcp" });
 			this.resources.push({ interfaceName: networkInterface.name, instance, browser });
 			this.writeDebugLog(`mDNS discovery: browser started on interface "${networkInterface.name}".`);
@@ -561,6 +714,7 @@ export class MillMdnsDiscovery<TTimer> {
 			return;
 		}
 		this.finished = true;
+		this.logSocketDiagnostics();
 		const errorDetails = error ? `; error: ${getDiscoveryErrorCode(error)}` : "";
 		this.writeDebugLog(
 			`mDNS discovery: scan completed with ${this.found.size} unique candidate(s)${errorDetails}.`,
