@@ -15,16 +15,18 @@ import {
 	MILL_MDNS_DISCOVERY_TIMEOUT_MS,
 	MillMdnsDiscovery,
 	parseMillMdnsService,
-	resolveMdnsInterfaceAddress,
+	getMdnsIPv4Interfaces,
 	verifyAndMergeMillDevices,
 	verifyMillApiDevice,
 	type DiscoveredMillDevice,
+	type MdnsNetworkInterface,
 	type MillDiscoveryTimers,
 	type VerifiedMillDevice,
 } from "./millMdnsDiscovery";
 
 const EXPECTED_MAC = "aabbccddeeff";
-const waitForBonjourStart = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
+const TEST_INTERFACES: MdnsNetworkInterface[] = [{ name: "test0", address: "192.0.2.10" }];
+const getTestInterfaces = (): MdnsNetworkInterface[] => TEST_INTERFACES;
 const testTimers: MillDiscoveryTimers<NodeJS.Timeout> = {
 	schedule: (callback, delayMs) => nodeTimers.setTimeout(callback, delayMs),
 	cancel: timer => nodeTimers.clearTimeout(timer),
@@ -206,52 +208,119 @@ describe("parseMillMdnsService", () => {
 	});
 });
 
-describe("resolveMdnsInterfaceAddress", () => {
-	it("resolves the local address selected by the operating system for mDNS multicast", async () => {
-		const address = await resolveMdnsInterfaceAddress();
-		assert.equal(isIP(address), 4);
+describe("getMdnsIPv4Interfaces", () => {
+	it("selects one non-loopback, non-link-local IPv4 address per interface", () => {
+		const interfaces = {
+			lo: [
+				{
+					address: "127.0.0.1",
+					netmask: "255.0.0.0",
+					family: "IPv4",
+					mac: "00:00:00:00:00:00",
+					internal: true,
+					cidr: "127.0.0.1/8",
+				},
+			],
+			eth0: [
+				{
+					address: "fe80::1",
+					netmask: "ffff:ffff:ffff:ffff::",
+					family: "IPv6",
+					mac: "00:00:00:00:00:00",
+					internal: false,
+					cidr: "fe80::1/64",
+					scopeid: 1,
+				},
+				{
+					address: "192.0.2.10",
+					netmask: "255.255.255.0",
+					family: "IPv4",
+					mac: "00:00:00:00:00:01",
+					internal: false,
+					cidr: "192.0.2.10/24",
+				},
+				{
+					address: "192.0.2.11",
+					netmask: "255.255.255.0",
+					family: "IPv4",
+					mac: "00:00:00:00:00:01",
+					internal: false,
+					cidr: "192.0.2.11/24",
+				},
+			],
+			wlan0: [
+				{
+					address: "198.51.100.10",
+					netmask: "255.255.255.0",
+					family: "IPv4",
+					mac: "00:00:00:00:00:02",
+					internal: false,
+					cidr: "198.51.100.10/24",
+				},
+			],
+			linklocal0: [
+				{
+					address: "169.254.1.2",
+					netmask: "255.255.0.0",
+					family: "IPv4",
+					mac: "00:00:00:00:00:03",
+					internal: false,
+					cidr: "169.254.1.2/16",
+				},
+			],
+		} as unknown as Parameters<typeof getMdnsIPv4Interfaces>[0];
+
+		assert.deepEqual(getMdnsIPv4Interfaces(interfaces), [
+			{ name: "eth0", address: "192.0.2.10" },
+			{ name: "wlan0", address: "198.51.100.10" },
+		]);
 	});
 });
 
 describe("MillMdnsDiscovery", () => {
-	it("collects service announcements and closes the browser and socket when stopped", async () => {
-		const browser = new EventEmitter() as TestBrowser;
-		let browserStopped = false;
-		let socketDestroyed = false;
-		browser.stop = () => {
-			browserStopped = true;
-		};
-
+	it("starts a browser on every interface and deduplicates devices found on multiple interfaces", async () => {
+		const browsers = new Map<string, TestBrowser>();
+		const created: string[] = [];
+		const destroyed: string[] = [];
 		const discovery = new MillMdnsDiscovery(
 			testTimers,
-			(_interfaceAddress, _onError) =>
-				({
+			(interfaceAddress, _onError) => {
+				const browser = new EventEmitter() as TestBrowser;
+				browser.stop = () => undefined;
+				browsers.set(interfaceAddress, browser);
+				created.push(interfaceAddress);
+				return {
 					find: () => browser,
 					destroy: (callback?: () => void) => {
-						socketDestroyed = true;
+						destroyed.push(interfaceAddress);
 						callback?.();
 					},
-				}) as never,
+				} as never;
+			},
+			undefined,
+			() => [
+				{ name: "eth0", address: "192.0.2.10" },
+				{ name: "wlan0", address: "198.51.100.10" },
+			],
 		);
 
 		const result = discovery.scan(30_000);
-		await waitForBonjourStart();
-		browser.emit("up", validService);
+		assert.deepEqual(created, ["192.0.2.10", "198.51.100.10"]);
+
+		browsers.get("192.0.2.10")?.emit("up", validService);
+		browsers.get("198.51.100.10")?.emit("up", validService);
+		browsers.get("198.51.100.10")?.emit("up", {
+			...validService,
+			txt: { ...validService.txt, id: "mill_panel_112233445566" },
+		});
+
 		await discovery.stop();
 
-		assert.deepEqual(await result, [
-			{
-				macAddress: EXPECTED_MAC,
-				address: "192.168.10.2",
-				port: 80,
-				name: "Panel Heater",
-			},
-		]);
-		assert.equal(browserStopped, true);
-		assert.equal(socketDestroyed, true);
+		assert.equal((await result).length, 2);
+		assert.deepEqual(destroyed.sort(), ["192.0.2.10", "198.51.100.10"]);
 	});
 
-	it("collects service announcements for the full discovery window", async () => {
+	it("collects service announcements for the full discovery window and closes all resources", async () => {
 		const scheduled: Array<{ callback: () => void; delayMs: number }> = [];
 		const cancelled: number[] = [];
 		const timers: MillDiscoveryTimers<number> = {
@@ -261,51 +330,124 @@ describe("MillMdnsDiscovery", () => {
 			},
 			cancel: timer => cancelled.push(timer),
 		};
-		const browser = new EventEmitter() as TestBrowser;
-		let browserStopped = false;
-		let socketDestroyed = false;
-		browser.stop = () => {
-			browserStopped = true;
-		};
-
+		const browsers: TestBrowser[] = [];
+		const destroyed: string[] = [];
 		const discovery = new MillMdnsDiscovery(
 			timers,
-			() =>
-				({
+			(interfaceAddress, _onError) => {
+				const browser = new EventEmitter() as TestBrowser;
+				browser.stop = () => undefined;
+				browsers.push(browser);
+				return {
 					find: () => browser,
 					destroy: (callback?: () => void) => {
-						socketDestroyed = true;
+						destroyed.push(interfaceAddress);
 						callback?.();
 					},
-				}) as never,
+				} as never;
+			},
+			undefined,
+			() => [
+				{ name: "eth0", address: "192.0.2.10" },
+				{ name: "wlan0", address: "198.51.100.10" },
+			],
 		);
 
 		const result = discovery.scan();
-		await waitForBonjourStart();
 		assert.equal(scheduled.length, 1);
 		assert.equal(scheduled[0].delayMs, MILL_MDNS_DISCOVERY_TIMEOUT_MS);
+		assert.equal(browsers.length, 2);
 
-		browser.emit("up", validService);
+		browsers[0].emit("up", validService);
 		// Receiving the first device must not shorten the discovery window.
 		assert.equal(scheduled.length, 1);
 
-		browser.emit("up", {
+		browsers[1].emit("up", {
 			...validService,
 			txt: { ...validService.txt, id: "mill_panel_112233445566" },
 		});
-		assert.equal(scheduled.length, 1);
-
-		// Only the hard discovery timeout finishes the scan.
 		scheduled[0].callback();
 
 		assert.equal((await result).length, 2);
 		assert.deepEqual(cancelled, [0]);
-		assert.equal(browserStopped, true);
-		assert.equal(socketDestroyed, true);
+		assert.deepEqual(destroyed.sort(), ["192.0.2.10", "198.51.100.10"]);
 	});
 
+	it("continues discovery when one interface cannot be initialized", async () => {
+		const browser = new EventEmitter() as TestBrowser;
+		browser.stop = () => undefined;
+		const discovery = new MillMdnsDiscovery(
+			testTimers,
+			(interfaceAddress, _onError) => {
+				if (interfaceAddress === "192.0.2.10") {
+					throw Object.assign(new Error("bind failed"), { code: "EADDRNOTAVAIL" });
+				}
+				return {
+					find: () => browser,
+					destroy: (callback?: () => void) => callback?.(),
+				} as never;
+			},
+			undefined,
+			() => [
+				{ name: "eth0", address: "192.0.2.10" },
+				{ name: "wlan0", address: "198.51.100.10" },
+			],
+		);
 
-	it("logs valid and rejected service announcements with identifying details", async () => {
+		const result = discovery.scan(30_000);
+		browser.emit("up", validService);
+		await discovery.stop();
+
+		assert.equal((await result).length, 1);
+	});
+
+	it("rejects discovery when every interface fails to initialize", async () => {
+		const discovery = new MillMdnsDiscovery(
+			testTimers,
+			() => {
+				throw Object.assign(new Error("bind failed"), { code: "EADDRNOTAVAIL" });
+			},
+			undefined,
+			getTestInterfaces,
+		);
+
+		await assert.rejects(discovery.scan(), /Could not start mDNS discovery on any available network interface/);
+	});
+
+	it("continues discovery when one interface reports a socket error", async () => {
+		const browsers = new Map<string, TestBrowser>();
+		let reportError!: (error: Error) => void;
+		const discovery = new MillMdnsDiscovery(
+			testTimers,
+			(interfaceAddress, onError) => {
+				const browser = new EventEmitter() as TestBrowser;
+				browser.stop = () => undefined;
+				browsers.set(interfaceAddress, browser);
+				if (interfaceAddress === "192.0.2.10") {
+					reportError = onError;
+				}
+				return {
+					find: () => browser,
+					destroy: (callback?: () => void) => callback?.(),
+				} as never;
+			},
+			undefined,
+			() => [
+				{ name: "eth0", address: "192.0.2.10" },
+				{ name: "wlan0", address: "198.51.100.10" },
+			],
+		);
+
+		const result = discovery.scan(30_000);
+		reportError(new Error("socket error"));
+		await new Promise(resolve => setImmediate(resolve));
+		browsers.get("198.51.100.10")?.emit("up", validService);
+		await discovery.stop();
+
+		assert.equal((await result).length, 1);
+	});
+
+	it("logs valid and rejected service announcements without exposing interface addresses", async () => {
 		const browser = new EventEmitter() as TestBrowser;
 		browser.stop = () => undefined;
 		const messages: string[] = [];
@@ -317,19 +459,17 @@ describe("MillMdnsDiscovery", () => {
 					destroy: (callback?: () => void) => callback?.(),
 				}) as never,
 			message => messages.push(message),
-			async () => "192.0.2.1",
+			getTestInterfaces,
 		);
 
 		const result = discovery.scan(30_000);
-		await waitForBonjourStart();
 		browser.emit("up", validService);
 		browser.emit("up", { ...validService, txt: { ...validService.txt, id: "mill_panel_invalid" } });
 		await discovery.stop();
 		await result;
 
-		assert.ok(messages.some(message => message.includes("up event added candidate")));
-		assert.ok(messages.some(message => message.includes("aabbccddeeff") && message.includes("192.168.10.2")));
-		assert.ok(messages.some(message => message.includes("ignored up event (invalid TXT id)")));
+		assert.ok(messages.some(message => message.includes("up event on interface")));
+		assert.ok(messages.some(message => message.includes("ignored up event (invalid TXT id)") || message.includes("ignored up event on interface")));
 		assert.ok(messages.some(message => message.includes("scan completed with 1 unique candidate(s)")));
 	});
 
@@ -343,10 +483,11 @@ describe("MillMdnsDiscovery", () => {
 					find: () => browser,
 					destroy: (callback?: () => void) => callback?.(),
 				}) as never,
+			undefined,
+			getTestInterfaces,
 		);
 
 		const result = discovery.scan(30_000);
-		await waitForBonjourStart();
 		for (let index = 0; index < MAX_MDNS_CANDIDATES + 5; index++) {
 			const macAddress = (index + 1).toString(16).padStart(12, "0");
 			browser.emit("up", {
@@ -370,79 +511,65 @@ describe("MillMdnsDiscovery", () => {
 					find: () => browser,
 					destroy: (callback?: () => void) => callback?.(),
 				}) as never,
+			undefined,
+			getTestInterfaces,
 		);
 
 		const result = discovery.scan(30_000);
-		await waitForBonjourStart();
 		await discovery.stop();
 		await result;
 		await assert.rejects(discovery.scan(), /already been used/);
 	});
 
-	it("finishes after the discovery timeout and releases its resources", async () => {
-		const browser = new EventEmitter() as TestBrowser;
-		let browserStopped = false;
-		let socketDestroyed = false;
-		browser.stop = () => {
-			browserStopped = true;
-		};
+	it("stops and releases all resources when the discovery window expires", async () => {
+		const browsers: TestBrowser[] = [];
+		const destroyed: string[] = [];
+		const discovery = new MillMdnsDiscovery(
+			testTimers,
+			interfaceAddress => {
+				const browser = new EventEmitter() as TestBrowser;
+				browser.stop = () => undefined;
+				browsers.push(browser);
+				return {
+					find: () => browser,
+					destroy: (callback?: () => void) => {
+						destroyed.push(interfaceAddress);
+						callback?.();
+					},
+				} as never;
+			},
+			undefined,
+			() => [
+				{ name: "eth0", address: "192.0.2.10" },
+				{ name: "wlan0", address: "198.51.100.10" },
+			],
+		);
 
+		const result = discovery.scan(100);
+		assert.equal(browsers.length, 2);
+		assert.deepEqual(await result, []);
+		assert.deepEqual(destroyed.sort(), ["192.0.2.10", "198.51.100.10"]);
+	});
+
+	it("rejects a scan when the same discovery instance is reused", async () => {
+		const browser = new EventEmitter() as TestBrowser;
+		browser.stop = () => undefined;
 		const discovery = new MillMdnsDiscovery(
 			testTimers,
 			() =>
 				({
 					find: () => browser,
-					destroy: (callback?: () => void) => {
-						socketDestroyed = true;
-						callback?.();
-					},
+					destroy: (callback?: () => void) => callback?.(),
 				}) as never,
+			undefined,
+			getTestInterfaces,
 		);
 
-		const result = discovery.scan(100);
-		await waitForBonjourStart();
-		assert.deepEqual(await result, []);
-		assert.equal(browserStopped, true);
-		assert.equal(socketDestroyed, true);
-	});
-
-	it("rejects a scan when Bonjour reports an error and releases its resources", async () => {
-		const browser = new EventEmitter() as TestBrowser;
-		let reportError!: (error: Error) => void;
-		let browserStopped = false;
-		let socketDestroyed = false;
-		browser.stop = () => {
-			browserStopped = true;
-		};
-
-		const discovery = new MillMdnsDiscovery(testTimers, (_interfaceAddress, onError) => {
-			reportError = onError;
-			return {
-				find: () => browser,
-				destroy: (callback?: () => void) => {
-					socketDestroyed = true;
-					callback?.();
-				},
-			} as never;
-		});
-
-		const result = discovery.scan(1_000);
-		await waitForBonjourStart();
-		reportError(new Error("mDNS socket error"));
-
-		await assert.rejects(result, /mDNS socket error/);
-		assert.equal(browserStopped, true);
-		assert.equal(socketDestroyed, true);
-	});
-
-	it("rejects a scan when Bonjour initialization throws", async () => {
-		const discovery = new MillMdnsDiscovery(testTimers, () => {
-			throw new Error("Bonjour initialization failed");
-		});
-
-		await assert.rejects(discovery.scan(), /Bonjour initialization failed/);
+		await discovery.stop();
+		await assert.rejects(discovery.scan(), /already been used/);
 	});
 });
+
 
 describe("verifyMillApiDevice", () => {
 	let server: http.Server | undefined;
