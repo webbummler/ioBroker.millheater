@@ -784,19 +784,13 @@ class Millheater extends utils.Adapter {
 			}
 			// Persist the accepted ownership before registering the device.
 			if (existingTree) {
-				const existingNative = existingTree.native;
-
-				this.log.debug(`MAC change: updating ownership metadata for existing tree ${normalizedDeviceId}.`);
-				await this.setObject(normalizedDeviceId, {
-					...existingTree,
+				await this.extendObject(normalizedDeviceId, {
 					native: {
-						...existingNative,
 						host: device.configuredHost,
 						ownerHost: normalizedOwnerHost,
 						retiredAt: 0,
 					},
 				});
-				this.log.debug(`MAC change: ownership metadata updated for existing tree ${normalizedDeviceId}.`);
 			}
 			// Keep the old tree and its values, mark it offline and remove its write routing.
 			if (normalizedPreviousDeviceId && normalizedPreviousDeviceId !== normalizedDeviceId) {
@@ -808,28 +802,15 @@ class Millheater extends utils.Adapter {
 
 				this.log.debug(`MAC change: setDeviceUnreachable completed for ${normalizedPreviousDeviceId}.`);
 
-				this.log.debug(`MAC change: reading previous device tree ${normalizedPreviousDeviceId}.`);
-				const previousDeviceObject = await this.getObjectAsync(normalizedPreviousDeviceId);
-				this.log.debug(`MAC change: previous device tree read completed for ${normalizedPreviousDeviceId}.`);
-				if (!previousDeviceObject || previousDeviceObject.type !== "device") {
-					throw new Error(
-						`Previous device object ${normalizedPreviousDeviceId} is missing or is not a device during MAC change.`,
-					);
-				}
-
-				const previousNative = previousDeviceObject.native;
-
 				this.log.debug(`MAC change: retiring previous device tree ${normalizedPreviousDeviceId}.`);
-				await this.setObject(normalizedPreviousDeviceId, {
-					...previousDeviceObject,
+				await this.extendObject(normalizedPreviousDeviceId, {
 					native: {
-						...previousNative,
 						host: "",
 						ownerHost: normalizedOwnerHost,
 						retiredAt: Date.now(),
 					},
 				});
-				this.log.debug(`MAC change: previous device tree retired ${normalizedPreviousDeviceId}.`);
+				this.log.debug(`MAC change: extendObject completed for ${normalizedPreviousDeviceId}.`);
 
 				if (this.devicesById.get(normalizedPreviousDeviceId) === device) {
 					this.devicesById.delete(normalizedPreviousDeviceId);
