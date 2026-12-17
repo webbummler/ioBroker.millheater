@@ -5,7 +5,7 @@
  * for configuration, its local /status endpoint must confirm the advertised MAC.
  */
 
-import * as dgram from "node:dgram";
+import * as os from "node:os";
 import * as http from "node:http";
 import { isIP } from "node:net";
 import { StringDecoder } from "node:string_decoder";
@@ -96,47 +96,62 @@ export function getConfiguredMillDeviceMacAddresses(
 type BonjourInstance = InstanceType<typeof Bonjour>;
 type BonjourBrowser = ReturnType<BonjourInstance["find"]>;
 type BonjourFactory = (interfaceAddress: string, onError: (error: Error) => void) => BonjourInstance;
-type MdnsInterfaceResolver = () => Promise<string>;
+type MdnsInterfaceProvider = () => MdnsNetworkInterface[];
+
+/** A usable IPv4 address assigned to a network interface. */
+export interface MdnsNetworkInterface {
+	/** Operating-system interface name, used for diagnostics only. */
+	name: string;
+	/** Local IPv4 address passed to multicast-dns. */
+	address: string;
+}
 
 /**
- * Resolves the local IPv4 address selected by the operating system for mDNS multicast.
+ * Returns one usable IPv4 address for each non-loopback network interface.
  *
- * A UDP connect does not send a packet; it asks the kernel to select the route and
- * exposes the selected local address. multicast-dns expects this address, not an
- * interface name such as eth0.
+ * mDNS is link-local, so each interface needs its own socket and multicast
+ * membership. Link-local IPv4 addresses are excluded, matching the approach
+ * used by openHAB and node-dns-sd.
  *
- * @returns The local IPv4 address selected for the mDNS multicast route.
+ * @param interfaces - Network interfaces returned by node:os.
+ * @returns One eligible IPv4 address per network interface.
  */
-export function resolveMdnsInterfaceAddress(): Promise<string> {
-	const socket = dgram.createSocket("udp4");
-	return new Promise((resolve, reject) => {
-		let settled = false;
-		const finish = (error?: Error, address?: string): void => {
-			if (settled) {
-				return;
-			}
-			settled = true;
-			socket.removeAllListeners("error");
-			try {
-				socket.close();
-			} catch {
-				// The socket may already have been closed after an error.
-			}
-			if (error) {
-				reject(error);
-			} else if (address) {
-				resolve(address);
-			} else {
-				reject(new Error("Could not determine the local mDNS interface address."));
-			}
-		};
+export function getMdnsIPv4Interfaces(
+	interfaces: ReturnType<typeof os.networkInterfaces> = os.networkInterfaces(),
+): MdnsNetworkInterface[] {
+	const result: MdnsNetworkInterface[] = [];
+	const usedAddresses = new Set<string>();
 
-		socket.once("error", error => finish(error));
-		socket.connect(5353, "224.0.0.251", () => {
-			const address = socket.address();
-			finish(undefined, address.address);
-		});
-	});
+	for (const [name, addresses] of Object.entries(interfaces)) {
+		const addressInfo = addresses?.find(
+			info =>
+				String(info.family) === "IPv4" &&
+				!info.internal &&
+				isIP(info.address) === 4 &&
+				!info.address.startsWith("169.254."),
+		);
+		if (!addressInfo || usedAddresses.has(addressInfo.address)) {
+			continue;
+		}
+
+		usedAddresses.add(addressInfo.address);
+		result.push({ name, address: addressInfo.address });
+	}
+
+	return result;
+}
+
+/**
+ * Returns a non-sensitive error identifier for network-interface diagnostics.
+ *
+ * @param value - Unknown error value.
+ * @returns An error code or class name without an address-bearing message.
+ */
+function getDiscoveryErrorCode(value: unknown): string {
+	if (value && typeof value === "object" && "code" in value && typeof value.code === "string") {
+		return value.code;
+	}
+	return value instanceof Error ? value.name : "unknown error";
 }
 
 /**
@@ -346,29 +361,31 @@ function getMillMdnsServiceRejectionReason(value: unknown): string {
 	return "unknown candidate validation failure";
 }
 
-/** One bounded, one-shot search for Mill DNS-SD advertisements. */
+/** One bounded, one-shot search for Mill DNS-SD advertisements across all usable IPv4 interfaces. */
 export class MillMdnsDiscovery<TTimer> {
 	private readonly found = new Map<string, DiscoveredMillDevice>();
-	private bonjour: BonjourInstance | undefined;
-	private browser: BonjourBrowser | undefined;
+	private readonly resources: { interfaceName: string; instance: BonjourInstance; browser: BonjourBrowser }[] = [];
+	private readonly failedInterfaces = new Set<string>();
 	private timer: TTimer | null | undefined;
-		private resolveResult: ((devices: DiscoveredMillDevice[]) => void) | undefined;
+	private resolveResult: ((devices: DiscoveredMillDevice[]) => void) | undefined;
 	private rejectResult: ((error: Error) => void) | undefined;
 	private finished = false;
+	private scanStarted = false;
+	private interfaceCount = 0;
 	private finishPromise: Promise<void> | undefined;
 
 	/**
 	 * @param timers - Timer functions supplied by the owning adapter or by tests.
-	 * @param createBonjour - Factory used to create the DNS-SD client; injectable for tests.
+	 * @param createBonjour - Factory used to create one DNS-SD client per interface.
 	 * @param debugLog - Optional callback for detailed DNS-SD diagnostics.
-	 * @param resolveInterface - Resolves the local address selected for mDNS multicast.
+	 * @param getInterfaces - Returns the IPv4 interfaces to use for this scan.
 	 */
 	public constructor(
 		private readonly timers: MillDiscoveryTimers<TTimer>,
 		private readonly createBonjour: BonjourFactory = (interfaceAddress, onError) =>
 			new Bonjour({ interface: interfaceAddress }, onError),
 		private readonly debugLog?: (message: string) => void,
-		private readonly resolveInterface: MdnsInterfaceResolver = resolveMdnsInterfaceAddress,
+		private readonly getInterfaces: MdnsInterfaceProvider = getMdnsIPv4Interfaces,
 	) {}
 
 	/**
@@ -385,83 +402,146 @@ export class MillMdnsDiscovery<TTimer> {
 	}
 
 	/**
-	 * Sends one mDNS query and collects announcements throughout the discovery window.
-	 * The operating system-selected multicast interface is passed explicitly to Bonjour.
-	 * A hard timeout guarantees cleanup even when no service responds.
+	 * Starts one Bonjour browser bound to the supplied network interface.
+	 *
+	 * A failed interface does not prevent discovery from continuing on the others.
+	 *
+	 * @param networkInterface - Interface and local IPv4 address to use.
+	 */
+	private startInterface(networkInterface: MdnsNetworkInterface): void {
+		let instance: BonjourInstance | undefined;
+
+		try {
+			instance = this.createBonjour(networkInterface.address, error => {
+				// Defer handling until the instance and its browser have been registered.
+				queueMicrotask(() => this.handleInterfaceError(networkInterface.name, error));
+			});
+
+			const browser = instance.find({ type: "mill", protocol: "tcp" });
+			this.resources.push({ interfaceName: networkInterface.name, instance, browser });
+			this.writeDebugLog(`mDNS discovery: browser started on interface "${networkInterface.name}".`);
+
+			const collect = (event: string, service: unknown): void => {
+				const details = getMillMdnsServiceLogDetails(service);
+				const candidate = parseMillMdnsService(service);
+				if (!candidate) {
+					const reason = getMillMdnsServiceRejectionReason(service);
+					this.writeDebugLog(
+						`mDNS discovery: ignored ${event} event on interface "${networkInterface.name}" (${reason}); ${details}.`,
+					);
+					return;
+				}
+
+				const isNewCandidate = !this.found.has(candidate.macAddress);
+				if (isNewCandidate && this.found.size >= MAX_MDNS_CANDIDATES) {
+					this.writeDebugLog(
+						`mDNS discovery: ignored ${event} event on interface "${networkInterface.name}" because the candidate limit was reached.`,
+					);
+					return;
+				}
+
+				this.found.set(candidate.macAddress, candidate);
+				this.writeDebugLog(
+					`mDNS discovery: ${event} event on interface "${networkInterface.name}" ${isNewCandidate ? "added" : "updated"} a candidate; ${this.found.size} unique candidate(s).`,
+				);
+			};
+
+			browser.on("up", service => collect("up", service));
+			browser.on("srv-update", service => collect("srv-update", service));
+			browser.on("txt-update", service => collect("txt-update", service));
+			browser.on("down", service => {
+				this.writeDebugLog(
+					`mDNS discovery: down event on interface "${networkInterface.name}"; ${getMillMdnsServiceLogDetails(service)}.`,
+				);
+			});
+		} catch (error) {
+			this.failedInterfaces.add(networkInterface.name);
+			this.writeDebugLog(
+				`mDNS discovery: could not start on interface "${networkInterface.name}" (${getDiscoveryErrorCode(error)}).`,
+			);
+			if (instance) {
+				try {
+					instance.destroy();
+				} catch {
+					// Continue with the remaining interfaces.
+				}
+			}
+		}
+	}
+
+	/**
+	 * Records an asynchronous socket error without taking down healthy interfaces.
+	 *
+	 * @param interfaceName - Name of the interface that reported the error.
+	 * @param error - Error reported by the Bonjour instance.
+	 */
+	private handleInterfaceError(interfaceName: string, error: Error): void {
+		if (this.finished || this.failedInterfaces.has(interfaceName)) {
+			return;
+		}
+
+		this.failedInterfaces.add(interfaceName);
+		this.writeDebugLog(
+			`mDNS discovery: socket error on interface "${interfaceName}" (${getDiscoveryErrorCode(error)}).`,
+		);
+
+		if (this.failedInterfaces.size >= this.interfaceCount) {
+			this.finish(new Error("mDNS discovery failed on every available network interface."));
+		}
+	}
+
+	/**
+	 * Starts a bounded mDNS search on each eligible IPv4 interface.
+	 *
+	 * Each Bonjour instance binds its UDP socket and joins the mDNS multicast
+	 * group on exactly one interface. This ensures queries are sent on each
+	 * interface instead of relying on the operating system's default route.
 	 *
 	 * @param timeoutMs - Maximum time to listen for service announcements.
 	 * @returns Unique Mill service candidates keyed by their advertised MAC address.
 	 */
 	public scan(timeoutMs = MILL_MDNS_DISCOVERY_TIMEOUT_MS): Promise<DiscoveredMillDevice[]> {
-		if (this.bonjour || this.finished) {
+		if (this.scanStarted || this.finished) {
 			return Promise.reject(new Error("This mDNS discovery instance has already been used."));
 		}
 		if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30_000) {
 			return Promise.reject(new Error("The mDNS discovery timeout must be between 1 and 30000 ms."));
 		}
 
+		this.scanStarted = true;
 		this.writeDebugLog(`mDNS discovery: starting _mill._tcp.local scan (window ${timeoutMs} ms).`);
+
 		return new Promise((resolve, reject) => {
 			this.resolveResult = resolve;
 			this.rejectResult = reject;
-
 			this.timer = this.timers.schedule(() => this.finish(), timeoutMs);
-			void this.resolveInterface()
-				.then(interfaceAddress => {
-					if (this.finished) {
-						return;
-					}
-					try {
-						this.writeDebugLog(`mDNS discovery: using multicast interface address ${interfaceAddress}.`);
-						const instance = this.createBonjour(interfaceAddress, error => {
-							this.writeDebugLog(`mDNS discovery: Bonjour reported an error: ${error.message}.`);
-							queueMicrotask(() => this.finish(error));
-						});
-						this.bonjour = instance;
 
-						const browser = instance.find({ type: "mill", protocol: "tcp" });
-						this.browser = browser;
-						this.writeDebugLog("mDNS discovery: Bonjour browser started for _mill._tcp.local.");
+			try {
+				const interfaces = this.getInterfaces();
+				this.interfaceCount = interfaces.length;
+				if (interfaces.length === 0) {
+					this.finish(new Error("No usable IPv4 network interfaces are available for mDNS discovery."));
+					return;
+				}
 
-						const collect = (event: string, service: unknown): void => {
-							const details = getMillMdnsServiceLogDetails(service);
-							const candidate = parseMillMdnsService(service);
-							if (!candidate) {
-								const reason = getMillMdnsServiceRejectionReason(service);
-								this.writeDebugLog(`mDNS discovery: ignored ${event} event (${reason}); ${details}.`);
-								return;
-							}
+				this.writeDebugLog(
+					`mDNS discovery: using ${interfaces.length} IPv4 interface(s): ${interfaces.map(item => item.name).join(", ")}.`,
+				);
 
-							const isNewCandidate = !this.found.has(candidate.macAddress);
-							if (isNewCandidate && this.found.size >= MAX_MDNS_CANDIDATES) {
-								this.writeDebugLog(
-									`mDNS discovery: ignored ${event} event because the candidate limit was reached; ${details}.`,
-								);
-								return;
-							}
+				for (const networkInterface of interfaces) {
+					this.startInterface(networkInterface);
+				}
 
-							this.found.set(candidate.macAddress, candidate);
-							this.writeDebugLog(
-								`mDNS discovery: ${event} event ${isNewCandidate ? "added" : "updated"} candidate MAC=${candidate.macAddress} address=${candidate.address} port=${candidate.port} name=${JSON.stringify(candidate.name)}; ${this.found.size} unique candidate(s).`,
-							);
-						};
-
-						browser.on("up", service => collect("up", service));
-						browser.on("srv-update", service => collect("srv-update", service));
-						browser.on("txt-update", service => collect("txt-update", service));
-						browser.on("down", service => {
-							this.writeDebugLog(`mDNS discovery: down event; ${getMillMdnsServiceLogDetails(service)}.`);
-						});
-
-					} catch (error) {
-						this.finish(error);
-					}
-				})
-				.catch(error => this.finish(error));
+				if (this.resources.length === 0) {
+					this.finish(new Error("Could not start mDNS discovery on any available network interface."));
+				}
+			} catch (error) {
+				this.finish(error);
+			}
 		});
 	}
 
-	/** Stops an active search and releases its browser and UDP socket. */
+	/** Stops an active search and releases all browsers and UDP sockets. */
 	public stop(): Promise<void> {
 		this.finish();
 		return this.finishPromise ?? Promise.resolve();
@@ -477,7 +557,7 @@ export class MillMdnsDiscovery<TTimer> {
 			return;
 		}
 		this.finished = true;
-		const errorDetails = error ? `; error: ${toDiscoveryError(error).message}` : "";
+		const errorDetails = error ? `; error: ${getDiscoveryErrorCode(error)}` : "";
 		this.writeDebugLog(
 			`mDNS discovery: scan completed with ${this.found.size} unique candidate(s)${errorDetails}.`,
 		);
@@ -487,16 +567,7 @@ export class MillMdnsDiscovery<TTimer> {
 			this.timer = undefined;
 		}
 
-		try {
-			this.browser?.stop();
-		} catch {
-			// Continue with socket cleanup even if the browser has already stopped.
-		}
-		this.browser = undefined;
-
-		const instance = this.bonjour;
-		this.bonjour = undefined;
-
+		const resources = this.resources.splice(0);
 		this.finishPromise = new Promise<void>(resolveCleanup => {
 			const complete = (): void => {
 				const resolve = this.resolveResult;
@@ -512,14 +583,31 @@ export class MillMdnsDiscovery<TTimer> {
 				resolveCleanup();
 			};
 
-			if (instance) {
-				try {
-					instance.destroy(complete);
-				} catch {
+			if (resources.length === 0) {
+				complete();
+				return;
+			}
+
+			let pendingCleanup = resources.length;
+			const resourceClosed = (): void => {
+				pendingCleanup--;
+				if (pendingCleanup === 0) {
 					complete();
 				}
-			} else {
-				complete();
+			};
+
+			for (const resource of resources) {
+				try {
+					resource.browser.stop();
+				} catch {
+					// Continue with socket cleanup even if a browser has already stopped.
+				}
+
+				try {
+					resource.instance.destroy(resourceClosed);
+				} catch {
+					resourceClosed();
+				}
 			}
 		});
 	}
