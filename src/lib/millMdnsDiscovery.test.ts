@@ -281,7 +281,6 @@ describe("MillMdnsDiscovery", () => {
 		assert.equal(socketDestroyed, true);
 	});
 
-
 	it("logs valid and rejected service announcements with identifying details", async () => {
 		const browser = new EventEmitter() as TestBrowser;
 		browser.stop = () => undefined;
