@@ -4038,13 +4038,7 @@ tests.integration(path.join(__dirname, ".."), {
 					state => state.ack === true && state.val === "Control individually",
 				);
 
-				const [firstControlStatus] = await waitForPollingRequests(
-					mock,
-					"/control-status",
-					4,
-					1,
-					requestIndex,
-				);
+				const [firstControlStatus] = await waitForPollingRequests(mock, "/control-status", 4, 1, requestIndex);
 				const [firstOilPower] = await waitForPollingRequests(mock, "/oil-heater-power", 4, 1, requestIndex);
 				const firstOilPowerIndex = mock.requests.indexOf(firstOilPower);
 				await waitForPollingRequests(mock, "/oil-heater-power", 4, 1, firstOilPowerIndex + 1);
