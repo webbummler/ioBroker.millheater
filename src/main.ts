@@ -961,7 +961,7 @@ class Millheater extends utils.Adapter {
 			schedule: (callback, delayMs) => this.setTimeout(callback, delayMs),
 			cancel: timer => this.clearTimeout(timer),
 		};
-		const discovery = new MillMdnsDiscovery(timers);
+		const discovery = new MillMdnsDiscovery(timers, undefined, message => this.log.debug(message));
 		const abortController = new AbortController();
 		this.mdnsDiscovery = discovery;
 		this.mdnsAbortController = abortController;
