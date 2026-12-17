@@ -12,10 +12,11 @@ import Bonjour from "bonjour-service";
 import { normalizeMacAddress } from "./millHeaterDevice";
 import { isValidDeviceHost } from "./utils";
 
-/** Maximum time to wait for service announcements when no candidate is found. */
-export const MILL_MDNS_DISCOVERY_TIMEOUT_MS = 2_500;
-/** Finish shortly after the last valid service announcement has been received. */
-export const MILL_MDNS_QUIET_PERIOD_MS = 750;
+/**
+ * Maximum time to listen for service announcements.
+ * Keep the full window open because devices may announce at different times.
+ */
+export const MILL_MDNS_DISCOVERY_TIMEOUT_MS = 5_000;
 /** Maximum number of local Mill API identity checks performed concurrently. */
 export const MAX_MDNS_VERIFICATIONS = 12;
 /**
@@ -223,7 +224,6 @@ export class MillMdnsDiscovery<TTimer> {
 	private bonjour: BonjourInstance | undefined;
 	private browser: BonjourBrowser | undefined;
 	private timer: TTimer | null | undefined;
-	private quietTimer: TTimer | null | undefined;
 	private resolveResult: ((devices: DiscoveredMillDevice[]) => void) | undefined;
 	private rejectResult: ((error: Error) => void) | undefined;
 	private finished = false;
@@ -276,17 +276,9 @@ export class MillMdnsDiscovery<TTimer> {
 						return;
 					}
 
+					// Keep listening for the complete discovery window. Other devices may
+					// announce their services later than the first responding heater.
 					this.found.set(candidate.macAddress, candidate);
-
-					// The initial query is sent by bonjour.find(). Once at least one
-					// candidate arrived, finish after a short period without new services.
-					if (this.quietTimer !== undefined && this.quietTimer !== null) {
-						this.timers.cancel(this.quietTimer);
-					}
-					this.quietTimer = this.timers.schedule(() => {
-						this.quietTimer = undefined;
-						this.finish();
-					}, MILL_MDNS_QUIET_PERIOD_MS);
 				};
 
 				browser.on("up", collect);
@@ -317,10 +309,6 @@ export class MillMdnsDiscovery<TTimer> {
 		}
 		this.finished = true;
 
-		if (this.quietTimer !== undefined && this.quietTimer !== null) {
-			this.timers.cancel(this.quietTimer);
-			this.quietTimer = undefined;
-		}
 		if (this.timer !== undefined && this.timer !== null) {
 			this.timers.cancel(this.timer);
 			this.timer = undefined;
