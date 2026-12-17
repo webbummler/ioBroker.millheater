@@ -373,9 +373,13 @@ class Millheater extends utils.Adapter {
 					continue;
 				}
 
-				this.log.debug(`Creating device objects for ${deviceId}: setting previous tree ${existingDeviceId} offline.`);
+				this.log.debug(
+					`Creating device objects for ${deviceId}: setting previous tree ${existingDeviceId} offline.`,
+				);
 				await this.setDeviceUnreachable(existingDeviceId, true);
-				this.log.debug(`Creating device objects for ${deviceId}: previous tree ${existingDeviceId} is offline.`);
+				this.log.debug(
+					`Creating device objects for ${deviceId}: previous tree ${existingDeviceId} is offline.`,
+				);
 
 				this.log.debug(`Creating device objects for ${deviceId}: retiring previous tree ${existingDeviceId}.`);
 				await this.extendObject(existingDeviceId, {
@@ -526,7 +530,9 @@ class Millheater extends utils.Adapter {
 			this.log.debug(`Creating device objects for ${deviceId}: channels and states created.`);
 
 			// A new MAC starts unreachable until its status has been successfully processed.
-			this.log.debug(`Creating device objects for ${deviceId}: setting device offline until status is processed.`);
+			this.log.debug(
+				`Creating device objects for ${deviceId}: setting device offline until status is processed.`,
+			);
 			await this.setDeviceUnreachable(deviceId, true);
 			this.log.debug(`Creating device objects for ${deviceId}: device set offline.`);
 			this.log.debug(`Creating device objects for ${deviceId}: initialization completed.`);
@@ -661,9 +667,7 @@ class Millheater extends utils.Adapter {
 				for (const deviceId of deviceIds) {
 					this.log.debug(`Startup: reading existing device object ${deviceId}.`);
 					const object = await this.getObjectAsync(deviceId);
-					this.log.debug(
-						`Startup: existing device object ${deviceId} ${object ? "found" : "not found"}.`,
-					);
+					this.log.debug(`Startup: existing device object ${deviceId} ${object ? "found" : "not found"}.`);
 					if (object) {
 						const native =
 							typeof object.native === "object" ? (object.native as Record<string, unknown>) : {};
