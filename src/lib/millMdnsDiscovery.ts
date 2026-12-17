@@ -525,9 +525,7 @@ export class MillMdnsDiscovery<TTimer> {
 			diagnostics.warningCount++;
 			const errorCode = getDiscoveryErrorCode(error);
 			diagnostics.warningCodes.add(errorCode);
-			this.writeDebugLog(
-				`mDNS discovery: multicast warning on interface "${interfaceName}" (${errorCode}).`,
-			);
+			this.writeDebugLog(`mDNS discovery: multicast warning on interface "${interfaceName}" (${errorCode}).`);
 		});
 
 		mdns.on("packet", packet => {
