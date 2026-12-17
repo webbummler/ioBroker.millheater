@@ -281,6 +281,33 @@ describe("MillMdnsDiscovery", () => {
 		assert.equal(socketDestroyed, true);
 	});
 
+
+	it("logs valid and rejected service announcements with identifying details", async () => {
+		const browser = new EventEmitter() as TestBrowser;
+		browser.stop = () => undefined;
+		const messages: string[] = [];
+		const discovery = new MillMdnsDiscovery(
+			testTimers,
+			() =>
+				({
+					find: () => browser,
+					destroy: (callback?: () => void) => callback?.(),
+				}) as never,
+			message => messages.push(message),
+		);
+
+		const result = discovery.scan(30_000);
+		browser.emit("up", validService);
+		browser.emit("up", { ...validService, txt: { ...validService.txt, id: "mill_panel_invalid" } });
+		await discovery.stop();
+		await result;
+
+		assert.ok(messages.some(message => message.includes("up event added candidate")));
+		assert.ok(messages.some(message => message.includes("aabbccddeeff") && message.includes("192.168.10.2")));
+		assert.ok(messages.some(message => message.includes("ignored up event (invalid TXT id)")));
+		assert.ok(messages.some(message => message.includes("scan completed with 1 unique candidate(s)")));
+	});
+
 	it("limits candidates to four batches of API verifications", async () => {
 		const browser = new EventEmitter() as TestBrowser;
 		browser.stop = () => undefined;
