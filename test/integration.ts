@@ -2117,9 +2117,9 @@ tests.integration(path.join(__dirname, ".."), {
 						state => state.ack === true && state.val === 35,
 					);
 					for (const invalidValue of [4, "invalid"] as const) {
-						const readsBefore = mock.countRequests("GET", "/control-status");
+						const requestIndex = mock.requests.length;
 						const postCountBefore = mock.countRequests("POST", "/set-temperature");
-						const readback = mock.waitForRequest("GET", "/control-status", readsBefore);
+						const readback = mock.waitForRequest("GET", "/control-status", requestIndex);
 						await harness.states.setStateAsync(normalTemperatureStateId, { val: invalidValue, ack: false });
 						await readback;
 						await waitForState(
@@ -5307,7 +5307,6 @@ tests.integration(path.join(__dirname, ".."), {
 				for (const update of updates) {
 					const requestOffset = panelMock.requests.length;
 					const writePromise = panelMock.waitForRequest("POST", "/pid-parameters", requestOffset);
-					const readBackPromise = panelMock.waitForRequest("GET", "/pid-parameters", requestOffset);
 
 					await harness.states.setStateAsync(deviceState(MAC_A, `settings.pid_parameters.${update.key}`), {
 						val: update.value,
@@ -5315,6 +5314,12 @@ tests.integration(path.join(__dirname, ".."), {
 					});
 
 					const write = await writePromise;
+					// The readback must arrive after this write, not from an earlier polling request.
+					const readBackPromise = panelMock.waitForRequest(
+						"GET",
+						"/pid-parameters",
+						panelMock.requests.indexOf(write) + 1,
+					);
 
 					expectedParameters = {
 						...expectedParameters,
