@@ -24,6 +24,7 @@ import {
 } from "./millMdnsDiscovery";
 
 const EXPECTED_MAC = "aabbccddeeff";
+const waitForBonjourStart = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
 const testTimers: MillDiscoveryTimers<NodeJS.Timeout> = {
 	schedule: (callback, delayMs) => nodeTimers.setTimeout(callback, delayMs),
 	cancel: timer => nodeTimers.clearTimeout(timer),
@@ -234,6 +235,7 @@ describe("MillMdnsDiscovery", () => {
 		);
 
 		const result = discovery.scan(30_000);
+		await waitForBonjourStart();
 		browser.emit("up", validService);
 		await discovery.stop();
 
@@ -279,6 +281,7 @@ describe("MillMdnsDiscovery", () => {
 		);
 
 		const result = discovery.scan();
+		await waitForBonjourStart();
 		assert.equal(scheduled.length, 1);
 		assert.equal(scheduled[0].delayMs, MILL_MDNS_DISCOVERY_TIMEOUT_MS);
 
@@ -317,6 +320,7 @@ describe("MillMdnsDiscovery", () => {
 		);
 
 		const result = discovery.scan(30_000);
+		await waitForBonjourStart();
 		browser.emit("up", validService);
 		browser.emit("up", { ...validService, txt: { ...validService.txt, id: "mill_panel_invalid" } });
 		await discovery.stop();
@@ -341,6 +345,7 @@ describe("MillMdnsDiscovery", () => {
 		);
 
 		const result = discovery.scan(30_000);
+		await waitForBonjourStart();
 		for (let index = 0; index < MAX_MDNS_CANDIDATES + 5; index++) {
 			const macAddress = (index + 1).toString(16).padStart(12, "0");
 			browser.emit("up", {
@@ -367,6 +372,7 @@ describe("MillMdnsDiscovery", () => {
 		);
 
 		const result = discovery.scan(30_000);
+		await waitForBonjourStart();
 		await discovery.stop();
 		await result;
 		await assert.rejects(discovery.scan(), /already been used/);
@@ -418,6 +424,7 @@ describe("MillMdnsDiscovery", () => {
 		});
 
 		const result = discovery.scan(1_000);
+		await waitForBonjourStart();
 		reportError(new Error("mDNS socket error"));
 
 		await assert.rejects(result, /mDNS socket error/);
