@@ -13,7 +13,6 @@ import {
 	MAX_MDNS_CANDIDATES,
 	MAX_MDNS_VERIFICATIONS,
 	MILL_MDNS_DISCOVERY_TIMEOUT_MS,
-	MILL_MDNS_QUIET_PERIOD_MS,
 	MillMdnsDiscovery,
 	parseMillMdnsService,
 	verifyAndMergeMillDevices,
@@ -230,7 +229,7 @@ describe("MillMdnsDiscovery", () => {
 		assert.equal(socketDestroyed, true);
 	});
 
-	it("finishes after a short quiet period following the last service announcement", async () => {
+	it("collects service announcements for the full discovery window", async () => {
 		const scheduled: Array<{ callback: () => void; delayMs: number }> = [];
 		const cancelled: number[] = [];
 		const timers: MillDiscoveryTimers<number> = {
@@ -260,22 +259,24 @@ describe("MillMdnsDiscovery", () => {
 		);
 
 		const result = discovery.scan();
+		assert.equal(scheduled.length, 1);
 		assert.equal(scheduled[0].delayMs, MILL_MDNS_DISCOVERY_TIMEOUT_MS);
 
 		browser.emit("up", validService);
-		assert.equal(scheduled[1].delayMs, MILL_MDNS_QUIET_PERIOD_MS);
+		// Receiving the first device must not shorten the discovery window.
+		assert.equal(scheduled.length, 1);
 
 		browser.emit("up", {
 			...validService,
 			txt: { ...validService.txt, id: "mill_panel_112233445566" },
 		});
-		assert.equal(scheduled[2].delayMs, MILL_MDNS_QUIET_PERIOD_MS);
-		assert.deepEqual(cancelled, [1]);
+		assert.equal(scheduled.length, 1);
 
-		// The quiet period starts again after the second device is announced.
-		scheduled[2].callback();
+		// Only the hard discovery timeout finishes the scan.
+		scheduled[0].callback();
 
 		assert.equal((await result).length, 2);
+		assert.deepEqual(cancelled, [0]);
 		assert.equal(browserStopped, true);
 		assert.equal(socketDestroyed, true);
 	});
