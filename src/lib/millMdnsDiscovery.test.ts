@@ -317,6 +317,7 @@ describe("MillMdnsDiscovery", () => {
 					destroy: (callback?: () => void) => callback?.(),
 				}) as never,
 			message => messages.push(message),
+			async () => "192.0.2.1",
 		);
 
 		const result = discovery.scan(30_000);
@@ -398,7 +399,9 @@ describe("MillMdnsDiscovery", () => {
 				}) as never,
 		);
 
-		assert.deepEqual(await discovery.scan(10), []);
+		const result = discovery.scan(100);
+		await waitForBonjourStart();
+		assert.deepEqual(await result, []);
 		assert.equal(browserStopped, true);
 		assert.equal(socketDestroyed, true);
 	});
