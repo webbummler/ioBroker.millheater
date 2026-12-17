@@ -469,7 +469,12 @@ describe("MillMdnsDiscovery", () => {
 		await result;
 
 		assert.ok(messages.some(message => message.includes("up event on interface")));
-		assert.ok(messages.some(message => message.includes("ignored up event (invalid TXT id)") || message.includes("ignored up event on interface")));
+		assert.ok(
+			messages.some(
+				message =>
+					message.includes('ignored up event on interface "test0" (invalid TXT id)'),
+			),
+		);
 		assert.ok(messages.some(message => message.includes("scan completed with 1 unique candidate(s)")));
 	});
 
@@ -569,7 +574,6 @@ describe("MillMdnsDiscovery", () => {
 		await assert.rejects(discovery.scan(), /already been used/);
 	});
 });
-
 
 describe("verifyMillApiDevice", () => {
 	let server: http.Server | undefined;
