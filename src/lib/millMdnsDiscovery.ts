@@ -420,7 +420,9 @@ export class MillMdnsDiscovery<TTimer> {
 		}
 		this.finished = true;
 		const errorDetails = error ? `; error: ${toDiscoveryError(error).message}` : "";
-		this.writeDebugLog(`mDNS discovery: scan completed with ${this.found.size} unique candidate(s)${errorDetails}.`);
+		this.writeDebugLog(
+			`mDNS discovery: scan completed with ${this.found.size} unique candidate(s)${errorDetails}.`,
+		);
 
 		if (this.timer !== undefined && this.timer !== null) {
 			this.timers.cancel(this.timer);
