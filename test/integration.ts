@@ -1044,6 +1044,11 @@ tests.integration(path.join(__dirname, ".."), {
 			(title: Parameters<SuiteFunction>[0], callback: SuiteCallback) =>
 				defineSuite(title, getHarness => {
 					let logStartIndex = 0;
+					let suiteLogStartIndex = 0;
+
+					before(() => {
+						suiteLogStartIndex = getTestHarness(getHarness).getLogs().length;
+					});
 
 					beforeEach(() => {
 						logStartIndex = getTestHarness(getHarness).getLogs().length;
@@ -1073,6 +1078,54 @@ tests.integration(path.join(__dirname, ".."), {
 							...(logs.length > 0
 								? logs.map(log => log.raw)
 								: ["(No adapter logs were captured during this test.)"]),
+							"",
+							"",
+						].join("\n");
+
+						appendFileSync(TEST_FAILURES_FILE, section, "utf8");
+					});
+
+					// A failed before/after-all hook prevents afterEach from recording its error.
+					// Inspect the suite hooks after teardown and retain logs from the suite setup.
+					after(function (this: Mocha.Context) {
+						const runnable = this.runnable() as unknown as {
+							parent?: {
+								fullTitle(): string;
+								_beforeAll?: Array<{ title: string; state?: string; err?: unknown }>;
+								_afterAll?: Array<{ title: string; state?: string; err?: unknown }>;
+							};
+						};
+						const suite = runnable.parent;
+						if (!suite) {
+							return;
+						}
+
+						const failedHook = [...(suite._beforeAll ?? []), ...(suite._afterAll ?? [])].find(
+							hook => hook.state === "failed",
+						);
+						if (!failedHook) {
+							return;
+						}
+
+						const failureDetails =
+							failedHook.err instanceof Error
+								? `${failedHook.err.name}: ${failedHook.err.message}\n${String(failedHook.err.stack)}`
+								: failedHook.err === undefined
+									? "No Mocha hook error details available."
+									: String(failedHook.err);
+						const logs = getTestHarness(getHarness).getLogs().slice(suiteLogStartIndex);
+						const section = [
+							"=".repeat(50),
+							`FAILED HOOK: ${suite.fullTitle()} ${failedHook.title}`,
+							"=".repeat(50),
+							"",
+							"Mocha error:",
+							...failureDetails.split("\n"),
+							"",
+							"Adapter logs:",
+							...(logs.length > 0
+								? logs.map(log => log.raw)
+								: ["(No adapter logs were captured during this suite.)"]),
 							"",
 							"",
 						].join("\n");
