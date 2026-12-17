@@ -365,8 +365,8 @@ export class MillMdnsDiscovery<TTimer> {
 	}
 
 	/**
-	 * Sends repeated mDNS queries and collects announcements until the network has been quiet,
-	 * with a hard timeout in case no service responds.
+	 * Sends repeated mDNS queries and collects announcements throughout the discovery window.
+	 * A hard timeout guarantees cleanup even when no service responds.
 	 *
 	 * @param timeoutMs - Maximum time to listen for service announcements.
 	 * @returns Unique Mill service candidates keyed by their advertised MAC address.
