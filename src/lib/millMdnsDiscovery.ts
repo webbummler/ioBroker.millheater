@@ -405,6 +405,7 @@ export class MillMdnsDiscovery<TTimer> {
 			this.resolveResult = resolve;
 			this.rejectResult = reject;
 
+			this.timer = this.timers.schedule(() => this.finish(), timeoutMs);
 			void this.resolveInterface()
 				.then(interfaceAddress => {
 					if (this.finished) {
@@ -452,7 +453,6 @@ export class MillMdnsDiscovery<TTimer> {
 							this.writeDebugLog(`mDNS discovery: down event; ${getMillMdnsServiceLogDetails(service)}.`);
 						});
 
-						this.timer = this.timers.schedule(() => this.finish(), timeoutMs);
 					} catch (error) {
 						this.finish(error);
 					}
