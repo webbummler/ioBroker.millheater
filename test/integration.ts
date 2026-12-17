@@ -2,6 +2,7 @@ import { appendFileSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import * as http from "node:http";
 import * as assert from "node:assert/strict";
+import { inspect } from "node:util";
 
 import { tests } from "@iobroker/testing";
 
@@ -1112,7 +1113,7 @@ tests.integration(path.join(__dirname, ".."), {
 								? `${failedHook.err.name}: ${failedHook.err.message}\n${String(failedHook.err.stack)}`
 								: failedHook.err === undefined
 									? "No Mocha hook error details available."
-									: String(failedHook.err);
+									: inspect(failedHook.err);
 						const logs = getTestHarness(getHarness).getLogs().slice(suiteLogStartIndex);
 						const section = [
 							"=".repeat(50),
