@@ -315,7 +315,7 @@ export class MillMdnsDiscovery<TTimer> {
 				this.rejectResult = undefined;
 
 				if (error) {
-					reject?.(error instanceof Error ? error : new Error(String(error)));
+					reject?.(toDiscoveryError(error));
 				} else {
 					resolve?.([...this.found.values()]);
 				}
