@@ -25,7 +25,7 @@ const testTimers: MillDiscoveryTimers<NodeJS.Timeout> = {
 	schedule: (callback, delayMs) => nodeTimers.setTimeout(callback, delayMs),
 	cancel: timer => nodeTimers.clearTimeout(timer),
 };
-type TestBrowser = EventEmitter & { stop(): void };
+type TestBrowser = EventEmitter & { stop(): void; update(): void };
 
 const ioPackageConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../io-package.json"), "utf8")) as {
 	instanceObjects: Array<{
@@ -206,14 +206,16 @@ describe("MillMdnsDiscovery", () => {
 	it("uses one Bonjour instance and deduplicates service announcements by MAC address", async () => {
 		const browser = new EventEmitter() as TestBrowser;
 		browser.stop = () => undefined;
+		browser.update = () => undefined;
 		let created = 0;
 		let destroyed = 0;
 		let options: unknown;
 		const discovery = new MillMdnsDiscovery(testTimers, () => {
 			created++;
 			return {
-				find: (value: unknown) => {
+				find: (value: unknown, onup?: (service: unknown) => void) => {
 					options = value;
+					if (onup) browser.on("up", onup);
 					return browser;
 				},
 				destroy: (callback?: () => void) => {
@@ -242,6 +244,7 @@ describe("MillMdnsDiscovery", () => {
 	it("collects announcements for the full discovery window and closes Bonjour", async () => {
 		const scheduled: Array<{ callback: () => void; delayMs: number }> = [];
 		const cancelled: number[] = [];
+		let updateCalls = 0;
 		const timers: MillDiscoveryTimers<number> = {
 			schedule: (callback, delayMs) => {
 				scheduled.push({ callback, delayMs });
@@ -251,6 +254,7 @@ describe("MillMdnsDiscovery", () => {
 		};
 		const browser = new EventEmitter() as TestBrowser;
 		browser.stop = () => undefined;
+		browser.update = () => undefined;
 		let destroyed = false;
 		const discovery = new MillMdnsDiscovery(
 			timers,
@@ -265,11 +269,14 @@ describe("MillMdnsDiscovery", () => {
 		);
 
 		const result = discovery.scan();
-		assert.equal(scheduled.length, 1);
+		assert.equal(scheduled.length, 2);
 		assert.equal(scheduled[0].delayMs, MILL_MDNS_DISCOVERY_TIMEOUT_MS);
+		assert.equal(scheduled[1].delayMs, 2_000);
 		browser.emit("up", validService);
 		assert.equal(destroyed, false);
 
+		scheduled[1].callback();
+		assert.equal(updateCalls, 1);
 		scheduled[0].callback();
 		assert.equal((await result).length, 1);
 		assert.deepEqual(cancelled, [0]);
@@ -309,6 +316,7 @@ describe("MillMdnsDiscovery", () => {
 	it("rejects invalid timeouts and prevents reusing a discovery instance", async () => {
 		const browser = new EventEmitter() as TestBrowser;
 		browser.stop = () => undefined;
+		browser.update = () => undefined;
 		const discovery = new MillMdnsDiscovery(
 			testTimers,
 			() =>
