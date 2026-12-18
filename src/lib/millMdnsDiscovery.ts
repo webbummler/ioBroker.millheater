@@ -217,6 +217,7 @@ export class MillMdnsDiscovery<TTimer> {
 	private instance: BonjourInstance | undefined;
 	private browser: BonjourBrowser | undefined;
 	private timer: TTimer | null | undefined;
+	private updateTimer: TTimer | null | undefined;
 	private resolveResult: ((devices: DiscoveredMillDevice[]) => void) | undefined;
 	private rejectResult: ((error: Error) => void) | undefined;
 	private finished = false;
@@ -263,7 +264,6 @@ export class MillMdnsDiscovery<TTimer> {
 				this.instance = this.createBonjour(error => {
 					queueMicrotask(() => this.finish(error));
 				});
-				this.browser = this.instance.find({ type: "mill", protocol: "tcp" });
 
 				const collect = (service: unknown): void => {
 					const candidate = parseMillMdnsService(service);
@@ -276,9 +276,18 @@ export class MillMdnsDiscovery<TTimer> {
 					this.found.set(candidate.macAddress, candidate);
 				};
 
-				this.browser.on("up", collect);
+				// Register the initial announcement callback before the browser starts querying.
+				this.browser = this.instance.find({ type: "mill", protocol: "tcp" }, collect);
 				this.browser.on("srv-update", collect);
 				this.browser.on("txt-update", collect);
+
+				// Repeat the PTR query once, in case a device missed the initial announcement request.
+				this.updateTimer = this.timers.schedule(() => {
+					this.updateTimer = undefined;
+					if (!this.finished) {
+						this.browser?.update();
+					}
+				}, 2_000);
 			} catch (error) {
 				this.finish(error);
 			}
@@ -305,6 +314,10 @@ export class MillMdnsDiscovery<TTimer> {
 		if (this.timer !== undefined && this.timer !== null) {
 			this.timers.cancel(this.timer);
 			this.timer = undefined;
+		}
+		if (this.updateTimer !== undefined && this.updateTimer !== null) {
+			this.timers.cancel(this.updateTimer);
+			this.updateTimer = undefined;
 		}
 
 		this.finishPromise = new Promise<void>(resolveCleanup => {
