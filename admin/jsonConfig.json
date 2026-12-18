@@ -55,13 +55,6 @@
             "help": "Configure each Mill device manually or use the search button to find devices on the local network. Discovered devices are verified; devices already assigned to a configured host are skipped. Previously removed devices can be discovered again when their identity can be verified. Review new entries and save the configuration to apply them.<br>If polling while the device is switched off is disabled, polling stops when the adapter detects that the device is off. An external switch-on is not detected until the adapter restarts or the device is switched on through ioBroker.",
             "items": [
                 {
-                    "type": "text",
-                    "attr": "userDefinedName",
-                    "title": "Name",
-                    "width": "25%",
-                    "default": ""
-                },
-                {
                     "type": "staticText",
                     "attr": "discoveryStatus",
                     "title": "Status",
@@ -76,6 +69,13 @@
                         "color": "#1b5e20",
                         "fontWeight": 600
                     }
+                },
+                {
+                    "type": "text",
+                    "attr": "userDefinedName",
+                    "title": "Name",
+                    "width": "25%",
+                    "default": ""
                 },
                 {
                     "type": "text",
