@@ -97,6 +97,7 @@ describe("Admin discovery configuration", () => {
 			[12, 12, 12, 12, 12],
 		);
 
+		assert.equal(adminConfig.items.devices.items[0].attr, "discoveryStatus");
 		const statusColumn = adminConfig.items.devices.items.find(item => item.attr === "discoveryStatus");
 		assert.ok(statusColumn);
 		assert.equal(statusColumn.type, "staticText");
