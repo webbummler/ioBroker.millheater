@@ -290,6 +290,48 @@ describe("MillMdnsDiscovery", () => {
 		assert.equal(destroyed, true);
 	});
 
+	it("cancels the scheduled repeat query when discovery is stopped early", async () => {
+		const scheduled: Array<{ callback: () => void; delayMs: number }> = [];
+		const cancelled: number[] = [];
+		const timers: MillDiscoveryTimers<number> = {
+			schedule: (callback, delayMs) => {
+				scheduled.push({ callback, delayMs });
+				return scheduled.length - 1;
+			},
+			cancel: timer => cancelled.push(timer),
+		};
+		let updateCalls = 0;
+		let destroyed = false;
+		const browser = new EventEmitter() as TestBrowser;
+		browser.stop = () => undefined;
+		browser.update = () => updateCalls++;
+		const discovery = new MillMdnsDiscovery(
+			timers,
+			() =>
+				({
+					find: () => browser,
+					destroy: (callback?: () => void) => {
+						destroyed = true;
+						callback?.();
+					},
+				}) as never,
+		);
+
+		const result = discovery.scan();
+		assert.equal(scheduled.length, 2);
+		assert.equal(scheduled[1].delayMs, 2_000);
+
+		await discovery.stop();
+
+		assert.deepEqual(cancelled, [0, 1]);
+		assert.deepEqual(await result, []);
+		assert.equal(destroyed, true);
+
+		// Even if the cancelled callback was already queued, it must not query after stop().
+		scheduled[1].callback();
+		assert.equal(updateCalls, 0);
+	});
+
 	it("rejects discovery when Bonjour reports a socket error", async () => {
 		let reportError!: (error: Error) => void;
 		let destroyed = false;
