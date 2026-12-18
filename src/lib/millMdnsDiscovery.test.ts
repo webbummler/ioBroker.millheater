@@ -254,13 +254,16 @@ describe("MillMdnsDiscovery", () => {
 		};
 		const browser = new EventEmitter() as TestBrowser;
 		browser.stop = () => undefined;
-		browser.update = () => undefined;
+		browser.update = () => updateCalls++;
 		let destroyed = false;
 		const discovery = new MillMdnsDiscovery(
 			timers,
 			() =>
 				({
-					find: () => browser,
+					find: (_options: unknown, onup?: (service: unknown) => void) => {
+						if (onup) browser.on("up", onup);
+						return browser;
+					},
 					destroy: (callback?: () => void) => {
 						destroyed = true;
 						callback?.();
