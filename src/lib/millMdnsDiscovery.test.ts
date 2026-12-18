@@ -263,7 +263,9 @@ describe("MillMdnsDiscovery", () => {
 			() =>
 				({
 					find: (_options: unknown, onup?: (service: unknown) => void) => {
-						if (onup) browser.on("up", onup);
+						if (onup) {
+							browser.on("up", onup);
+						}
 						return browser;
 					},
 					destroy: (callback?: () => void) => {
