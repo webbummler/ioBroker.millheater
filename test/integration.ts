@@ -494,9 +494,7 @@ function createTrackedServer(handler: RequestHandler): TrackedServer {
 			rawBody += chunk.toString();
 		});
 		request.on("end", () => {
-			recordEvent(
-				`request body completed: ${requestLabel}, ${Buffer.byteLength(rawBody)} byte(s)`,
-			);
+			recordEvent(`request body completed: ${requestLabel}, ${Buffer.byteLength(rawBody)} byte(s)`);
 
 			let body: unknown;
 			if (rawBody.trim()) {
@@ -534,9 +532,7 @@ function createTrackedServer(handler: RequestHandler): TrackedServer {
 			}
 
 			const result = handler(record) || {};
-			recordEvent(
-				`handler completed: ${requestLabel}, planned HTTP ${result.statusCode ?? 200}`,
-			);
+			recordEvent(`handler completed: ${requestLabel}, planned HTTP ${result.statusCode ?? 200}`);
 			const sendResponse = (): void => {
 				if (response.destroyed) {
 					recordEvent(`response skipped because connection was destroyed: ${requestLabel}`);
@@ -5502,9 +5498,7 @@ tests.integration(path.join(__dirname, ".."), {
 							await waitForState(
 								harness,
 								invalidWindupStateId,
-								state =>
-									state.ack === true &&
-									state.val === currentPidParameters.windup_limit_percentage,
+								state => state.ack === true && state.val === currentPidParameters.windup_limit_percentage,
 							);
 						},
 						"POST",
