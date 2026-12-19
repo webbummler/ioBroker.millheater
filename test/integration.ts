@@ -5189,6 +5189,8 @@ tests.integration(path.join(__dirname, ".."), {
 				windup_limit_percentage: 95,
 			};
 
+			let currentPidParameters = { ...initialParameters };
+
 			before(async function (this: Mocha.Context) {
 				this.timeout(35000);
 				logSuiteStart("29 - PID parameters");
@@ -5362,6 +5364,7 @@ tests.integration(path.join(__dirname, ".."), {
 						deviceState(MAC_A, `settings.pid_parameters.${update.key}`),
 						state => state.val === update.value && state.ack === true,
 					);
+					currentPidParameters = { ...expectedParameters };
 				}
 
 				// A failed POST must release the mutex before re-reading the complete PID parameter set.
@@ -5385,20 +5388,30 @@ tests.integration(path.join(__dirname, ".."), {
 				}
 
 				const postsBeforeInvalidValue = panelMock.countRequests("POST", "/pid-parameters");
-
-				await panelMock.assertNoRequestAfter(
-					async () => {
-						await harness.states.setStateAsync(
-							deviceState(MAC_A, "settings.pid_parameters.windup_limit_percentage"),
-							{
+				const invalidWindupStateId = deviceState(MAC_A, "settings.pid_parameters.windup_limit_percentage");
+				failureDiagnostics.pidValidationStep = "windup_limit_percentage=101";
+				try {
+					await panelMock.assertNoRequestAfter(
+						async () => {
+							const requestOffset = panelMock.requests.length;
+							await harness.states.setStateAsync(invalidWindupStateId, {
 								val: 101,
 								ack: false,
-							},
-						);
-					},
-					"POST",
-					"/pid-parameters",
-				);
+							});
+							await panelMock.waitForRequest("GET", "/pid-parameters", requestOffset);
+							await waitForState(
+								harness,
+								invalidWindupStateId,
+								state => state.ack === true && state.val === expectedParameters.windup_limit_percentage,
+							);
+						},
+						"POST",
+						"/pid-parameters",
+					);
+				} catch (error) {
+					throw new Error("PID validation failed while rejecting windup_limit_percentage=101.", { cause: error });
+				}
+				failureDiagnostics.pidValidationStep = undefined;
 
 				assert.strictEqual(
 					panelMock.countRequests("POST", "/pid-parameters"),
@@ -5428,38 +5441,72 @@ tests.integration(path.join(__dirname, ".."), {
 				const invalidValues = [-1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
 
 				const postsBeforeInvalid = panelMock.countRequests("POST", "/pid-parameters");
+				failureDiagnostics.pidValidationStep = undefined;
 
 				for (const key of parameterKeys) {
 					const stateId = deviceState(MAC_A, `settings.pid_parameters.${key}`);
 
 					for (const value of invalidValues) {
-						await panelMock.assertNoRequestAfter(
-							async () => {
-								await harness.states.setStateAsync(stateId, {
-									val: value,
-									ack: false,
-								});
-							},
-							"POST",
-							"/pid-parameters",
-						);
+						const valueLabel = Number.isNaN(value)
+							? "NaN"
+							: value === Number.POSITIVE_INFINITY
+								? "Infinity"
+								: value === Number.NEGATIVE_INFINITY
+									? "-Infinity"
+									: String(value);
+						const step = `${key}=${valueLabel}`;
+						failureDiagnostics.pidValidationStep = step;
+
+						try {
+							await panelMock.assertNoRequestAfter(
+								async () => {
+									const requestOffset = panelMock.requests.length;
+									await harness.states.setStateAsync(stateId, {
+										val: value,
+										ack: false,
+									});
+									await panelMock.waitForRequest("GET", "/pid-parameters", requestOffset);
+									await waitForState(
+										harness,
+										stateId,
+										state => state.ack === true && state.val === currentPidParameters[key],
+									);
+								},
+								"POST",
+								"/pid-parameters",
+							);
+						} catch (error) {
+							throw new Error(`PID validation failed while rejecting ${step}.`, { cause: error });
+						}
+						failureDiagnostics.pidValidationStep = undefined;
 					}
 				}
 
 				// Windup limit must additionally reject values above 100.
-				await panelMock.assertNoRequestAfter(
-					async () => {
-						await harness.states.setStateAsync(
-							deviceState(MAC_A, "settings.pid_parameters.windup_limit_percentage"),
-							{
+				const invalidWindupStateId = deviceState(MAC_A, "settings.pid_parameters.windup_limit_percentage");
+				failureDiagnostics.pidValidationStep = "windup_limit_percentage=101";
+				try {
+					await panelMock.assertNoRequestAfter(
+						async () => {
+							const requestOffset = panelMock.requests.length;
+							await harness.states.setStateAsync(invalidWindupStateId, {
 								val: 101,
 								ack: false,
-							},
-						);
-					},
-					"POST",
-					"/pid-parameters",
-				);
+							});
+							await panelMock.waitForRequest("GET", "/pid-parameters", requestOffset);
+							await waitForState(
+								harness,
+								invalidWindupStateId,
+								state => state.ack === true && state.val === currentPidParameters.windup_limit_percentage,
+							);
+						},
+						"POST",
+						"/pid-parameters",
+					);
+				} catch (error) {
+					throw new Error("PID validation failed while rejecting windup_limit_percentage=101.", { cause: error });
+				}
+				failureDiagnostics.pidValidationStep = undefined;
 
 				assert.strictEqual(
 					panelMock.countRequests("POST", "/pid-parameters"),
