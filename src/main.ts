@@ -135,13 +135,9 @@ class Millheater extends utils.Adapter {
 			);
 		}
 
-		this.log.debug("Startup: creating instance information objects.");
 		await this.createInstanceInfoObjects();
-		this.log.debug("Startup: instance information objects created.");
 
-		this.log.debug("Startup: setting existing device trees offline.");
 		await this.setExistingDeviceTreesOffline();
-		this.log.debug("Startup: existing device trees are offline.");
 		this.subscribeStates("*");
 
 		this.log.info("Configuration loaded.");
@@ -229,15 +225,12 @@ class Millheater extends utils.Adapter {
 
 	/** Create the adapter-level information channel and aggregate connection state. */
 	private async createInstanceInfoObjects(): Promise<void> {
-		this.log.debug("Startup: ensuring the info channel exists.");
 		await this.setObjectNotExists("info", {
 			type: "channel",
 			common: { name: "Information" },
 			native: {},
 		});
-		this.log.debug("Startup: info channel is ready.");
 
-		this.log.debug("Startup: ensuring info.connection exists.");
 		await this.setObjectNotExists("info.connection", {
 			type: "state",
 			common: {
@@ -261,9 +254,7 @@ class Millheater extends utils.Adapter {
 			},
 			native: {},
 		});
-		this.log.debug("Startup: info.connection is ready.");
 
-		this.log.debug("Startup: ensuring info.discoveryRunning exists.");
 		await this.setObjectNotExists("info.discoveryRunning", {
 			type: "state",
 			common: {
@@ -278,18 +269,13 @@ class Millheater extends utils.Adapter {
 			},
 			native: {},
 		});
-		this.log.debug("Startup: info.discoveryRunning is ready.");
 
 		// Reset an interrupted discovery after an adapter restart.
-		this.log.debug("Startup: resetting info.discoveryRunning.");
 		await this.setState("info.discoveryRunning", false, true);
-		this.log.debug("Startup: info.discoveryRunning reset completed.");
 
 		// Use setState because startup must wait until the initial offline state has been written.
 		// setStateChanged does not return a Promise that can be awaited.
-		this.log.debug("Startup: setting adapter info.connection to false.");
 		await this.setState("info.connection", false, true);
-		this.log.debug("Startup: adapter info.connection initialized.");
 	}
 
 	/**
@@ -324,41 +310,23 @@ class Millheater extends utils.Adapter {
 			throw new Error("Cannot create device objects before the MAC address has been registered.");
 		}
 
-		this.log.debug(
-			`Creating device objects for ${deviceId} (${device.configuredHost}): waiting for device-tree lock.`,
-		);
 		await this.deviceTreeCleanupMutex.runExclusive(async () => {
-			this.log.debug(`Creating device objects for ${deviceId}: device-tree lock acquired.`);
 			const normalizedDeviceId = deviceId.toLowerCase();
 			const normalizedHost = device.configuredHost.trim().toLowerCase();
 
-			this.log.debug(`Creating device objects for ${deviceId}: reading existing device-tree IDs.`);
 			const deviceIds = await this.getDeviceTreeRows();
-			this.log.debug(
-				`Creating device objects for ${deviceId}: found ${deviceIds.length} existing device tree(s).`,
-			);
 
 			// Retire an older MAC tree still associated with this host.
 			// This also handles MAC changes detected immediately after an adapter restart.
 			for (const existingDeviceId of deviceIds) {
 				if (existingDeviceId === normalizedDeviceId) {
-					this.log.debug(`Creating device objects for ${deviceId}: skipping its existing device tree.`);
 					continue;
 				}
 				if (this.devicesById.has(existingDeviceId)) {
-					this.log.debug(
-						`Creating device objects for ${deviceId}: skipping active device tree ${existingDeviceId}.`,
-					);
 					continue;
 				}
 
-				this.log.debug(
-					`Creating device objects for ${deviceId}: reading possible previous device tree ${existingDeviceId}.`,
-				);
 				const existingObject = await this.getObjectAsync(existingDeviceId);
-				this.log.debug(
-					`Creating device objects for ${deviceId}: previous device tree ${existingDeviceId} ${existingObject ? "found" : "not found"}.`,
-				);
 				if (!existingObject) {
 					continue;
 				}
@@ -367,21 +335,11 @@ class Millheater extends utils.Adapter {
 				const existingHost = typeof native.host === "string" ? native.host.trim().toLowerCase() : "";
 
 				if (existingHost !== normalizedHost) {
-					this.log.debug(
-						`Creating device objects for ${deviceId}: previous tree ${existingDeviceId} belongs to another host.`,
-					);
 					continue;
 				}
 
-				this.log.debug(
-					`Creating device objects for ${deviceId}: setting previous tree ${existingDeviceId} offline.`,
-				);
 				await this.setDeviceUnreachable(existingDeviceId, true);
-				this.log.debug(
-					`Creating device objects for ${deviceId}: previous tree ${existingDeviceId} is offline.`,
-				);
 
-				this.log.debug(`Creating device objects for ${deviceId}: retiring previous tree ${existingDeviceId}.`);
 				await this.extendObject(existingDeviceId, {
 					native: {
 						host: "",
@@ -389,20 +347,13 @@ class Millheater extends utils.Adapter {
 						retiredAt: Date.now(),
 					},
 				});
-				this.log.debug(`Retired previous Mill device tree ${existingDeviceId} after MAC change.`);
 			}
 
 			// Only a genuinely new MAC-based device tree requires another slot.
 			if (!deviceIds.includes(normalizedDeviceId)) {
-				this.log.debug(`Creating device objects for ${deviceId}: cleaning up an old tree if required.`);
 				await this.cleanupDeviceTreesLocked(deviceIds, 1, normalizedHost);
-				this.log.debug(`Creating device objects for ${deviceId}: historical tree cleanup completed.`);
 
-				this.log.debug(`Creating device objects for ${deviceId}: refreshing device-tree IDs.`);
 				const remainingDeviceIds = await this.getDeviceTreeRows();
-				this.log.debug(
-					`Creating device objects for ${deviceId}: ${remainingDeviceIds.length} device tree(s) remain.`,
-				);
 				if (remainingDeviceIds.length >= MAX_DEVICE_TREES) {
 					throw new Error(
 						`Cannot create device tree for ${deviceId}: the limit of ${MAX_DEVICE_TREES} device trees has been reached and no historical tree can safely be removed.`,
@@ -410,7 +361,6 @@ class Millheater extends utils.Adapter {
 				}
 			}
 
-			this.log.debug(`Creating device objects for ${deviceId}: ensuring device root object exists.`);
 			await this.setObjectNotExists(deviceId, {
 				type: "device",
 				common: {
@@ -425,15 +375,10 @@ class Millheater extends utils.Adapter {
 					retiredAt: 0,
 				},
 			});
-			this.log.debug(`Creating device objects for ${deviceId}: device root object exists.`);
 
 			// Also reactivate an existing tree when its MAC address returns.
 			// Read the existing device object to validate it and check for the deprecated onlineId.
-			this.log.debug(`Creating device objects for ${deviceId}: reading device root object.`);
 			const existingDeviceObject = await this.getObjectAsync(deviceId);
-			this.log.debug(
-				`Creating device objects for ${deviceId}: device root object ${existingDeviceObject ? "read" : "not found"}.`,
-			);
 
 			if (!existingDeviceObject || existingDeviceObject.type !== "device") {
 				throw new Error(`Device object ${deviceId} is missing or is not a device during initialization.`);
@@ -448,7 +393,6 @@ class Millheater extends utils.Adapter {
 				delete remainingStatusStates.onlineId;
 
 				// A complete object update is only necessary while the deprecated key still exists.
-				this.log.debug(`Creating device objects for ${deviceId}: removing deprecated statusStates.onlineId.`);
 				await this.setObject(deviceId, {
 					...existingDeviceObject,
 					common: {
@@ -466,11 +410,9 @@ class Millheater extends utils.Adapter {
 						retiredAt: 0,
 					},
 				});
-				this.log.debug(`Creating device objects for ${deviceId}: deprecated statusStates.onlineId removed.`);
 			} else {
 				// Normal case: update only the properties managed by this adapter.
 				// Other common, statusStates and native properties remain untouched.
-				this.log.debug(`Creating device objects for ${deviceId}: updating managed device metadata.`);
 				await this.extendObject(deviceId, {
 					common: {
 						name: device.userDefinedName,
@@ -484,10 +426,8 @@ class Millheater extends utils.Adapter {
 						retiredAt: 0,
 					},
 				});
-				this.log.debug(`Creating device objects for ${deviceId}: managed device metadata updated.`);
 			}
 
-			this.log.debug(`Creating device objects for ${deviceId}: device metadata updated.`);
 
 			const isNewDeviceTree = !deviceIds.includes(normalizedDeviceId);
 
@@ -497,7 +437,6 @@ class Millheater extends utils.Adapter {
 				}
 
 				if (isNewDeviceTree) {
-					this.log.debug(`Creating device objects for ${deviceId}: creating channel ${id}.`);
 				}
 				await this.setObjectNotExists(`${deviceId}.${id}`, {
 					type: "channel",
@@ -505,7 +444,6 @@ class Millheater extends utils.Adapter {
 					native: {},
 				});
 				if (isNewDeviceTree) {
-					this.log.debug(`Creating device objects for ${deviceId}: channel ${id} created.`);
 				}
 			}
 
@@ -515,7 +453,6 @@ class Millheater extends utils.Adapter {
 				}
 
 				if (isNewDeviceTree) {
-					this.log.debug(`Creating device objects for ${deviceId}: creating state ${state.id}.`);
 				}
 				await this.setObjectNotExists(`${deviceId}.${state.id}`, {
 					type: "state",
@@ -523,19 +460,12 @@ class Millheater extends utils.Adapter {
 					native: {},
 				});
 				if (isNewDeviceTree) {
-					this.log.debug(`Creating device objects for ${deviceId}: state ${state.id} created.`);
 				}
 			}
 
-			this.log.debug(`Creating device objects for ${deviceId}: channels and states created.`);
 
 			// A new MAC starts unreachable until its status has been successfully processed.
-			this.log.debug(
-				`Creating device objects for ${deviceId}: setting device offline until status is processed.`,
-			);
 			await this.setDeviceUnreachable(deviceId, true);
-			this.log.debug(`Creating device objects for ${deviceId}: device set offline.`);
-			this.log.debug(`Creating device objects for ${deviceId}: initialization completed.`);
 		});
 	}
 
@@ -656,18 +586,12 @@ class Millheater extends utils.Adapter {
 	/** Set every previously created MAC-based device tree offline at adapter startup. */
 	private async setExistingDeviceTreesOffline(): Promise<void> {
 		try {
-			this.log.debug("Startup: waiting for the device-tree cleanup lock.");
 			await this.deviceTreeCleanupMutex.runExclusive(async () => {
-				this.log.debug("Startup: device-tree cleanup lock acquired.");
-				this.log.debug("Startup: reading existing device-tree IDs.");
 				const deviceIds = await this.getDeviceTreeRows();
-				this.log.debug(`Startup: found ${deviceIds.length} existing device tree(s).`);
 				const offlineWrites: Promise<void>[] = [];
 
 				for (const deviceId of deviceIds) {
-					this.log.debug(`Startup: reading existing device object ${deviceId}.`);
 					const object = await this.getObjectAsync(deviceId);
-					this.log.debug(`Startup: existing device object ${deviceId} ${object ? "found" : "not found"}.`);
 					if (object) {
 						const native =
 							typeof object.native === "object" ? (object.native as Record<string, unknown>) : {};
@@ -685,14 +609,12 @@ class Millheater extends utils.Adapter {
 						if (host && this.configuredDeviceHosts.has(host)) {
 							// Migrate existing active trees and refresh their ownership.
 							if (currentRetiredAt !== 0 || ownerHost !== host) {
-								this.log.debug(`Startup: refreshing ownership metadata for ${deviceId}.`);
 								await this.extendObject(deviceId, {
 									native: {
 										ownerHost: host,
 										retiredAt: 0,
 									},
 								});
-								this.log.debug(`Startup: ownership metadata updated for ${deviceId}.`);
 							}
 						} else {
 							// Preserve the original owner when retiring a device tree.
@@ -704,7 +626,6 @@ class Millheater extends utils.Adapter {
 								currentRetiredAt <= 0 ||
 								(retainedOwnerHost && retainedOwnerHost !== ownerHost)
 							) {
-								this.log.debug(`Startup: retiring unconfigured device tree ${deviceId}.`);
 								await this.extendObject(deviceId, {
 									native: {
 										host: "",
@@ -712,7 +633,6 @@ class Millheater extends utils.Adapter {
 										retiredAt,
 									},
 								});
-								this.log.debug(`Startup: device tree ${deviceId} retired.`);
 							}
 						}
 					}
@@ -720,9 +640,7 @@ class Millheater extends utils.Adapter {
 					// Keep the official unreachable state and its legacy mirror in sync.
 					offlineWrites.push(
 						(async () => {
-							this.log.debug(`Startup: setting existing device ${deviceId} offline.`);
 							await this.setDeviceUnreachable(deviceId, true);
-							this.log.debug(`Startup: existing device ${deviceId} is offline.`);
 						})().catch(error => {
 							this.log.warn(
 								`Could not set existing Mill device ${deviceId} offline: ${error instanceof Error ? error.message : String(error)}`,
@@ -731,16 +649,11 @@ class Millheater extends utils.Adapter {
 					);
 				}
 
-				this.log.debug(`Startup: waiting for ${offlineWrites.length} device offline update(s).`);
 				await Promise.all(offlineWrites);
-				this.log.debug("Startup: all existing device offline updates completed.");
 
 				// Remove excess historical trees, but never active or unknown-owner trees.
-				this.log.debug("Startup: cleaning up historical device trees.");
 				await this.cleanupDeviceTreesLocked(deviceIds);
-				this.log.debug("Startup: historical device-tree cleanup completed.");
 			});
-			this.log.debug("Startup: device-tree startup cleanup completed.");
 		} catch (error) {
 			this.log.warn(
 				`Could not set existing Mill device trees offline: ${error instanceof Error ? error.message : String(error)}`,
@@ -875,13 +788,10 @@ class Millheater extends utils.Adapter {
 			if (normalizedPreviousDeviceId && normalizedPreviousDeviceId !== normalizedDeviceId) {
 				const oldUnreachableStateId = `${normalizedPreviousDeviceId}.info.unreachable`;
 
-				this.log.debug(`MAC change: setting ${oldUnreachableStateId} to true.`);
 
 				await this.setDeviceUnreachable(normalizedPreviousDeviceId, true);
 
-				this.log.debug(`MAC change: setDeviceUnreachable completed for ${normalizedPreviousDeviceId}.`);
 
-				this.log.debug(`MAC change: retiring previous device tree ${normalizedPreviousDeviceId}.`);
 				await this.extendObject(normalizedPreviousDeviceId, {
 					native: {
 						host: "",
@@ -889,7 +799,6 @@ class Millheater extends utils.Adapter {
 						retiredAt: Date.now(),
 					},
 				});
-				this.log.debug(`MAC change: extendObject completed for ${normalizedPreviousDeviceId}.`);
 
 				if (this.devicesById.get(normalizedPreviousDeviceId) === device) {
 					this.devicesById.delete(normalizedPreviousDeviceId);
@@ -898,7 +807,6 @@ class Millheater extends utils.Adapter {
 
 			// Claim the MAC only after all ownership checks have succeeded.
 			this.devicesById.set(normalizedDeviceId, device);
-			this.log.debug(`MAC change: registered ${normalizedDeviceId} for ${device.userDefinedName}.`);
 
 			return true;
 		});
