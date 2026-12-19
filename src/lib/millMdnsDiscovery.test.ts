@@ -38,7 +38,14 @@ const ioPackageConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../i
 
 const adminConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../admin/jsonConfig.json"), "utf8")) as {
 	items: {
-		discoverDevices: { type: string; command: string; useNative: boolean; jsonData: string; timeout: number; disabled: string };
+		discoverDevices: {
+			type: string;
+			command: string;
+			useNative: boolean;
+			jsonData: string;
+			timeout: number;
+			disabled: string;
+		};
 		_newlyDiscoveredHosts: {
 			type: string;
 			default: unknown;
