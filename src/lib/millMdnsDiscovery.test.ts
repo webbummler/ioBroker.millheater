@@ -244,6 +244,56 @@ describe("MillMdnsDiscovery", () => {
 		assert.equal(destroyed, 1);
 	});
 
+	it("rejects discovery when the scan timeout cannot be scheduled", async () => {
+		const timers: MillDiscoveryTimers<number> = {
+			schedule: () => null,
+			cancel: () => undefined,
+		};
+		let created = false;
+		const discovery = new MillMdnsDiscovery<number>(timers, () => {
+			created = true;
+			throw new Error("Bonjour must not be created without a scan timeout.");
+		});
+
+		await assert.rejects(discovery.scan(), /Could not schedule the mDNS discovery timeout/);
+		assert.equal(created, false);
+	});
+
+	it("rejects discovery and cleans up when the repeat-query timer cannot be scheduled", async () => {
+		let scheduleCalls = 0;
+		const cancelled: number[] = [];
+		const timers: MillDiscoveryTimers<number> = {
+			schedule: () => {
+				scheduleCalls++;
+				return scheduleCalls === 1 ? 1 : undefined;
+			},
+			cancel: timer => cancelled.push(timer),
+		};
+		let stopped = false;
+		let destroyed = false;
+		const browser = new EventEmitter() as TestBrowser;
+		browser.stop = () => {
+			stopped = true;
+		};
+		browser.update = () => undefined;
+		const discovery = new MillMdnsDiscovery<number>(
+			timers,
+			() =>
+				({
+					find: () => browser,
+					destroy: (callback?: () => void) => {
+						destroyed = true;
+						callback?.();
+					},
+				}) as never,
+		);
+
+		await assert.rejects(discovery.scan(), /Could not schedule the mDNS repeat query/);
+		assert.deepEqual(cancelled, [1]);
+		assert.equal(stopped, true);
+		assert.equal(destroyed, true);
+	});
+
 	it("collects announcements for the full discovery window and closes Bonjour", async () => {
 		const scheduled: Array<{ callback: () => void; delayMs: number }> = [];
 		const cancelled: number[] = [];
@@ -423,6 +473,26 @@ describe("verifyMillApiDevice", () => {
 		signal?: AbortSignal,
 	): Promise<VerifiedMillDevice> => verifyMillApiDevice(requestHost, expectedMac, timeoutMs, testTimers, signal);
 
+	it("rejects API verification when its timeout cannot be scheduled", async () => {
+		let receivedRequests = 0;
+		await startServer(() => {
+			receivedRequests++;
+		});
+
+		for (const missingTimer of [null, undefined]) {
+			const timers: MillDiscoveryTimers<number> = {
+				schedule: () => missingTimer,
+				cancel: () => undefined,
+			};
+			await assert.rejects(
+				verifyMillApiDevice(host, EXPECTED_MAC, 1_000, timers),
+				/Could not schedule the Mill API verification timeout/,
+			);
+		}
+
+		assert.equal(receivedRequests, 0);
+	});
+
 	it("accepts a /status response that confirms the advertised MAC", async () => {
 		await startServer((_request, response) => {
 			response.writeHead(200, { "Content-Type": "application/json" });
@@ -540,6 +610,29 @@ describe("verifyMillApiDevice", () => {
 		assert.equal(result.skippedKnownMacs, 0);
 		assert.equal(result.rejectedCandidates, 0);
 		assert.equal((result.devices[1] as { userDefinedName: string }).userDefinedName, "Hallway");
+	});
+
+	it("rejects an invalid candidate without aborting other device verification", async () => {
+		await startServer((_request, response) => {
+			response.writeHead(200, { "Content-Type": "application/json" });
+			response.end(
+				JSON.stringify({
+					status: "ok",
+					name: "Mill HeaterGen3Panel",
+					mac_address: "AA:BB:CC:DD:EE:FF",
+				}),
+			);
+		});
+
+		const candidates: DiscoveredMillDevice[] = [
+			{ macAddress: EXPECTED_MAC, address: "127.0.0.1", port: 0, name: "Invalid candidate" },
+			{ macAddress: EXPECTED_MAC, address: "127.0.0.1", port: Number(host.split(":")[1]), name: "Panel" },
+		];
+		const result = await verifyAndMergeMillDevices(candidates, [], [], 1_000, 84, testTimers);
+
+		assert.equal(result.devices.length, 1);
+		assert.equal(result.rejectedCandidates, 1);
+		assert.deepEqual(result.rejectedCandidateReasons, { "invalid candidate": 1 });
 	});
 
 	it("treats an explicit default port as the same configured host", async () => {
