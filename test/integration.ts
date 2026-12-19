@@ -596,7 +596,6 @@ function createTrackedServer(handler: RequestHandler): TrackedServer {
 	});
 	server.on("listening", () => recordEvent("server listening"));
 	server.on("close", () => recordEvent("server closed"));
-	server.on("error", error => recordEvent("server error: " + error.message));
 
 	const trackedServer: TrackedServer = {
 		server,
