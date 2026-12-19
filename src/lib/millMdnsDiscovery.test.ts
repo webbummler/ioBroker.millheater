@@ -37,7 +37,7 @@ const ioPackageConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../i
 
 const adminConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../admin/jsonConfig.json"), "utf8")) as {
 	items: {
-		discoverDevices: { type: string; command: string; useNative: boolean; jsonData: string; timeout: number };
+		discoverDevices: { type: string; command: string; useNative: boolean; jsonData: string; timeout: number; disabled: string };
 		_newlyDiscoveredHosts: {
 			type: string;
 			default: unknown;
@@ -79,7 +79,8 @@ describe("Admin discovery configuration", () => {
 		assert.equal(adminConfig.items.discoverDevices.type, "sendTo");
 		assert.equal(adminConfig.items.discoverDevices.command, "discoverMillDevices");
 		assert.equal(adminConfig.items.discoverDevices.useNative, true);
-		assert.equal(adminConfig.items.discoverDevices.timeout, 25_000);
+		assert.equal(adminConfig.items.discoverDevices.timeout, 35_000);
+		assert.equal(adminConfig.items.discoverDevices.disabled, "!_alive");
 		assert.ok(adminConfig.items.discoverDevices.jsonData.includes("_newlyDiscoveredHosts"));
 
 		assert.equal(adminConfig.items._newlyDiscoveredHosts.type, "chips");
