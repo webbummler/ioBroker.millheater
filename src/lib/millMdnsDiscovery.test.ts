@@ -11,6 +11,7 @@ import {
 	normalizeMillHost,
 	mergePendingDiscoveryHosts,
 	MILL_MDNS_DISCOVERY_TIMEOUT_MS,
+	MAX_MDNS_CANDIDATES,
 	MillMdnsDiscovery,
 	parseMillMdnsService,
 	verifyAndMergeMillDevices,
@@ -293,6 +294,42 @@ describe("MillMdnsDiscovery", () => {
 		assert.deepEqual(cancelled, [1]);
 		assert.equal(stopped, true);
 		assert.equal(destroyed, true);
+	});
+
+	it("collects candidates up to the configured device limit", async () => {
+		let nextTimer = 0;
+		const timers: MillDiscoveryTimers<number> = {
+			schedule: () => ++nextTimer,
+			cancel: () => undefined,
+		};
+		const browser = new EventEmitter() as TestBrowser;
+		browser.stop = () => undefined;
+		browser.update = () => undefined;
+		const discovery = new MillMdnsDiscovery<number>(
+			timers,
+			() =>
+				({
+					find: (_options: unknown, onup?: (service: unknown) => void) => {
+						if (onup) {
+							browser.on("up", onup);
+						}
+						return browser;
+					},
+					destroy: (callback?: () => void) => callback?.(),
+				}) as never,
+		);
+
+		const result = discovery.scan();
+		for (let index = 0; index < MAX_MDNS_CANDIDATES + 2; index++) {
+			const macAddress = `aabbcc${index.toString(16).padStart(6, "0")}`;
+			browser.emit("up", {
+				...validService,
+				txt: { ...validService.txt, id: `mill_panel_${macAddress}` },
+			});
+		}
+
+		await discovery.stop();
+		assert.equal((await result).length, MAX_MDNS_CANDIDATES);
 	});
 
 	it("collects announcements for the full discovery window and closes Bonjour", async () => {
