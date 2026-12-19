@@ -24,7 +24,8 @@ export const MAX_MDNS_VERIFICATIONS = 12;
  * Each verification is capped at three seconds, so candidate checks take at most
  * twelve seconds after the short mDNS discovery window.
  */
-export const MAX_MDNS_CANDIDATES = MAX_MDNS_VERIFICATIONS * 4;
+/** Keep candidate collection aligned with the adapter's configured-device limit. */
+export const MAX_MDNS_CANDIDATES = 84;
 const MAX_STATUS_RESPONSE_SIZE = 64 * 1024;
 
 /** Timer functions supplied by the owning adapter or by a test. */
@@ -49,11 +50,7 @@ export function normalizeMillHost(host: string): string {
 	if (!isValidDeviceHost(normalized)) {
 		return normalized;
 	}
-	const separator = normalized.lastIndexOf(":");
-	if (separator > 0) {
-		return `${normalized.slice(0, separator)}:${normalized.slice(separator + 1)}`;
-	}
-	return `${normalized}:80`;
+	return normalized.includes(":") ? normalized : `${normalized}:80`;
 }
 
 /**
@@ -258,9 +255,13 @@ export class MillMdnsDiscovery<TTimer> {
 		return new Promise((resolve, reject) => {
 			this.resolveResult = resolve;
 			this.rejectResult = reject;
-			this.timer = this.timers.schedule(() => this.finish(), timeoutMs);
 
 			try {
+				this.timer = this.timers.schedule(() => this.finish(), timeoutMs);
+				if (this.timer == null) {
+					throw new Error("Could not schedule the mDNS discovery timeout.");
+				}
+
 				this.instance = this.createBonjour(error => {
 					queueMicrotask(() => this.finish(error));
 				});
@@ -288,6 +289,9 @@ export class MillMdnsDiscovery<TTimer> {
 						this.browser?.update();
 					}
 				}, 2_000);
+				if (this.updateTimer == null) {
+					throw new Error("Could not schedule the mDNS repeat query.");
+				}
 			} catch (error) {
 				this.finish(error);
 			}
@@ -420,9 +424,7 @@ export async function verifyMillApiDevice<TTimer>(
 		const decoder = new StringDecoder("utf8");
 
 		const request = http.request(url, { method: "GET" });
-		const totalTimeout = timers.schedule(() => {
-			request.destroy(new Error("Timeout verifying the Mill device."));
-		}, timeoutMs);
+		let totalTimeout: TTimer | null | undefined;
 		const abortRequest = (): void => {
 			request.destroy(new Error("Mill device discovery was cancelled."));
 		};
@@ -431,7 +433,7 @@ export async function verifyMillApiDevice<TTimer>(
 				return;
 			}
 			settled = true;
-			if (totalTimeout !== undefined && totalTimeout !== null) {
+			if (totalTimeout != null) {
 				timers.cancel(totalTimeout);
 			}
 			signal?.removeEventListener("abort", abortRequest);
@@ -447,6 +449,20 @@ export async function verifyMillApiDevice<TTimer>(
 
 		// Register the error handler before an already-aborted signal can destroy the request.
 		request.on("error", error => finish(error));
+
+		try {
+			totalTimeout = timers.schedule(() => {
+				request.destroy(new Error("Timeout verifying the Mill device."));
+			}, timeoutMs);
+			if (totalTimeout == null) {
+				throw new Error("Could not schedule the Mill API verification timeout.");
+			}
+		} catch (error) {
+			const scheduleError = toDiscoveryError(error);
+			request.destroy(scheduleError);
+			finish(scheduleError);
+			return;
+		}
 
 		if (signal) {
 			signal.addEventListener("abort", abortRequest, { once: true });
@@ -541,6 +557,9 @@ function getVerificationFailureCategory(error: unknown): string {
 	if (/MAC address/i.test(message)) {
 		return "MAC mismatch";
 	}
+	if (/discovered Mill device address is invalid/i.test(message)) {
+		return "invalid candidate";
+	}
 	if (/JSON/i.test(message)) {
 		return "invalid JSON response";
 	}
@@ -607,19 +626,20 @@ export async function verifyAndMergeMillDevices<TTimer>(
 	const worker = async (): Promise<void> => {
 		while (nextCandidate < candidates.length && devices.length < maxDevices && !signal?.aborted) {
 			const candidate = candidates[nextCandidate++];
-			const host = getMillDiscoveredHost(candidate);
-			const hostKey = normalizeMillHost(host);
-
-			if (configuredHosts.has(hostKey)) {
-				skippedConfiguredHosts++;
-				continue;
-			}
-			if (knownMacs.has(candidate.macAddress)) {
-				skippedKnownMacs++;
-				continue;
-			}
 
 			try {
+				const host = getMillDiscoveredHost(candidate);
+				const hostKey = normalizeMillHost(host);
+
+				if (configuredHosts.has(hostKey)) {
+					skippedConfiguredHosts++;
+					continue;
+				}
+				if (knownMacs.has(candidate.macAddress)) {
+					skippedKnownMacs++;
+					continue;
+				}
+
 				const verified = await verifyMillApiDevice(host, candidate.macAddress, timeoutMs, timers, signal);
 				if (devices.length >= maxDevices) {
 					continue;
