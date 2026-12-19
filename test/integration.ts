@@ -439,7 +439,7 @@ let nextMockServerId = 1;
  * @returns Server and request inspection helpers
  */
 function createTrackedServer(handler: RequestHandler): TrackedServer {
-	const serverId = \`mock-\${nextMockServerId++}\`;
+	const serverId = `mock-${nextMockServerId++}`;
 	const requests: TrackedRequest[] = [];
 	const waiters: RequestWaiter[] = [];
 	const recentEvents: string[] = [];
@@ -451,7 +451,7 @@ function createTrackedServer(handler: RequestHandler): TrackedServer {
 	let nextRequestId = 1;
 
 	const recordEvent = (message: string): void => {
-		recentEvents.push(\`\${new Date().toISOString()} \${message}\`);
+		recentEvents.push(`${new Date().toISOString()} ${message}`);
 		if (recentEvents.length > 80) {
 			recentEvents.shift();
 		}
@@ -461,33 +461,33 @@ function createTrackedServer(handler: RequestHandler): TrackedServer {
 		const socketId = socketIds.get(request.socket) ?? 0;
 		const requestId = nextRequestId++;
 		const requestLabel = [
-			\`request #\${requestId}\`,
-			\`on socket #\${socketId}\`,
+			`request #${requestId}`,
+			`on socket #${socketId}`,
 			request.method || "?",
 			request.url || "/",
 		].join(" ");
 		pendingRequests.set(requestId, requestLabel);
-		recordEvent(\`received \${requestLabel}\`);
+		recordEvent(`received ${requestLabel}`);
 
-		request.on("aborted", () => recordEvent(\`request aborted: \${requestLabel}\`));
-		request.on("error", error => recordEvent(\`request error: \${requestLabel}: \${error.message}\`));
+		request.on("aborted", () => recordEvent(`request aborted: ${requestLabel}`));
+		request.on("error", error => recordEvent(`request error: ${requestLabel}: ${error.message}`));
 		request.on("close", () => {
 			if (!request.complete) {
-				recordEvent(\`request closed before body completed: \${requestLabel}\`);
+				recordEvent(`request closed before body completed: ${requestLabel}`);
 			}
 		});
 
 		response.on("finish", () => {
-			recordEvent(\`response finished: \${requestLabel}, HTTP \${response.statusCode}\`);
+			recordEvent(`response finished: ${requestLabel}, HTTP ${response.statusCode}`);
 			pendingRequests.delete(requestId);
 		});
 		response.on("close", () => {
 			if (!response.writableFinished) {
-				recordEvent(\`response closed before finish: \${requestLabel}, HTTP \${response.statusCode}\`);
+				recordEvent(`response closed before finish: ${requestLabel}, HTTP ${response.statusCode}`);
 			}
 			pendingRequests.delete(requestId);
 		});
-		response.on("error", error => recordEvent(\`response error: \${requestLabel}: \${error.message}\`));
+		response.on("error", error => recordEvent(`response error: ${requestLabel}: ${error.message}`));
 
 		let rawBody = "";
 		request.on("data", chunk => {
@@ -495,7 +495,7 @@ function createTrackedServer(handler: RequestHandler): TrackedServer {
 		});
 		request.on("end", () => {
 			recordEvent(
-				\`request body completed: \${requestLabel}, \${Buffer.byteLength(rawBody)} byte(s)\`,
+				`request body completed: ${requestLabel}, ${Buffer.byteLength(rawBody)} byte(s)`,
 			);
 
 			let body: unknown;
@@ -514,7 +514,7 @@ function createTrackedServer(handler: RequestHandler): TrackedServer {
 				rawBody,
 			};
 			const requestIndex = requests.push(record) - 1;
-			recentRequests.push(\`\${requestLabel}, body complete\`);
+			recentRequests.push(`${requestLabel}, body complete`);
 			if (recentRequests.length > 20) {
 				recentRequests.shift();
 			}
@@ -535,23 +535,23 @@ function createTrackedServer(handler: RequestHandler): TrackedServer {
 
 			const result = handler(record) || {};
 			recordEvent(
-				\`handler completed: \${requestLabel}, planned HTTP \${result.statusCode ?? 200}\`,
+				`handler completed: ${requestLabel}, planned HTTP ${result.statusCode ?? 200}`,
 			);
 			const sendResponse = (): void => {
 				if (response.destroyed) {
-					recordEvent(\`response skipped because connection was destroyed: \${requestLabel}\`);
+					recordEvent(`response skipped because connection was destroyed: ${requestLabel}`);
 					return;
 				}
 				response.statusCode = result.statusCode ?? 200;
 				response.setHeader("Content-Type", "application/json");
-				recordEvent(\`response started: \${requestLabel}, HTTP \${response.statusCode}\`);
+				recordEvent(`response started: ${requestLabel}, HTTP ${response.statusCode}`);
 				if (result.chunks !== undefined) {
 					const chunks = result.chunks;
 					let chunkIndex = 0;
 
 					const sendNextChunk = (): void => {
 						if (response.destroyed) {
-							recordEvent(\`chunked response interrupted: \${requestLabel}\`);
+							recordEvent(`chunked response interrupted: ${requestLabel}`);
 							return;
 						}
 
@@ -577,7 +577,7 @@ function createTrackedServer(handler: RequestHandler): TrackedServer {
 			};
 
 			if (result.delayMs !== undefined) {
-				recordEvent(\`response delayed by \${result.delayMs} ms: \${requestLabel}\`);
+				recordEvent(`response delayed by ${result.delayMs} ms: ${requestLabel}`);
 				setTimeout(sendResponse, result.delayMs);
 			} else {
 				sendResponse();
@@ -589,12 +589,12 @@ function createTrackedServer(handler: RequestHandler): TrackedServer {
 		const socketId = nextSocketId++;
 		socketIds.set(socket, socketId);
 		openSockets.add(socketId);
-		recordEvent(\`socket #\${socketId} connected\`);
+		recordEvent(`socket #${socketId} connected`);
 		socket.on("close", hadError => {
 			openSockets.delete(socketId);
-			recordEvent(\`socket #\${socketId} closed (hadError=\${hadError})\`);
+			recordEvent(`socket #${socketId} closed (hadError=${hadError})`);
 		});
-		socket.on("error", error => recordEvent(\`socket #\${socketId} error: \${error.message}\`));
+		socket.on("error", error => recordEvent(`socket #${socketId} error: ${error.message}`));
 	});
 	server.on("listening", () => recordEvent("server listening"));
 	server.on("close", () => recordEvent("server closed"));
@@ -631,7 +631,7 @@ function createTrackedServer(handler: RequestHandler): TrackedServer {
 						if (index !== -1) {
 							waiters.splice(index, 1);
 						}
-						reject(new Error(\`Timeout waiting for \${method} \${requestPath}.\`));
+						reject(new Error(`Timeout waiting for ${method} ${requestPath}.`));
 					}, timeout),
 				};
 				waiters.push(waiter);
@@ -647,7 +647,7 @@ function createTrackedServer(handler: RequestHandler): TrackedServer {
 			const unexpected = requests
 				.slice(requestCount)
 				.find(request => request.method === method && request.path === requestPath);
-			assert.strictEqual(unexpected, undefined, \`Unexpected request \${method} \${requestPath}.\`);
+			assert.strictEqual(unexpected, undefined, `Unexpected request ${method} ${requestPath}.`);
 		},
 	};
 
