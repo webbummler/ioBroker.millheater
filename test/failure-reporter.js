@@ -7,6 +7,24 @@ const Mocha = require("mocha");
 const reportPath = path.join(process.cwd(), "test-failures.log");
 
 /**
+ * @typedef {object} MockServerSnapshot
+ * @property {string} serverId
+ * @property {boolean} listening
+ * @property {number} openSocketCount
+ * @property {string[]} pendingRequests
+ * @property {string[]} recentRequests
+ * @property {string[]} recentEvents
+ * @property {string} [snapshotError]
+ */
+
+/**
+ * @typedef {object} FailureSnapshot
+ * @property {string | undefined} pidValidationStep
+ * @property {MockServerSnapshot[]} mockServers
+ * @property {Array<{timestamp?: Date | string, level?: string, message?: string, raw?: string}>} logs
+ */
+
+/**
  * Redacts network identifiers from captured adapter messages and error stacks.
  *
  * @param {unknown} value Text to sanitize
@@ -21,18 +39,28 @@ function sanitize(value) {
 /**
  * Captures diagnostics immediately, before later suites can replace their context.
  *
- * @returns {object} Snapshot of the failing test's diagnostics
+ * @returns {FailureSnapshot} Snapshot of the failing test's diagnostics
  */
 function captureDiagnostics() {
 	const shared = /** @type {any} */ (globalThis).__millheaterFailureDiagnostics || {};
+	/** @type {MockServerSnapshot[]} */
 	const mockServers = [];
 	for (const getSnapshot of shared.mockServers || []) {
 		try {
 			mockServers.push(getSnapshot());
 		} catch (error) {
-			mockServers.push({ snapshotError: String(error) });
+			mockServers.push({
+				serverId: "unknown",
+				listening: false,
+				openSocketCount: 0,
+				pendingRequests: [],
+				recentRequests: [],
+				recentEvents: [],
+				snapshotError: String(error),
+			});
 		}
 	}
+	/** @type {FailureSnapshot["logs"]} */
 	const logs =
 		shared.harness && typeof shared.harness.getLogs === "function"
 			? shared.harness.getLogs().slice(-160)
@@ -49,7 +77,7 @@ function captureDiagnostics() {
  * Appends one diagnostic snapshot to the report lines.
  *
  * @param {string[]} lines Report lines
- * @param {object} diagnostics Captured test diagnostics
+ * @param {FailureSnapshot} diagnostics Captured test diagnostics
  */
 function appendDiagnostics(lines, diagnostics) {
 	if (diagnostics.pidValidationStep) {
@@ -87,8 +115,7 @@ function appendDiagnostics(lines, diagnostics) {
 	if (diagnostics.logs.length > 0) {
 		lines.push("Last adapter log messages:");
 		for (const log of diagnostics.logs) {
-			const timestamp =
-				log.timestamp instanceof Date ? log.timestamp.toISOString() : log.timestamp || "";
+			const timestamp = log.timestamp instanceof Date ? log.timestamp.toISOString() : log.timestamp || "";
 			lines.push(sanitize(timestamp + " " + log.level + " " + (log.message || log.raw || "")));
 		}
 		lines.push("");
@@ -107,6 +134,7 @@ class FailureReporter extends Mocha.reporters.Spec {
 		super(runner, options);
 
 		fs.rmSync(reportPath, { force: true });
+		/** @type {Array<{title: string, type: string, stack: string, diagnostics: FailureSnapshot}>} */
 		const failures = [];
 
 		runner.on("fail", (runnable, error) => {
