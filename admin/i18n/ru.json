@@ -1,6 +1,5 @@
 {
     "Mill devices": "Устройства Mill",
-    "Add one entry for each Mill device. Enter its IP address or hostname. The adapter automatically detects the MAC address and uses it as the device ID.<br>If \"Poll when device is switched off\" is unchecked, polling stops as soon as the adapter detects that the device is switched off. A subsequent switch-on performed outside ioBroker will not be detected. Polling resumes only after an adapter restart or when the device is switched on through ioBroker.": "Добавьте отдельную запись для каждого устройства Mill. Укажите его IP-адрес или имя хоста. Адаптер автоматически определяет MAC-адрес и использует его в качестве идентификатора устройства.<br>Если флажок «Опрос даже при выключенном устройстве» снят, опрос прекращается, как только адаптер обнаружит, что устройство выключено. Последующее включение устройства вне ioBroker не будет обнаружено. Опрос возобновится только после перезапуска адаптера или включения устройства через ioBroker.",
     "Name": "Имя",
     "IP address or hostname": "IP-адрес или имя хоста",
     "Poll when device is switched off": "Опрос даже при выключенном устройстве",
@@ -14,5 +13,18 @@
     "Polling interval 2": "Интервал опроса 2",
     "Interval for the second, longer-term (slow) polling in seconds. Must be at least polling interval 1 (${data.pollInterval1}) + HTTP timeout (${data.apiTimeout}).": "Интервал второго, более редкого опроса в секундах. Он должен быть не меньше интервала опроса 1 (${data.pollInterval1}) + тайм-аута HTTP (${data.apiTimeout}).",
     "Polling interval 2 must be between ${data.pollInterval1 + data.apiTimeout} and 86400 seconds.": "Интервал опроса 2 должен составлять от ${data.pollInterval1 + data.apiTimeout} до 86400 секунд.",
-    "A valid IP address or hostname, optionally followed by a port from 1 to 65535, is required.": "Требуется действительный IP-адрес или имя хоста, при необходимости с портом от 1 до 65535."
+    "A valid IP address or hostname, optionally followed by a port from 1 to 65535, is required.": "Требуется действительный IP-адрес или имя хоста, при необходимости с портом от 1 до 65535.",
+    "Search for Mill devices": "Поиск устройств Mill",
+    "Status": "Статус",
+    "New": "Новое",
+    "Added %s new Mill device(s) to the table. Review the entries and save the configuration to apply them.": "В таблицу добавлено устройств Mill: %s. Проверьте записи и сохраните конфигурацию, чтобы применить изменения.",
+    "The maximum of 84 configured Mill devices has been reached.": "Достигнуто максимальное количество настроенных устройств Mill — 84.",
+    "The device discovery request is invalid.": "Недопустимый запрос поиска устройств.",
+    "A Mill device discovery is already running.": "Поиск устройств Mill уже выполняется.",
+    "Mill device discovery was cancelled because the adapter is shutting down.": "Поиск устройств Mill отменён, поскольку адаптер завершает работу.",
+    "Mill device discovery failed. Check the adapter log for details.": "Не удалось выполнить поиск устройств Mill. Подробности см. в журнале адаптера.",
+    "Mill device discovery is running. The device table is temporarily hidden until the search has finished.": "Выполняется поиск устройств Mill. Таблица устройств временно скрыта до завершения поиска.",
+    "No new Mill devices were found.": "Новых устройств Mill не найдено.",
+    "Searches the local network for Mill devices. Verified devices assigned to a currently configured host are skipped. Previously removed devices can be discovered again when their identity can be verified. Review new entries and save the configuration to apply them.": "Ищет устройства Mill в локальной сети. Проверенные устройства, уже привязанные к настроенному хосту, пропускаются. Ранее удалённые устройства можно обнаружить повторно, если их идентификатор удаётся проверить. Проверьте новые записи и сохраните конфигурацию, чтобы применить изменения.",
+    "Configure each Mill device manually or use the search button to find devices on the local network. Discovered devices are verified; devices already assigned to a configured host are skipped. Previously removed devices can be discovered again when their identity can be verified. Review new entries and save the configuration to apply them.<br>If polling while the device is switched off is disabled, polling stops when the adapter detects that the device is off. An external switch-on is not detected until the adapter restarts or the device is switched on through ioBroker.": "Настройте каждое устройство Mill вручную или используйте кнопку поиска для обнаружения устройств в локальной сети. Найденные устройства проверяются; устройства, уже привязанные к настроенному хосту, пропускаются. Ранее удалённые устройства можно обнаружить повторно, если их идентификатор удаётся проверить. Проверьте новые записи и сохраните конфигурацию, чтобы применить изменения.<br>Если опрос выключенного устройства отключён, опрос прекращается, когда адаптер обнаруживает, что устройство выключено. Внешнее включение будет обнаружено только после перезапуска адаптера или включения устройства через ioBroker."
 }

@@ -26,3 +26,6 @@ test.log
 
 # no build files
 build/
+
+# Failure-only integration test diagnostics
+test-failures.log

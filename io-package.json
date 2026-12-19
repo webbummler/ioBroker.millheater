@@ -249,6 +249,22 @@
         "def": false
       },
       "native": {}
+    },
+    {
+      "_id": "info.discoveryRunning",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Device discovery running",
+          "de": "Gerätesuche läuft"
+        },
+        "type": "boolean",
+        "role": "indicator.working",
+        "read": true,
+        "write": false,
+        "def": false
+      },
+      "native": {}
     }
   ]
 }
