@@ -61,7 +61,7 @@ function captureDiagnostics() {
 		}
 	}
 	/** @type {FailureSnapshot["logs"]} */
-	const logs = shared.harness?.getLogs?.().slice(-160) ?? [];
+	const logs = shared.harness ? shared.harness.getLogs().slice(-160) : [];
 
 	return {
 		pidValidationStep: shared.pidValidationStep,
