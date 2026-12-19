@@ -19,6 +19,83 @@ function sanitize(value) {
 }
 
 /**
+ * Captures diagnostics immediately, before later suites can replace their context.
+ *
+ * @returns {object} Snapshot of the failing test's diagnostics
+ */
+function captureDiagnostics() {
+	const shared = /** @type {any} */ (globalThis).__millheaterFailureDiagnostics || {};
+	const mockServers = [];
+	for (const getSnapshot of shared.mockServers || []) {
+		try {
+			mockServers.push(getSnapshot());
+		} catch (error) {
+			mockServers.push({ snapshotError: String(error) });
+		}
+	}
+	const logs =
+		shared.harness && typeof shared.harness.getLogs === "function"
+			? shared.harness.getLogs().slice(-160)
+			: [];
+
+	return {
+		pidValidationStep: shared.pidValidationStep,
+		mockServers,
+		logs,
+	};
+}
+
+/**
+ * Appends one diagnostic snapshot to the report lines.
+ *
+ * @param {string[]} lines Report lines
+ * @param {object} diagnostics Captured test diagnostics
+ */
+function appendDiagnostics(lines, diagnostics) {
+	if (diagnostics.pidValidationStep) {
+		lines.push("PID validation progress:", sanitize(diagnostics.pidValidationStep), "");
+	}
+
+	if (diagnostics.mockServers.length > 0) {
+		lines.push("HTTP mock server diagnostics:");
+		for (const snapshot of diagnostics.mockServers) {
+			if (snapshot.snapshotError) {
+				lines.push("Could not read mock diagnostics: " + sanitize(snapshot.snapshotError), "");
+				continue;
+			}
+
+			lines.push(
+				snapshot.serverId +
+					": listening=" +
+					snapshot.listening +
+					", openSockets=" +
+					snapshot.openSocketCount,
+			);
+			if (snapshot.pendingRequests.length > 0) {
+				lines.push("Pending requests:", ...snapshot.pendingRequests.map(sanitize));
+			}
+			if (snapshot.recentRequests.length > 0) {
+				lines.push("Recent completed requests:", ...snapshot.recentRequests.map(sanitize));
+			}
+			if (snapshot.recentEvents.length > 0) {
+				lines.push("Recent connection/request/response events:", ...snapshot.recentEvents.map(sanitize));
+			}
+			lines.push("");
+		}
+	}
+
+	if (diagnostics.logs.length > 0) {
+		lines.push("Last adapter log messages:");
+		for (const log of diagnostics.logs) {
+			const timestamp =
+				log.timestamp instanceof Date ? log.timestamp.toISOString() : log.timestamp || "";
+			lines.push(sanitize(timestamp + " " + log.level + " " + (log.message || log.raw || "")));
+		}
+		lines.push("");
+	}
+}
+
+/**
  * Writes a detailed diagnostic file only when Mocha reports a failure.
  */
 class FailureReporter extends Mocha.reporters.Spec {
@@ -37,6 +114,7 @@ class FailureReporter extends Mocha.reporters.Spec {
 				title: typeof runnable.fullTitle === "function" ? runnable.fullTitle() : runnable.title,
 				type: runnable.type || runnable.constructor.name,
 				stack: error && error.stack ? error.stack : String(error),
+				diagnostics: captureDiagnostics(),
 			});
 		});
 
@@ -45,66 +123,20 @@ class FailureReporter extends Mocha.reporters.Spec {
 				return;
 			}
 
-			const diagnostics = globalThis.__millheaterFailureDiagnostics || {};
 			const lines = [
 				"Millheater integration test failures",
 				"Generated: " + new Date().toISOString(),
 				"",
-				"== Mocha failures ==",
 			];
 
 			for (const [index, failure] of failures.entries()) {
 				lines.push(
-					(index + 1) + ". [" + failure.type + "] " + sanitize(failure.title),
+					"== Failure " + (index + 1) + " [" + failure.type + "] ==",
+					sanitize(failure.title),
 					sanitize(failure.stack),
 					"",
 				);
-			}
-
-			if (diagnostics.pidValidationStep) {
-				lines.push("== PID validation progress ==", sanitize(diagnostics.pidValidationStep), "");
-			}
-
-			const mockServers = Array.isArray(diagnostics.mockServers) ? diagnostics.mockServers : [];
-			if (mockServers.length > 0) {
-				lines.push("== HTTP mock server diagnostics ==");
-				for (const getSnapshot of mockServers) {
-					try {
-						const snapshot = getSnapshot();
-						lines.push(
-							snapshot.serverId +
-								": listening=" +
-								snapshot.listening +
-								", openSockets=" +
-								snapshot.openSocketCount,
-						);
-						if (snapshot.pendingRequests.length > 0) {
-							lines.push("Pending requests:", ...snapshot.pendingRequests.map(sanitize));
-						}
-						if (snapshot.recentRequests.length > 0) {
-							lines.push("Recent completed requests:", ...snapshot.recentRequests.map(sanitize));
-						}
-						if (snapshot.recentEvents.length > 0) {
-							lines.push("Recent connection/request/response events:", ...snapshot.recentEvents.map(sanitize));
-						}
-						lines.push("");
-					} catch (snapshotError) {
-						lines.push("Could not read mock diagnostics: " + sanitize(snapshotError), "");
-					}
-				}
-			}
-
-			const logs =
-				diagnostics.harness && typeof diagnostics.harness.getLogs === "function"
-					? diagnostics.harness.getLogs()
-					: [];
-			if (logs.length > 0) {
-				lines.push("== Last adapter log messages ==");
-				for (const log of logs.slice(-160)) {
-					const timestamp =
-						log.timestamp instanceof Date ? log.timestamp.toISOString() : log.timestamp || "";
-					lines.push(sanitize(timestamp + " " + log.level + " " + (log.message || log.raw || "")));
-				}
+				appendDiagnostics(lines, failure.diagnostics);
 			}
 
 			fs.writeFileSync(reportPath, lines.join("\n") + "\n", "utf8");
