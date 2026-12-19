@@ -5502,7 +5502,9 @@ tests.integration(path.join(__dirname, ".."), {
 							await waitForState(
 								harness,
 								invalidWindupStateId,
-								state => state.ack === true && state.val === currentPidParameters.windup_limit_percentage,
+								state =>
+									state.ack === true &&
+									state.val === currentPidParameters.windup_limit_percentage,
 							);
 						},
 						"POST",
