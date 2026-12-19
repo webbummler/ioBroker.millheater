@@ -428,23 +428,16 @@ class Millheater extends utils.Adapter {
 				});
 			}
 
-
-			const isNewDeviceTree = !deviceIds.includes(normalizedDeviceId);
-
 			for (const [id, name] of DEVICE_CHANNELS) {
 				if (!device.isChannelSupported(id)) {
 					continue;
 				}
 
-				if (isNewDeviceTree) {
-				}
 				await this.setObjectNotExists(`${deviceId}.${id}`, {
 					type: "channel",
 					common: { name },
 					native: {},
 				});
-				if (isNewDeviceTree) {
-				}
 			}
 
 			for (const state of DEVICE_STATES) {
@@ -452,17 +445,12 @@ class Millheater extends utils.Adapter {
 					continue;
 				}
 
-				if (isNewDeviceTree) {
-				}
 				await this.setObjectNotExists(`${deviceId}.${state.id}`, {
 					type: "state",
 					common: state.common,
 					native: {},
 				});
-				if (isNewDeviceTree) {
-				}
 			}
-
 
 			// A new MAC starts unreachable until its status has been successfully processed.
 			await this.setDeviceUnreachable(deviceId, true);
@@ -786,11 +774,8 @@ class Millheater extends utils.Adapter {
 			}
 			// Keep the old tree and its values, mark it offline and remove its write routing.
 			if (normalizedPreviousDeviceId && normalizedPreviousDeviceId !== normalizedDeviceId) {
-				const oldUnreachableStateId = `${normalizedPreviousDeviceId}.info.unreachable`;
-
 
 				await this.setDeviceUnreachable(normalizedPreviousDeviceId, true);
-
 
 				await this.extendObject(normalizedPreviousDeviceId, {
 					native: {
