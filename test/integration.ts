@@ -1,8 +1,6 @@
-import { appendFileSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import * as http from "node:http";
 import * as assert from "node:assert/strict";
-import { inspect } from "node:util";
 
 import { tests } from "@iobroker/testing";
 
@@ -1036,111 +1034,8 @@ async function seedDeviceTree(
 
 // The integration bootstrap starts with the default empty device list.
 // The adapter must remain available so the first Mill device can be discovered in Admin.
-const TEST_FAILURES_FILE = path.join(__dirname, "..", "test-failures.log");
-writeFileSync(TEST_FAILURES_FILE, "", "utf8");
-
 tests.integration(path.join(__dirname, ".."), {
-	defineAdditionalTests: ({ suite: defineSuite }) => {
-		const suite: SuiteFunction = Object.assign(
-			(title: Parameters<SuiteFunction>[0], callback: SuiteCallback) =>
-				defineSuite(title, getHarness => {
-					let logStartIndex = 0;
-					let suiteLogStartIndex = 0;
-
-					before(() => {
-						suiteLogStartIndex = getTestHarness(getHarness).getLogs().length;
-					});
-
-					beforeEach(() => {
-						logStartIndex = getTestHarness(getHarness).getLogs().length;
-					});
-
-					afterEach(function (this: Mocha.Context) {
-						const failedTest = this.currentTest;
-						if (failedTest?.state !== "failed") {
-							return;
-						}
-
-						const failure = failedTest.err;
-						const failureDetails =
-							failure instanceof Error
-								? `${failure.name}: ${failure.message}\n${String(failure.stack)}`
-								: "No Mocha error details available.";
-						const logs = getTestHarness(getHarness).getLogs().slice(logStartIndex);
-						const section = [
-							"=".repeat(50),
-							`FAILED: ${failedTest.fullTitle()}`,
-							"=".repeat(50),
-							"",
-							"Mocha error:",
-							...failureDetails.split("\n"),
-							"",
-							"Adapter logs:",
-							...(logs.length > 0
-								? logs.map(log => log.raw)
-								: ["(No adapter logs were captured during this test.)"]),
-							"",
-							"",
-						].join("\n");
-
-						appendFileSync(TEST_FAILURES_FILE, section, "utf8");
-					});
-
-					// A failed before/after-all hook prevents afterEach from recording its error.
-					// Inspect the suite hooks after teardown and retain logs from the suite setup.
-					after(function (this: Mocha.Context) {
-						const runnable = this.runnable() as unknown as {
-							parent?: {
-								fullTitle(): string;
-								_beforeAll?: Array<{ title: string; state?: string; err?: unknown }>;
-								_afterAll?: Array<{ title: string; state?: string; err?: unknown }>;
-							};
-						};
-						const suite = runnable.parent;
-						if (!suite) {
-							return;
-						}
-
-						const failedHook = [...(suite._beforeAll ?? []), ...(suite._afterAll ?? [])].find(
-							hook => hook.state === "failed",
-						);
-						if (!failedHook) {
-							return;
-						}
-
-						const failureDetails =
-							failedHook.err instanceof Error
-								? `${failedHook.err.name}: ${failedHook.err.message}\n${String(failedHook.err.stack)}`
-								: failedHook.err === undefined
-									? "No Mocha hook error details available."
-									: inspect(failedHook.err);
-						const logs = getTestHarness(getHarness).getLogs().slice(suiteLogStartIndex);
-						const section = [
-							"=".repeat(50),
-							`FAILED HOOK: ${suite.fullTitle()} ${failedHook.title}`,
-							"=".repeat(50),
-							"",
-							"Mocha error:",
-							...failureDetails.split("\n"),
-							"",
-							"Adapter logs:",
-							...(logs.length > 0
-								? logs.map(log => log.raw)
-								: ["(No adapter logs were captured during this suite.)"]),
-							"",
-							"",
-						].join("\n");
-
-						appendFileSync(TEST_FAILURES_FILE, section, "utf8");
-					});
-
-					callback(getHarness);
-				}),
-			{
-				only: defineSuite.only,
-				skip: defineSuite.skip,
-			},
-		);
+	defineAdditionalTests: ({ suite }) => {
 		suite("01 - Empty configuration and discovery status", getHarness => {
 			before(async function (this: Mocha.Context) {
 				this.timeout(35000);
