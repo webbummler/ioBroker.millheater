@@ -430,12 +430,6 @@ async function closeTestServer(server: http.Server | undefined): Promise<void> {
 	await new Promise<void>(resolve => server.close(() => resolve()));
 }
 
-/**
- * Creates a tracked HTTP mock server.
- *
- * @param handler Request handler
- * @returns Server and request inspection helpers
- */
 let nextMockServerId = 1;
 
 /**
