@@ -774,9 +774,7 @@ class Millheater extends utils.Adapter {
 			}
 			// Keep the old tree and its values, mark it offline and remove its write routing.
 			if (normalizedPreviousDeviceId && normalizedPreviousDeviceId !== normalizedDeviceId) {
-
 				await this.setDeviceUnreachable(normalizedPreviousDeviceId, true);
-
 				await this.extendObject(normalizedPreviousDeviceId, {
 					native: {
 						host: "",
