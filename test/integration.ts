@@ -61,9 +61,11 @@ const failureDiagnostics: FailureDiagnostics = {
 	pidValidationStep: undefined,
 };
 
-(globalThis as typeof globalThis & {
-	__millheaterFailureDiagnostics?: FailureDiagnostics;
-}).__millheaterFailureDiagnostics = failureDiagnostics;
+(
+	globalThis as typeof globalThis & {
+		__millheaterFailureDiagnostics?: FailureDiagnostics;
+	}
+).__millheaterFailureDiagnostics = failureDiagnostics;
 
 const INSTANCE = "millheater.0";
 const MAC_A = "00:11:22:33:44:55";
@@ -5498,7 +5500,8 @@ tests.integration(path.join(__dirname, ".."), {
 							await waitForState(
 								harness,
 								invalidWindupStateId,
-								state => state.ack === true && state.val === currentPidParameters.windup_limit_percentage,
+								state =>
+									state.ack === true && state.val === currentPidParameters.windup_limit_percentage,
 							);
 						},
 						"POST",
