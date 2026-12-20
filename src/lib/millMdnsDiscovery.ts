@@ -24,10 +24,7 @@ export const MAX_MILL_DEVICES = 84;
 
 /** Possible reasons for rejecting an Admin mDNS discovery request. */
 export type MillDiscoveryRequestRejection =
-	| "invalidDiscoveryRequest"
-	| "discoveryCancelled"
-	| "discoveryAlreadyRunning"
-	| "deviceLimitReached";
+	"invalidDiscoveryRequest" | "discoveryCancelled" | "discoveryAlreadyRunning" | "deviceLimitReached";
 
 /**
  * Validates an Admin discovery request before starting the mDNS scan.
@@ -42,8 +39,7 @@ export function getMillDiscoveryRequestRejection(
 	isUnloading: boolean,
 	isRunning: boolean,
 ): MillDiscoveryRequestRejection | undefined {
-	const payload =
-		typeof message === "object" && message !== null ? (message as Record<string, unknown>) : undefined;
+	const payload = typeof message === "object" && message !== null ? (message as Record<string, unknown>) : undefined;
 	if (!payload || !Array.isArray(payload.devices)) {
 		return "invalidDiscoveryRequest";
 	}
