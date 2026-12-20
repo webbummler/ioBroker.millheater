@@ -261,10 +261,7 @@ describe("getConfiguredMillDeviceMacAddresses", () => {
 				{ id: "a1b2c3d4e5f6", host: "192.168.10.4:80", ownerHost: "192.168.10.4" },
 				{ id: "aabb00112233", host: "", ownerHost: "" },
 			],
-			getConfiguredHostKeys([
-				{ host: "192.168.10.2" },
-				{ host: "192.168.10.4:80" },
-			]),
+			getConfiguredHostKeys([{ host: "192.168.10.2" }, { host: "192.168.10.4:80" }]),
 		);
 
 		assert.deepEqual([...result], [EXPECTED_MAC, "a1b2c3d4e5f6", "aabb00112233"]);
@@ -833,7 +830,15 @@ describe("verifyMillApiDevice", () => {
 			{ macAddress: EXPECTED_MAC, address: "127.0.0.1", port: 0, name: "Invalid candidate" },
 			{ macAddress: EXPECTED_MAC, address: "127.0.0.1", port: Number(host.split(":")[1]), name: "Panel" },
 		];
-		const result = await verifyAndMergeMillDevices(candidates, [], getConfiguredHostKeys([]), [], 1_000, 84, testTimers);
+		const result = await verifyAndMergeMillDevices(
+			candidates,
+			[],
+			getConfiguredHostKeys([]),
+			[],
+			1_000,
+			84,
+			testTimers,
+		);
 
 		assert.equal(result.devices.length, 1);
 		assert.equal(result.rejectedCandidates, 1);
@@ -892,7 +897,15 @@ describe("verifyMillApiDevice", () => {
 			port: Number(host.split(":")[1]),
 			name: "Panel",
 		};
-		const result = await verifyAndMergeMillDevices([candidate], [], getConfiguredHostKeys([]), [], 1_000, 84, testTimers);
+		const result = await verifyAndMergeMillDevices(
+			[candidate],
+			[],
+			getConfiguredHostKeys([]),
+			[],
+			1_000,
+			84,
+			testTimers,
+		);
 
 		assert.equal(result.rejectedCandidates, 1);
 		assert.deepEqual(result.rejectedCandidateReasons, { "HTTP 503": 1 });
