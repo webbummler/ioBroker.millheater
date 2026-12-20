@@ -10,7 +10,7 @@ import { isIP } from "node:net";
 import { StringDecoder } from "node:string_decoder";
 import Bonjour from "bonjour-service";
 import { normalizeMacAddress } from "./millHeaterDevice";
-import { isValidDeviceHost } from "./utils";
+import { isValidDeviceHost, normalizeHost } from "./utils";
 
 /**
  * Maximum time to listen for service announcements.
@@ -92,22 +92,6 @@ export interface MillDiscoveryTimers<TTimer> {
 	cancel(timer: TTimer): void;
 }
 
-/**
- * Normalizes an adapter host for duplicate checks.
- *
- * The Mill API uses port 80 by default, so an address with an explicit :80
- * suffix must be treated as the same endpoint as the address without a port.
- *
- * @param host - Validated or configured host value.
- * @returns Lowercase host key with the effective port included.
- */
-export function normalizeMillHost(host: string): string {
-	const normalized = host.trim().toLowerCase();
-	if (!isValidDeviceHost(normalized)) {
-		return normalized;
-	}
-	return normalized.includes(":") ? normalized : `${normalized}:80`;
-}
 
 /**
  * Selects MAC trees that are already represented by the current Admin draft.
@@ -135,7 +119,7 @@ export function getConfiguredMillDeviceMacAddresses(
 	for (const tree of trees) {
 		const owners = [tree.host, tree.ownerHost]
 			.filter((host): host is string => typeof host === "string" && isValidDeviceHost(host.trim()))
-			.map(normalizeMillHost);
+			.map(host => normalizeHost(host, 80));
 		// Trees without ownership metadata cannot be claimed safely by the adapter.
 		if (owners.length === 0 || owners.some(host => configured.has(host))) {
 			result.add(tree.id.toLowerCase());
@@ -788,7 +772,7 @@ export async function verifyAndMergeMillDevices<TTimer>(
 
 			try {
 				const host = getMillDiscoveredHost(candidate);
-				const hostKey = normalizeMillHost(host);
+				const hostKey = normalizeHost(host, 80);
 
 				if (configuredHostKeys.has(hostKey)) {
 					skippedConfiguredHosts++;
@@ -866,7 +850,7 @@ export function mergePendingDiscoveryHosts(
 		if (typeof candidate !== "string" || !candidate.trim()) {
 			continue;
 		}
-		const hostKey = normalizeMillHost(candidate);
+		const hostKey = normalizeHost(candidate, 80);
 		const configuredHost = configuredHosts.get(hostKey);
 		if (configuredHost && !resultHosts.has(hostKey)) {
 			result.push(configuredHost);
