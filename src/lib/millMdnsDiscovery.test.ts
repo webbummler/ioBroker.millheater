@@ -307,20 +307,20 @@ describe("MillMdnsDiscovery", () => {
 		const discovery = new MillMdnsDiscovery(
 			testTimers,
 			() => {
-			created++;
-			return {
-				find: (value: unknown, onup?: (service: unknown) => void) => {
-					options = value;
-					if (onup) {
-						browser.on("up", onup);
-					}
-					return browser;
-				},
-				destroy: (callback?: () => void) => {
-					destroyed++;
-					callback?.();
-				},
-			} as never;
+				created++;
+				return {
+					find: (value: unknown, onup?: (service: unknown) => void) => {
+						options = value;
+						if (onup) {
+							browser.on("up", onup);
+						}
+						return browser;
+					},
+					destroy: (callback?: () => void) => {
+						destroyed++;
+						callback?.();
+					},
+				} as never;
 			},
 			message => debugMessages.push(message),
 		);
