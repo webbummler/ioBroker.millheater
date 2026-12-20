@@ -335,7 +335,10 @@ describe("MillMdnsDiscovery", () => {
 		const result = discovery.scan(30_000);
 		assert.equal(created, 1);
 		assert.equal(browsers.length, 1);
-		assert.deepEqual(scheduled.map(timer => timer.delayMs), [30_000, 1_000, 3_000, 7_000]);
+		assert.deepEqual(
+			scheduled.map(timer => timer.delayMs),
+			[30_000, 1_000, 3_000, 7_000],
+		);
 
 		const incompleteService = { ...validService, addresses: [] };
 		browsers[0].emit("up", incompleteService);
@@ -488,7 +491,10 @@ describe("MillMdnsDiscovery", () => {
 		);
 
 		const result = discovery.scan();
-		assert.deepEqual(scheduled.map(timer => timer.delayMs), [MILL_MDNS_DISCOVERY_TIMEOUT_MS, 1_000, 3_000, 7_000]);
+		assert.deepEqual(
+			scheduled.map(timer => timer.delayMs),
+			[MILL_MDNS_DISCOVERY_TIMEOUT_MS, 1_000, 3_000, 7_000],
+		);
 		for (const timer of scheduled.slice(1)) {
 			timer.callback();
 		}
@@ -530,7 +536,10 @@ describe("MillMdnsDiscovery", () => {
 
 		const result = discovery.scan();
 		assert.equal(browsers.length, 1);
-		assert.deepEqual(scheduled.map(timer => timer.delayMs), [MILL_MDNS_DISCOVERY_TIMEOUT_MS, 1_000, 3_000, 7_000]);
+		assert.deepEqual(
+			scheduled.map(timer => timer.delayMs),
+			[MILL_MDNS_DISCOVERY_TIMEOUT_MS, 1_000, 3_000, 7_000],
+		);
 
 		await discovery.stop();
 
