@@ -55,6 +55,29 @@ export function isValidDeviceHost(value: unknown): value is string {
 }
 
 /**
+ * Normalizes a host name or address for endpoint comparisons.
+ *
+ * The value is trimmed and lowercased. When a default TCP port is supplied,
+ * it is appended only if the valid host does not already contain an explicit port.
+ *
+ * @param host - Host name or address to normalize.
+ * @param defaultPort - Optional TCP port to use when the host has no explicit port.
+ * @returns Normalized host value for case-insensitive endpoint comparisons.
+ */
+export function normalizeHost(host: string, defaultPort?: number): string {
+	const normalized = host.trim().toLowerCase();
+	if (!isValidDeviceHost(normalized)) {
+		return normalized;
+	}
+	if (normalized.includes(":") || defaultPort === undefined) {
+		return normalized;
+	}
+	if (!Number.isInteger(defaultPort) || defaultPort < 1 || defaultPort > 65535) {
+		return normalized;
+	}
+	return `${normalized}:${defaultPort}`;
+}
+/**
  * Sanitizes untrusted data before writing it to the adapter log.
  *
  * Escapes control characters that could otherwise inject or manipulate

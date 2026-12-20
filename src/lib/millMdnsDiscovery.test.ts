@@ -1,5 +1,6 @@
 import * as assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { normalizeHost } from "./utils";
 import * as http from "node:http";
 import * as nodeTimers from "node:timers";
 import * as fs from "node:fs";
@@ -10,7 +11,6 @@ import {
 	getMillDiscoveryRequestRejection,
 	runMillDiscoveryWithStatus,
 	isLocalMillAddress,
-	normalizeMillHost,
 	mergePendingDiscoveryHosts,
 	MILL_MDNS_DISCOVERY_TIMEOUT_MS,
 	MAX_MILL_DEVICES,
@@ -28,6 +28,8 @@ const testTimers: MillDiscoveryTimers<NodeJS.Timeout> = {
 	schedule: (callback, delayMs) => nodeTimers.setTimeout(callback, delayMs),
 	cancel: timer => nodeTimers.clearTimeout(timer),
 };
+const getConfiguredHostKeys = (hosts: readonly string[]): Set<string> =>
+	new Set(hosts.map(host => normalizeHost(host, 80)));
 type TestBrowser = EventEmitter & { stop(): void };
 
 const ioPackageConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../io-package.json"), "utf8")) as {
@@ -208,14 +210,6 @@ describe("getMillDiscoveryRequestRejection", () => {
 	});
 });
 
-describe("normalizeMillHost", () => {
-	it("treats omitted and explicit default ports as the same API endpoint", () => {
-		assert.equal(normalizeMillHost("192.168.10.2"), "192.168.10.2:80");
-		assert.equal(normalizeMillHost("192.168.10.2:80"), "192.168.10.2:80");
-		assert.equal(normalizeMillHost("MILL-HEATER.LOCAL"), "mill-heater.local:80");
-	});
-});
-
 describe("getConfiguredMillDeviceMacAddresses", () => {
 	it("allows old MAC trees to be rediscovered when the current Admin draft is empty", () => {
 		const result = getConfiguredMillDeviceMacAddresses(
@@ -237,7 +231,7 @@ describe("getConfiguredMillDeviceMacAddresses", () => {
 				{ id: "a1b2c3d4e5f6", host: "192.168.10.4:80", ownerHost: "192.168.10.4" },
 				{ id: "aabb00112233", host: "", ownerHost: "" },
 			],
-			["192.168.10.2", "192.168.10.4:80"],
+			getConfiguredHostKeys(["192.168.10.2", "192.168.10.4:80"]),
 		);
 
 		assert.deepEqual([...result], [EXPECTED_MAC, "a1b2c3d4e5f6", "aabb00112233"]);
@@ -773,7 +767,15 @@ describe("verifyMillApiDevice", () => {
 		];
 		const configured = [{ userDefinedName: "Existing", host: "192.168.10.9", pollWhenOff: true }];
 
-		const result = await verifyAndMergeMillDevices(candidates, configured, [], 1_000, 84, testTimers);
+		const result = await verifyAndMergeMillDevices(
+			candidates,
+			configured,
+			getConfiguredHostKeys(configured.map(device => device.host)),
+			[],
+			1_000,
+			84,
+			testTimers,
+		);
 		assert.equal(result.devices.length, 2);
 		assert.deepEqual(result.newlyDiscoveredHosts, [host]);
 		assert.equal(result.skippedConfiguredHosts, 1);
@@ -798,7 +800,15 @@ describe("verifyMillApiDevice", () => {
 			{ macAddress: EXPECTED_MAC, address: "127.0.0.1", port: 0, name: "Invalid candidate" },
 			{ macAddress: EXPECTED_MAC, address: "127.0.0.1", port: Number(host.split(":")[1]), name: "Panel" },
 		];
-		const result = await verifyAndMergeMillDevices(candidates, [], [], 1_000, 84, testTimers);
+		const result = await verifyAndMergeMillDevices(
+			candidates,
+			[],
+			getConfiguredHostKeys([]),
+			[],
+			1_000,
+			84,
+			testTimers,
+		);
 
 		assert.equal(result.devices.length, 1);
 		assert.equal(result.rejectedCandidates, 1);
@@ -811,7 +821,15 @@ describe("verifyMillApiDevice", () => {
 		];
 		const configured = [{ userDefinedName: "Existing", host: "192.168.10.2:80", pollWhenOff: true }];
 
-		const result = await verifyAndMergeMillDevices(candidates, configured, [], 1_000, 84, testTimers);
+		const result = await verifyAndMergeMillDevices(
+			candidates,
+			configured,
+			getConfiguredHostKeys(configured.map(device => device.host)),
+			[],
+			1_000,
+			84,
+			testTimers,
+		);
 		assert.deepEqual(result.devices, configured);
 		assert.deepEqual(result.newlyDiscoveredHosts, []);
 		assert.equal(result.skippedConfiguredHosts, 1);
@@ -823,7 +841,15 @@ describe("verifyMillApiDevice", () => {
 		];
 		const configured = [{ userDefinedName: "Existing", host: "192.168.10.9", pollWhenOff: true }];
 
-		const result = await verifyAndMergeMillDevices(candidates, configured, [EXPECTED_MAC], 1_000, 84, testTimers);
+		const result = await verifyAndMergeMillDevices(
+			candidates,
+			configured,
+			getConfiguredHostKeys(configured.map(device => device.host)),
+			[EXPECTED_MAC],
+			1_000,
+			84,
+			testTimers,
+		);
 		assert.deepEqual(result.devices, configured);
 		assert.deepEqual(result.newlyDiscoveredHosts, []);
 		assert.equal(result.skippedKnownMacs, 1);
@@ -841,21 +867,40 @@ describe("verifyMillApiDevice", () => {
 			port: Number(host.split(":")[1]),
 			name: "Panel",
 		};
-		const result = await verifyAndMergeMillDevices([candidate], [], [], 1_000, 84, testTimers);
+		const result = await verifyAndMergeMillDevices(
+			[candidate],
+			[],
+			getConfiguredHostKeys([]),
+			[],
+			1_000,
+			84,
+			testTimers,
+		);
 
 		assert.equal(result.rejectedCandidates, 1);
 		assert.deepEqual(result.rejectedCandidateReasons, { "HTTP 503": 1 });
 	});
 
 	it("keeps new-device markers only while the matching row is not saved or removed", () => {
-		const rows = [{ host: "192.168.10.2" }, { host: "192.168.10.3" }];
-		assert.deepEqual(mergePendingDiscoveryHosts(rows, ["192.168.10.2", "192.168.10.99"], ["192.168.10.3"]), [
-			"192.168.10.2",
-			"192.168.10.3",
+		const firstHost = "192.168.10.2";
+		const secondHost = "192.168.10.3";
+		const configuredHosts = new Map([
+			[normalizeHost(firstHost, 80), firstHost],
+			[normalizeHost(secondHost, 80), secondHost],
 		]);
-		assert.deepEqual(mergePendingDiscoveryHosts(rows, [], []), []);
-		assert.deepEqual(mergePendingDiscoveryHosts([{ host: "192.168.10.2:80" }], ["192.168.10.2"], []), [
-			"192.168.10.2:80",
+
+		assert.deepEqual(
+			mergePendingDiscoveryHosts(configuredHosts, ["192.168.10.2", "192.168.10.99"], ["192.168.10.3"]),
+			[firstHost, secondHost],
+		);
+		assert.deepEqual(mergePendingDiscoveryHosts(configuredHosts, [], []), []);
+
+		const explicitDefaultPortHost = "192.168.10.2:80";
+		const explicitDefaultPortHosts = new Map([
+			[normalizeHost(explicitDefaultPortHost, 80), explicitDefaultPortHost],
+		]);
+		assert.deepEqual(mergePendingDiscoveryHosts(explicitDefaultPortHosts, ["192.168.10.2"], []), [
+			explicitDefaultPortHost,
 		]);
 	});
 });

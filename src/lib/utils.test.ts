@@ -1,7 +1,7 @@
 import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { DEVICE_HOST_REGEX, isValidDeviceHost, isValidNumber } from "./utils";
+import { DEVICE_HOST_REGEX, isValidDeviceHost, isValidNumber, normalizeHost } from "./utils";
 
 interface AdminConfig {
 	items: {
@@ -49,6 +49,19 @@ describe("isValidNumber", () => {
 	});
 });
 
+describe("normalizeHost", () => {
+	it("trims and lowercases hosts and appends an optional default port", () => {
+		assert.equal(normalizeHost("  HEATER.LOCAL  ", 80), "heater.local:80");
+		assert.equal(normalizeHost("HEATER.LOCAL:8080", 80), "heater.local:8080");
+		assert.equal(normalizeHost("HEATER.LOCAL:80", 80), "heater.local:80");
+		assert.equal(normalizeHost("HEATER.LOCAL"), "heater.local");
+	});
+
+	it("does not append a port to invalid hosts or when the default port is invalid", () => {
+		assert.equal(normalizeHost("http://HEATER.LOCAL", 80), "http://heater.local");
+		assert.equal(normalizeHost("HEATER.LOCAL", 0), "heater.local");
+	});
+});
 describe("isValidDeviceHost", () => {
 	it("uses exactly the same host expression as the admin validator", () => {
 		const hostSetting = adminConfig.items.devices.items.find(item => item.attr === "host");
