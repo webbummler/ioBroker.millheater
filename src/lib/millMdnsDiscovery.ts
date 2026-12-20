@@ -110,37 +110,6 @@ export function normalizeMillHost(host: string): string {
 }
 
 /**
- * Extracts valid hosts from the current Admin draft and indexes them by normalized endpoint.
- *
- * The map value preserves the trimmed spelling used in the Admin table for pending-row markers.
- *
- * @param configuredRows - Current Admin device rows, including unsaved edits.
- * @returns Map of normalized host keys to their trimmed Admin-table values.
- */
-export function getConfiguredMillDeviceHostMap(configuredRows: unknown): Map<string, string> {
-	const result = new Map<string, string>();
-	if (!Array.isArray(configuredRows)) {
-		return result;
-	}
-
-	for (const row of configuredRows) {
-		if (!row || typeof row !== "object") {
-			continue;
-		}
-
-		const host = (row as Record<string, unknown>).host;
-		if (typeof host !== "string" || !isValidDeviceHost(host.trim())) {
-			continue;
-		}
-
-		const trimmedHost = host.trim();
-		result.set(normalizeMillHost(trimmedHost), trimmedHost);
-	}
-
-	return result;
-}
-
-/**
  * Selects MAC trees that are already represented by the current Admin draft.
  *
  * Trees with no ownership metadata are treated conservatively as known while the
@@ -885,12 +854,10 @@ export async function verifyAndMergeMillDevices<TTimer>(
  * @returns Unique hosts that should remain highlighted until the configuration is saved.
  */
 export function mergePendingDiscoveryHosts(
-	configuredRows: readonly unknown[],
+	configuredHosts: ReadonlyMap<string, string>,
 	pendingHosts: unknown,
 	addedHosts: readonly string[],
 ): string[] {
-	const configuredHosts = getConfiguredMillDeviceHostMap(configuredRows);
-
 	const result: string[] = [];
 	const resultHosts = new Set<string>();
 	const candidates = [...(Array.isArray(pendingHosts) ? pendingHosts : []), ...addedHosts];
