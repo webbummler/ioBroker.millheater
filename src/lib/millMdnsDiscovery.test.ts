@@ -800,7 +800,15 @@ describe("verifyMillApiDevice", () => {
 		];
 		const configured = [{ userDefinedName: "Existing", host: "192.168.10.9", pollWhenOff: true }];
 
-		const result = await verifyAndMergeMillDevices(candidates, configured, getConfiguredHostKeys(configured), [], 1_000, 84, testTimers);
+		const result = await verifyAndMergeMillDevices(
+			candidates,
+			configured,
+			getConfiguredHostKeys(configured),
+			[],
+			1_000,
+			84,
+			testTimers,
+		);
 		assert.equal(result.devices.length, 2);
 		assert.deepEqual(result.newlyDiscoveredHosts, [host]);
 		assert.equal(result.skippedConfiguredHosts, 1);
@@ -838,7 +846,15 @@ describe("verifyMillApiDevice", () => {
 		];
 		const configured = [{ userDefinedName: "Existing", host: "192.168.10.2:80", pollWhenOff: true }];
 
-		const result = await verifyAndMergeMillDevices(candidates, configured, getConfiguredHostKeys(configured), [], 1_000, 84, testTimers);
+		const result = await verifyAndMergeMillDevices(
+			candidates,
+			configured,
+			getConfiguredHostKeys(configured),
+			[],
+			1_000,
+			84,
+			testTimers,
+		);
 		assert.deepEqual(result.devices, configured);
 		assert.deepEqual(result.newlyDiscoveredHosts, []);
 		assert.equal(result.skippedConfiguredHosts, 1);
@@ -850,7 +866,15 @@ describe("verifyMillApiDevice", () => {
 		];
 		const configured = [{ userDefinedName: "Existing", host: "192.168.10.9", pollWhenOff: true }];
 
-		const result = await verifyAndMergeMillDevices(candidates, configured, getConfiguredHostKeys(configured), [EXPECTED_MAC], 1_000, 84, testTimers);
+		const result = await verifyAndMergeMillDevices(
+			candidates,
+			configured,
+			getConfiguredHostKeys(configured),
+			[EXPECTED_MAC],
+			1_000,
+			84,
+			testTimers,
+		);
 		assert.deepEqual(result.devices, configured);
 		assert.deepEqual(result.newlyDiscoveredHosts, []);
 		assert.equal(result.skippedKnownMacs, 1);
