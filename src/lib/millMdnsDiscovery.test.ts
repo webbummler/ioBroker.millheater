@@ -1,5 +1,6 @@
 import * as assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { normalizeHost } from "./utils";
 import * as http from "node:http";
 import * as nodeTimers from "node:timers";
 import * as fs from "node:fs";
@@ -10,7 +11,6 @@ import {
 	getMillDiscoveryRequestRejection,
 	runMillDiscoveryWithStatus,
 	isLocalMillAddress,
-	normalizeMillHost,
 	mergePendingDiscoveryHosts,
 	MILL_MDNS_DISCOVERY_TIMEOUT_MS,
 	MAX_MILL_DEVICES,
@@ -28,7 +28,7 @@ const testTimers: MillDiscoveryTimers<NodeJS.Timeout> = {
 	schedule: (callback, delayMs) => nodeTimers.setTimeout(callback, delayMs),
 	cancel: timer => nodeTimers.clearTimeout(timer),
 };
-const getConfiguredHostKeys = (hosts: readonly string[]): Set<string> => new Set(hosts.map(normalizeMillHost));
+const getConfiguredHostKeys = (hosts: readonly string[]): Set<string> => new Set(hosts.map(host => normalizeHost(host, 80)));
 type TestBrowser = EventEmitter & { stop(): void };
 
 const ioPackageConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../io-package.json"), "utf8")) as {
@@ -206,14 +206,6 @@ describe("getMillDiscoveryRequestRejection", () => {
 			"deviceLimitReached",
 		);
 		assert.equal(getMillDiscoveryRequestRejection({ devices: [] }, false, false), undefined);
-	});
-});
-
-describe("normalizeMillHost", () => {
-	it("treats omitted and explicit default ports as the same API endpoint", () => {
-		assert.equal(normalizeMillHost("192.168.10.2"), "192.168.10.2:80");
-		assert.equal(normalizeMillHost("192.168.10.2:80"), "192.168.10.2:80");
-		assert.equal(normalizeMillHost("MILL-HEATER.LOCAL"), "mill-heater.local:80");
 	});
 });
 
@@ -892,8 +884,8 @@ describe("verifyMillApiDevice", () => {
 		const firstHost = "192.168.10.2";
 		const secondHost = "192.168.10.3";
 		const configuredHosts = new Map([
-			[normalizeMillHost(firstHost), firstHost],
-			[normalizeMillHost(secondHost), secondHost],
+			[normalizeHost(firstHost, 80), firstHost],
+			[normalizeHost(secondHost, 80), secondHost],
 		]);
 
 		assert.deepEqual(
@@ -904,7 +896,7 @@ describe("verifyMillApiDevice", () => {
 
 		const explicitDefaultPortHost = "192.168.10.2:80";
 		const explicitDefaultPortHosts = new Map([
-			[normalizeMillHost(explicitDefaultPortHost), explicitDefaultPortHost],
+			[normalizeHost(explicitDefaultPortHost, 80), explicitDefaultPortHost],
 		]);
 		assert.deepEqual(mergePendingDiscoveryHosts(explicitDefaultPortHosts, ["192.168.10.2"], []), [
 			explicitDefaultPortHost,
