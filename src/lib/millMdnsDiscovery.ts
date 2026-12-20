@@ -239,8 +239,11 @@ function getMillMdnsServiceRejectionReason(value: unknown): string {
 	if (!addresses.some((item): item is string => typeof item === "string" && isIP(item) === 4)) {
 		return "missing IPv4 address";
 	}
-	if (!addresses.some((item): item is string =>
-		typeof item === "string" && isLocalMillAddress(item) && isValidDeviceHost(item))) {
+	if (
+		!addresses.some(
+			(item): item is string => typeof item === "string" && isLocalMillAddress(item) && isValidDeviceHost(item),
+		)
+	) {
 		return "no usable local IPv4 address";
 	}
 	return "unknown validation failure";
@@ -339,10 +342,7 @@ export class MillMdnsDiscovery<TTimer> {
 				};
 
 				// Register the initial announcement callback before the browser starts querying.
-				this.browser = this.instance.find(
-					{ type: "mill", protocol: "tcp" },
-					service => collect("up", service),
-				);
+				this.browser = this.instance.find({ type: "mill", protocol: "tcp" }, service => collect("up", service));
 				this.browser.on("srv-update", (service: unknown) => collect("srv-update", service));
 				this.browser.on("txt-update", (service: unknown) => collect("txt-update", service));
 
