@@ -7,11 +7,12 @@ import * as path from "node:path";
 import {
 	getConfiguredMillDeviceMacAddresses,
 	getMillDiscoveredHost,
+	getMillDiscoveryRequestRejection,
 	isLocalMillAddress,
 	normalizeMillHost,
 	mergePendingDiscoveryHosts,
 	MILL_MDNS_DISCOVERY_TIMEOUT_MS,
-	MAX_MDNS_CANDIDATES,
+	MAX_MILL_DEVICES,
 	MillMdnsDiscovery,
 	parseMillMdnsService,
 	verifyAndMergeMillDevices,
@@ -126,6 +127,20 @@ describe("Admin discovery configuration", () => {
 	});
 });
 
+describe("getMillDiscoveryRequestRejection", () => {
+	it("rejects malformed requests, shutdown, concurrent searches and the device limit", () => {
+		assert.equal(getMillDiscoveryRequestRejection(null, false, false), "invalidDiscoveryRequest");
+		assert.equal(getMillDiscoveryRequestRejection({ devices: {} }, false, false), "invalidDiscoveryRequest");
+		assert.equal(getMillDiscoveryRequestRejection({ devices: [] }, true, false), "discoveryCancelled");
+		assert.equal(getMillDiscoveryRequestRejection({ devices: [] }, false, true), "discoveryAlreadyRunning");
+		assert.equal(
+			getMillDiscoveryRequestRejection({ devices: Array.from({ length: MAX_MILL_DEVICES }, () => ({})) }, false, false),
+			"deviceLimitReached",
+		);
+		assert.equal(getMillDiscoveryRequestRejection({ devices: [] }, false, false), undefined);
+	});
+});
+
 describe("normalizeMillHost", () => {
 	it("treats omitted and explicit default ports as the same API endpoint", () => {
 		assert.equal(normalizeMillHost("192.168.10.2"), "192.168.10.2:80");
@@ -236,7 +251,7 @@ describe("MillMdnsDiscovery", () => {
 					callback?.();
 				},
 			} as never;
-		});
+		}, message => debugMessages.push(message));
 
 		const result = discovery.scan(30_000);
 		assert.equal(created, 1);
@@ -337,7 +352,7 @@ describe("MillMdnsDiscovery", () => {
 		);
 
 		const result = discovery.scan();
-		for (let index = 0; index < MAX_MDNS_CANDIDATES + 2; index++) {
+		for (let index = 0; index < MAX_MILL_DEVICES + 2; index++) {
 			const macAddress = `aabbcc${index.toString(16).padStart(6, "0")}`;
 			browser.emit("up", {
 				...validService,
@@ -346,7 +361,7 @@ describe("MillMdnsDiscovery", () => {
 		}
 
 		await discovery.stop();
-		assert.equal((await result).length, MAX_MDNS_CANDIDATES);
+		assert.equal((await result).length, MAX_MILL_DEVICES);
 	});
 
 	it("collects announcements for the full discovery window and closes Bonjour", async () => {
