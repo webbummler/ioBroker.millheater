@@ -179,8 +179,7 @@ describe("runMillDiscoveryWithStatus", () => {
 	it("reports a status reset error without replacing the discovery result", async () => {
 		const reported: unknown[] = [];
 		const result = await runMillDiscoveryWithStatus(
-			running =>
-				!running ? Promise.reject(new Error("could not clear running state")) : Promise.resolve(),
+			running => (!running ? Promise.reject(new Error("could not clear running state")) : Promise.resolve()),
 			() => Promise.resolve("completed"),
 			error => reported.push(error),
 		);
