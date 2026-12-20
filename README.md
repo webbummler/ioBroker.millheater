@@ -58,11 +58,11 @@ The adapter currently supports Millheat heater generation 3.
 
 ## Configuration
 
-Configure the Mill devices in the adapter's device list. Enter the IP address or hostname for each device, optionally followed by a TCP port from 1 to 65535 (for example, `192.0.2.10:8080`). The Mill local API uses TCP port 80 by default; if an mDNS announcement specifies a different API port, the adapter retains that port. Up to 84 devices can be managed by one adapter instance.
+Configure your Mill devices in the adapter's device list. Enter the IP address or hostname of each device, optionally followed by a TCP port from 1 to 65535 (for example, `192.0.2.10:8080`). The Mill local API uses TCP port 80 by default. If a device announces a different API port, the adapter uses that port. Up to 84 devices can be managed by one adapter instance.
 
-The **Search for Mill devices** button performs a one-time, eight-second mDNS search for `_mill._tcp.local` services on the local network. It starts fresh browser queries at the beginning of the search and again after 1, 3 and 7 seconds. mDNS discovery normally works only within the same local multicast network (Layer 2); it may not cross VLANs, routed networks or Docker bridge networks unless mDNS forwarding/reflecting is configured. Each candidate is checked against its Mill local API before it is added. Devices already assigned to configured hosts are skipped. Previously removed devices can be discovered again when their identity can be verified. Newly found entries are marked **New** until you save the configuration. The adapter does not scan automatically or run a background discovery process. A device configured by hostname that has not yet been identified successfully may also appear under its advertised IP address; until the adapter has a confirmed MAC identity, it cannot reliably recognise both addresses as the same heater.
+Use **Search for Mill devices** to find devices on your local network. The search takes about eight seconds and is started manually; the adapter does not perform automatic background scans. Discovered devices are checked before being added, and devices already assigned to configured hosts are skipped. Newly added entries are marked **New** until you save the configuration.
 
-Use a fixed IP address, a DHCP reservation or a hostname that reliably resolves to the heater. The MAC address is used to identify the physical device independently of its network address. If the IP address changes, update the address in the adapter configuration; the adapter can then recognise the device by its MAC address.
+mDNS discovery normally works only within the same local network. It may not reach devices across VLANs, routed networks or Docker bridge networks unless mDNS forwarding is configured. A device configured by hostname may temporarily also appear under its IP address until the adapter can reliably identify it.
 
 ### Configuration parameters
 
