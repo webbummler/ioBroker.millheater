@@ -848,7 +848,7 @@ export async function verifyAndMergeMillDevices<TTimer>(
 /**
  * Keeps pending "new device" markers only for rows that still exist.
  *
- * @param configuredRows - Current Admin table rows.
+ * @param configuredHosts - Configured hosts keyed by normalized endpoint.
  * @param pendingHosts - Markers from a previous scan in the open Admin dialog.
  * @param addedHosts - Hosts added by the current scan.
  * @returns Unique hosts that should remain highlighted until the configuration is saved.
