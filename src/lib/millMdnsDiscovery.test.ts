@@ -252,12 +252,15 @@ describe("MillMdnsDiscovery", () => {
 		await discovery.stop();
 		assert.equal((await result).length, 2);
 		assert.equal(destroyed, 1);
-		assert.ok(debugMessages.some(message =>
-			message.includes("announcements: up=2, srv-update=1, txt-update=0") &&
-			message.includes("valid=3") &&
-			message.includes("duplicate=1") &&
-			message.includes("candidate-limit=0"),
-		));
+		assert.ok(
+			debugMessages.some(
+				message =>
+					message.includes("announcements: up=2, srv-update=1, txt-update=0") &&
+					message.includes("valid=3") &&
+					message.includes("duplicate=1") &&
+					message.includes("candidate-limit=0"),
+			),
+		);
 	});
 
 	it("rejects discovery when the scan timeout cannot be scheduled", async () => {
