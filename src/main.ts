@@ -917,10 +917,11 @@ class Millheater extends utils.Adapter {
 							merged.newlyDiscoveredHosts.length > 0 ? [String(merged.newlyDiscoveredHosts.length)] : [],
 					});
 				},
-				error =>
+				error => {
 					this.log.warn(
 						`Could not reset the Mill discovery status: ${sanitizeLogMessage(error instanceof Error ? error.message : "unknown error")}`,
-					),
+					);
+				},
 			);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
