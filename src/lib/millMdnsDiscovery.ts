@@ -408,9 +408,9 @@ export class MillMdnsDiscovery<TTimer> {
 					.join(", ");
 				this.debugLog?.(
 					`mDNS discovery: scan completed with ${this.found.size} unique candidate(s); ` +
-					`announcements: ${eventSummary}; valid=${this.validAnnouncementCount}, ` +
-					`duplicate=${this.duplicateAnnouncementCount}, candidate-limit=${this.candidateLimitCount}` +
-					`${rejectedSummary ? `; rejected: ${rejectedSummary}` : ""}.`,
+						`announcements: ${eventSummary}; valid=${this.validAnnouncementCount}, ` +
+						`duplicate=${this.duplicateAnnouncementCount}, candidate-limit=${this.candidateLimitCount}` +
+						`${rejectedSummary ? `; rejected: ${rejectedSummary}` : ""}.`,
 				);
 				resolveCleanup();
 			};
