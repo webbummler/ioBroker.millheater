@@ -504,7 +504,7 @@ describe("MillMdnsDiscovery", () => {
 
 		scheduled[0].callback();
 		assert.equal((await result).length, 1);
-		assert.deepEqual(cancelled, [0]);
+		assert.deepEqual(cancelled, [0, 1, 2, 3]);
 		assert.equal(destroyed, true);
 		assert.equal(stoppedBrowsers.size, 4);
 	});
