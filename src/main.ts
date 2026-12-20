@@ -12,9 +12,9 @@ import { MillHeaterDevice, type MillHeaterDeviceCallbacks, type MillHeaterDevice
 import { DEVICE_CHANNELS, DEVICE_STATES } from "./lib/deviceStates";
 import { MillDeviceManagement } from "./lib/deviceManagement";
 import {
-	getConfiguredMillDeviceHostMap,
 	getConfiguredMillDeviceMacAddresses,
 	getMillDiscoveryRequestRejection,
+	normalizeMillHost,
 	MAX_MILL_DEVICES,
 	runMillDiscoveryWithStatus,
 	MillMdnsDiscovery,
@@ -861,7 +861,8 @@ class Millheater extends utils.Adapter {
 
 					// Use the current Admin draft as the source of truth. The adapter's saved
 					// devices may differ while the user is editing an empty or modified table.
-					const configuredHosts = new Set(getConfiguredMillDeviceHostMap(payload.devices).keys());
+					const configuredHostMap = this.getConfiguredMillDeviceHostMap(payload.devices);
+					const configuredHosts = new Set(configuredHostMap.keys());
 
 					const knownMacAddresses = await this.getKnownDeviceMacAddresses(configuredHosts);
 					const verificationTimeout = Math.min(this.apiTimeout > 0 ? this.apiTimeout * 1000 : 3_000, 3_000);
@@ -875,8 +876,9 @@ class Millheater extends utils.Adapter {
 						timers,
 						abortController.signal,
 					);
+					const pendingHostMap = this.getConfiguredMillDeviceHostMap(merged.devices);
 					const pendingHosts = mergePendingDiscoveryHosts(
-						merged.devices,
+						pendingHostMap,
 						payload._newlyDiscoveredHosts,
 						merged.newlyDiscoveredHosts,
 					);
@@ -929,6 +931,37 @@ class Millheater extends utils.Adapter {
 			}
 			this.mdnsDiscoveryRunning = false;
 		}
+	}
+
+	/**
+	 * Extracts valid hosts from the current Admin draft and indexes them by normalized endpoint.
+	 *
+	 * The map value preserves the trimmed spelling used in the Admin table for pending-row markers.
+	 *
+	 * @param configuredRows - Current Admin device rows, including unsaved edits.
+	 * @returns Map of normalized host keys to their trimmed Admin-table values.
+	 */
+	private getConfiguredMillDeviceHostMap(configuredRows: unknown): Map<string, string> {
+		const result = new Map<string, string>();
+		if (!Array.isArray(configuredRows)) {
+			return result;
+		}
+
+		for (const row of configuredRows) {
+			if (!row || typeof row !== "object") {
+				continue;
+			}
+
+			const host = (row as Record<string, unknown>).host;
+			if (typeof host !== "string" || !isValidDeviceHost(host.trim())) {
+				continue;
+			}
+
+			const trimmedHost = host.trim();
+			result.set(normalizeMillHost(trimmedHost), trimmedHost);
+		}
+
+		return result;
 	}
 
 	/**
