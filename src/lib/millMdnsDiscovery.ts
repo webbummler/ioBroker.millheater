@@ -412,9 +412,9 @@ export class MillMdnsDiscovery<TTimer> {
 						if (this.finished) {
 							return;
 						}
-					try {
+						try {
 							this.startBrowser(collect);
-					} catch (error) {
+						} catch (error) {
 							this.finish(error);
 						}
 					}, delayMs);
