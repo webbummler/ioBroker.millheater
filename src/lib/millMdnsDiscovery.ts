@@ -204,6 +204,48 @@ export function parseMillMdnsService(value: unknown): DiscoveredMillDevice | und
 	};
 }
 
+/**
+ * Returns a safe reason why an mDNS announcement cannot be used as a Mill candidate.
+ *
+ * @param value - Untrusted service announcement.
+ * @returns A stable category without including device addresses or identities.
+ */
+function getMillMdnsServiceRejectionReason(value: unknown): string {
+	if (!value || typeof value !== "object") {
+		return "invalid service object";
+	}
+	const service = value as Record<string, unknown>;
+	if (service.type !== "mill") {
+		return "unexpected service type";
+	}
+	if (service.protocol !== "tcp") {
+		return "unexpected protocol";
+	}
+	const txt =
+		typeof service.txt === "object" && service.txt !== null ? (service.txt as Record<string, unknown>) : undefined;
+	const id = typeof txt?.id === "string" ? txt.id.trim() : "";
+	if (!/^mill_[a-z0-9_]*?([0-9a-f]{12})$/i.test(id)) {
+		return "invalid or missing TXT id";
+	}
+	if (
+		typeof service.port !== "number" ||
+		!Number.isInteger(service.port) ||
+		service.port < 1 ||
+		service.port > 65535
+	) {
+		return "invalid port";
+	}
+	const addresses = Array.isArray(service.addresses) ? service.addresses : [];
+	if (!addresses.some((item): item is string => typeof item === "string" && isIP(item) === 4)) {
+		return "missing IPv4 address";
+	}
+	if (!addresses.some((item): item is string =>
+		typeof item === "string" && isLocalMillAddress(item) && isValidDeviceHost(item))) {
+		return "no usable local IPv4 address";
+	}
+	return "unknown validation failure";
+}
+
 type BonjourInstance = InstanceType<typeof Bonjour>;
 type BonjourBrowser = ReturnType<BonjourInstance["find"]>;
 type BonjourFactory = (onError: (error: Error) => void) => BonjourInstance;
@@ -211,6 +253,15 @@ type BonjourFactory = (onError: (error: Error) => void) => BonjourInstance;
 /** One bounded, one-shot search for Mill DNS-SD advertisements. */
 export class MillMdnsDiscovery<TTimer> {
 	private readonly found = new Map<string, DiscoveredMillDevice>();
+	private readonly announcementCounts: Record<"up" | "srv-update" | "txt-update", number> = {
+		up: 0,
+		"srv-update": 0,
+		"txt-update": 0,
+	};
+	private readonly rejectedAnnouncementCounts: Record<string, number> = {};
+	private validAnnouncementCount = 0;
+	private duplicateAnnouncementCount = 0;
+	private candidateLimitCount = 0;
 	private instance: BonjourInstance | undefined;
 	private browser: BonjourBrowser | undefined;
 	private timer: TTimer | null | undefined;
@@ -266,21 +317,34 @@ export class MillMdnsDiscovery<TTimer> {
 					queueMicrotask(() => this.finish(error));
 				});
 
-				const collect = (service: unknown): void => {
+				const collect = (event: "up" | "srv-update" | "txt-update", service: unknown): void => {
+					this.announcementCounts[event]++;
 					const candidate = parseMillMdnsService(service);
 					if (!candidate) {
+						const reason = getMillMdnsServiceRejectionReason(service);
+						this.rejectedAnnouncementCounts[reason] = (this.rejectedAnnouncementCounts[reason] ?? 0) + 1;
 						return;
 					}
-					if (!this.found.has(candidate.macAddress) && this.found.size >= MAX_MDNS_CANDIDATES) {
+					this.validAnnouncementCount++;
+					if (this.found.has(candidate.macAddress)) {
+						this.duplicateAnnouncementCount++;
+						this.found.set(candidate.macAddress, candidate);
+						return;
+					}
+					if (this.found.size >= MAX_MDNS_CANDIDATES) {
+						this.candidateLimitCount++;
 						return;
 					}
 					this.found.set(candidate.macAddress, candidate);
 				};
 
 				// Register the initial announcement callback before the browser starts querying.
-				this.browser = this.instance.find({ type: "mill", protocol: "tcp" }, collect);
-				this.browser.on("srv-update", collect);
-				this.browser.on("txt-update", collect);
+				this.browser = this.instance.find(
+					{ type: "mill", protocol: "tcp" },
+					service => collect("up", service),
+				);
+				this.browser.on("srv-update", (service: unknown) => collect("srv-update", service));
+				this.browser.on("txt-update", (service: unknown) => collect("txt-update", service));
 
 				// Repeat the PTR query once, in case a device missed the initial announcement request.
 				this.updateTimer = this.timers.schedule(() => {
@@ -336,7 +400,18 @@ export class MillMdnsDiscovery<TTimer> {
 				} else {
 					resolve?.([...this.found.values()]);
 				}
-				this.debugLog?.(`mDNS discovery: scan completed with ${this.found.size} unique candidate(s).`);
+				const eventSummary = Object.entries(this.announcementCounts)
+					.map(([event, count]) => `${event}=${count}`)
+					.join(", ");
+				const rejectedSummary = Object.entries(this.rejectedAnnouncementCounts)
+					.map(([reason, count]) => `${reason}=${count}`)
+					.join(", ");
+				this.debugLog?.(
+					`mDNS discovery: scan completed with ${this.found.size} unique candidate(s); ` +
+					`announcements: ${eventSummary}; valid=${this.validAnnouncementCount}, ` +
+					`duplicate=${this.duplicateAnnouncementCount}, candidate-limit=${this.candidateLimitCount}` +
+					`${rejectedSummary ? `; rejected: ${rejectedSummary}` : ""}.`,
+				);
 				resolveCleanup();
 			};
 
