@@ -853,7 +853,9 @@ class Millheater extends utils.Adapter {
 
 		try {
 			await runMillDiscoveryWithStatus(
-				running => this.setState("info.discoveryRunning", running, true),
+				async running => {
+					await this.setState("info.discoveryRunning", running, true);
+				},
 				async () => {
 					const candidates = await discovery.scan();
 					if (abortController.signal.aborted) {
