@@ -15,6 +15,7 @@ import {
 	getConfiguredMillDeviceMacAddresses,
 	getMillDiscoveryRequestRejection,
 	MAX_MILL_DEVICES,
+	runMillDiscoveryWithStatus,
 	MillMdnsDiscovery,
 	type MillDiscoveryTimers,
 	mergePendingDiscoveryHosts,
@@ -22,7 +23,6 @@ import {
 	verifyAndMergeMillDevices,
 } from "./lib/millMdnsDiscovery";
 import { isValidDeviceHost, sanitizeLogMessage } from "./lib/utils";
-
 
 interface ConfiguredMillDevice extends MillHeaterDeviceConfig {
 	host: string;
@@ -852,8 +852,10 @@ class Millheater extends utils.Adapter {
 		this.mdnsAbortController = abortController;
 
 		try {
-			await this.setState("info.discoveryRunning", true, true);
-			const candidates = await discovery.scan();
+			await runMillDiscoveryWithStatus(
+				running => this.setState("info.discoveryRunning", running, true),
+				async () => {
+					const candidates = await discovery.scan();
 			if (abortController.signal.aborted) {
 				respond({ error: "discoveryCancelled" });
 				return;
@@ -907,14 +909,20 @@ class Millheater extends utils.Adapter {
 				return;
 			}
 
-			respond({
-				native: {
-					devices: merged.devices,
-					_newlyDiscoveredHosts: pendingHosts,
+					respond({
+						native: {
+							devices: merged.devices,
+							_newlyDiscoveredHosts: pendingHosts,
+						},
+						result: merged.newlyDiscoveredHosts.length > 0 ? "devicesFound" : "noNewDevices",
+						args: merged.newlyDiscoveredHosts.length > 0 ? [String(merged.newlyDiscoveredHosts.length)] : [],
+					});
 				},
-				result: merged.newlyDiscoveredHosts.length > 0 ? "devicesFound" : "noNewDevices",
-				args: merged.newlyDiscoveredHosts.length > 0 ? [String(merged.newlyDiscoveredHosts.length)] : [],
-			});
+				error =>
+					this.log.warn(
+						`Could not reset the Mill discovery status: ${sanitizeLogMessage(error instanceof Error ? error.message : "unknown error")}`,
+					),
+			);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			this.log.warn(`Mill mDNS discovery failed: ${sanitizeLogMessage(message)}`);
@@ -927,13 +935,6 @@ class Millheater extends utils.Adapter {
 				this.mdnsAbortController = undefined;
 			}
 			this.mdnsDiscoveryRunning = false;
-			try {
-				await this.setState("info.discoveryRunning", false, true);
-			} catch (error) {
-				this.log.warn(
-					`Could not reset the Mill discovery status: ${sanitizeLogMessage(error instanceof Error ? error.message : "unknown error")}`,
-				);
-			}
 		}
 	}
 
