@@ -58,6 +58,32 @@ export function getMillDiscoveryRequestRejection(
 	}
 	return undefined;
 }
+
+/**
+ * Runs one discovery operation while keeping the Admin status state in sync.
+ *
+ * @param setStatus - Writes the running state to the adapter.
+ * @param action - Performs the discovery operation.
+ * @param onResetError - Handles an error while clearing the running state.
+ * @returns The result of the discovery operation.
+ */
+export async function runMillDiscoveryWithStatus<T>(
+	setStatus: (running: boolean) => Promise<void>,
+	action: () => Promise<T>,
+	onResetError: (error: unknown) => void,
+): Promise<T> {
+	try {
+		await setStatus(true);
+		return await action();
+	} finally {
+		try {
+			await setStatus(false);
+		} catch (error) {
+			onResetError(error);
+		}
+	}
+}
+
 const MAX_STATUS_RESPONSE_SIZE = 64 * 1024;
 
 /** Timer functions supplied by the owning adapter or by a test. */
