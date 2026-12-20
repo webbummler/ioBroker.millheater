@@ -8,6 +8,7 @@ import {
 	getConfiguredMillDeviceMacAddresses,
 	getMillDiscoveredHost,
 	getMillDiscoveryRequestRejection,
+	runMillDiscoveryWithStatus,
 	isLocalMillAddress,
 	normalizeMillHost,
 	mergePendingDiscoveryHosts,
