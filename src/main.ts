@@ -856,59 +856,59 @@ class Millheater extends utils.Adapter {
 				running => this.setState("info.discoveryRunning", running, true),
 				async () => {
 					const candidates = await discovery.scan();
-			if (abortController.signal.aborted) {
-				respond({ error: "discoveryCancelled" });
-				return;
-			}
-
-			// Use the current Admin draft as the source of truth. The adapter's saved
-			// devices may differ while the user is editing an empty or modified table.
-			const configuredHosts = new Set<string>();
-			for (const row of payload.devices) {
-				if (row && typeof row === "object") {
-					const host = (row as Record<string, unknown>).host;
-					if (typeof host === "string" && isValidDeviceHost(host.trim())) {
-						configuredHosts.add(normalizeMillHost(host));
+					if (abortController.signal.aborted) {
+						respond({ error: "discoveryCancelled" });
+						return;
 					}
-				}
-			}
-
-			const knownMacAddresses = await this.getKnownDeviceMacAddresses(configuredHosts);
-			const verificationTimeout = Math.min(this.apiTimeout > 0 ? this.apiTimeout * 1000 : 3_000, 3_000);
-			const merged = await verifyAndMergeMillDevices(
-				candidates,
-				payload.devices,
-				knownMacAddresses,
-				verificationTimeout,
-				MAX_MILL_DEVICES,
-				timers,
-				abortController.signal,
-			);
-			const pendingHosts = mergePendingDiscoveryHosts(
-				merged.devices,
-				payload._newlyDiscoveredHosts,
-				merged.newlyDiscoveredHosts,
-			);
-
-			const rejectionDetails = Object.entries(merged.rejectedCandidateReasons)
-				.map(([reason, count]) => `${count} ${reason}`)
-				.join(", ");
-			const summaryParts = [
-				`${candidates.length} candidate(s)`,
-				`${merged.newlyDiscoveredHosts.length} added`,
-				`${merged.skippedConfiguredHosts} configured-host duplicate(s)`,
-				`${merged.skippedKnownMacs} known-MAC duplicate(s)`,
-				`${merged.rejectedCandidates} verification failure(s)`,
-			];
-			this.log.debug(
-				`mDNS discovery: ${summaryParts.join(", ")}${rejectionDetails ? ` (${rejectionDetails})` : ""}.`,
-			);
-
-			if (merged.devices.length >= MAX_MILL_DEVICES && merged.newlyDiscoveredHosts.length === 0) {
-				respond({ result: "deviceLimitReached" });
-				return;
-			}
-
+		
+					// Use the current Admin draft as the source of truth. The adapter's saved
+					// devices may differ while the user is editing an empty or modified table.
+					const configuredHosts = new Set<string>();
+					for (const row of payload.devices) {
+						if (row && typeof row === "object") {
+							const host = (row as Record<string, unknown>).host;
+							if (typeof host === "string" && isValidDeviceHost(host.trim())) {
+								configuredHosts.add(normalizeMillHost(host));
+							}
+						}
+					}
+		
+					const knownMacAddresses = await this.getKnownDeviceMacAddresses(configuredHosts);
+					const verificationTimeout = Math.min(this.apiTimeout > 0 ? this.apiTimeout * 1000 : 3_000, 3_000);
+					const merged = await verifyAndMergeMillDevices(
+						candidates,
+						payload.devices,
+						knownMacAddresses,
+						verificationTimeout,
+						MAX_MILL_DEVICES,
+						timers,
+						abortController.signal,
+					);
+					const pendingHosts = mergePendingDiscoveryHosts(
+						merged.devices,
+						payload._newlyDiscoveredHosts,
+						merged.newlyDiscoveredHosts,
+					);
+		
+					const rejectionDetails = Object.entries(merged.rejectedCandidateReasons)
+						.map(([reason, count]) => `${count} ${reason}`)
+						.join(", ");
+					const summaryParts = [
+						`${candidates.length} candidate(s)`,
+						`${merged.newlyDiscoveredHosts.length} added`,
+						`${merged.skippedConfiguredHosts} configured-host duplicate(s)`,
+						`${merged.skippedKnownMacs} known-MAC duplicate(s)`,
+						`${merged.rejectedCandidates} verification failure(s)`,
+					];
+					this.log.debug(
+						`mDNS discovery: ${summaryParts.join(", ")}${rejectionDetails ? ` (${rejectionDetails})` : ""}.`,
+					);
+		
+					if (merged.devices.length >= MAX_MILL_DEVICES && merged.newlyDiscoveredHosts.length === 0) {
+						respond({ result: "deviceLimitReached" });
+						return;
+					}
+		
 					respond({
 						native: {
 							devices: merged.devices,
