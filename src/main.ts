@@ -14,7 +14,6 @@ import { MillDeviceManagement } from "./lib/deviceManagement";
 import {
 	getConfiguredMillDeviceMacAddresses,
 	getMillDiscoveryRequestRejection,
-	normalizeMillHost,
 	MAX_MILL_DEVICES,
 	runMillDiscoveryWithStatus,
 	MillMdnsDiscovery,
@@ -22,7 +21,7 @@ import {
 	mergePendingDiscoveryHosts,
 	verifyAndMergeMillDevices,
 } from "./lib/millMdnsDiscovery";
-import { isValidDeviceHost, sanitizeLogMessage } from "./lib/utils";
+import { isValidDeviceHost, normalizeHost, sanitizeLogMessage } from "./lib/utils";
 
 interface ConfiguredMillDevice extends MillHeaterDeviceConfig {
 	host: string;
@@ -958,7 +957,7 @@ class Millheater extends utils.Adapter {
 			}
 
 			const trimmedHost = host.trim();
-			result.set(normalizeMillHost(trimmedHost), trimmedHost);
+			result.set(normalizeHost(trimmedHost, 80), trimmedHost);
 		}
 
 		return result;
