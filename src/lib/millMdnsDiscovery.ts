@@ -408,20 +408,16 @@ export class MillMdnsDiscovery<TTimer> {
 					if (delayMs >= timeoutMs) {
 						continue;
 					}
-					let queryTimer: TTimer | null | undefined;
-					queryTimer = this.timers.schedule(() => {
-						if (queryTimer != null) {
-							this.queryTimers.delete(queryTimer);
-						}
+					const queryTimer = this.timers.schedule(() => {
 						if (this.finished) {
 							return;
 						}
 					try {
-						this.startBrowser(collect);
+							this.startBrowser(collect);
 					} catch (error) {
-						this.finish(error);
-					}
-				}, delayMs);
+							this.finish(error);
+						}
+					}, delayMs);
 					if (queryTimer == null) {
 						throw new Error(`Could not schedule the mDNS repeat query at ${delayMs} ms.`);
 					}
@@ -446,10 +442,7 @@ export class MillMdnsDiscovery<TTimer> {
 			throw new Error("The Bonjour instance is not available.");
 		}
 
-		const browser = this.instance.find(
-			{ type: "mill", protocol: "tcp" },
-			service => collect("up", service),
-		);
+		const browser = this.instance.find({ type: "mill", protocol: "tcp" }, service => collect("up", service));
 		this.browsers.add(browser);
 		browser.on("srv-update", (service: unknown) => collect("srv-update", service));
 		browser.on("txt-update", (service: unknown) => collect("txt-update", service));
