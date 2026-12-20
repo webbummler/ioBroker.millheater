@@ -110,20 +110,51 @@ export function normalizeMillHost(host: string): string {
 }
 
 /**
+ * Extracts valid hosts from the current Admin draft and indexes them by normalized endpoint.
+ *
+ * The map value preserves the trimmed spelling used in the Admin table for pending-row markers.
+ *
+ * @param configuredRows - Current Admin device rows, including unsaved edits.
+ * @returns Map of normalized host keys to their trimmed Admin-table values.
+ */
+export function getConfiguredMillDeviceHostMap(configuredRows: unknown): Map<string, string> {
+	const result = new Map<string, string>();
+	if (!Array.isArray(configuredRows)) {
+		return result;
+	}
+
+	for (const row of configuredRows) {
+		if (!row || typeof row !== "object") {
+			continue;
+		}
+
+		const host = (row as Record<string, unknown>).host;
+		if (typeof host !== "string" || !isValidDeviceHost(host.trim())) {
+			continue;
+		}
+
+		const trimmedHost = host.trim();
+		result.set(normalizeMillHost(trimmedHost), trimmedHost);
+	}
+
+	return result;
+}
+
+/**
  * Selects MAC trees that are already represented by the current Admin draft.
  *
  * Trees with no ownership metadata are treated conservatively as known while the
  * draft contains devices. An empty draft allows old trees to be rediscovered and reused.
  *
  * @param trees - Existing MAC-based device trees and their stored host ownership.
- * @param configuredHosts - Hosts in the saved config and current Admin draft.
+ * @param configuredHosts - Normalized hosts from the current Admin draft.
  * @returns MAC IDs already assigned to a configured host.
  */
 export function getConfiguredMillDeviceMacAddresses(
 	trees: readonly { id: string; host: unknown; ownerHost: unknown }[],
 	configuredHosts: Iterable<string>,
 ): Set<string> {
-	const configured = new Set(Array.from(configuredHosts).filter(isValidDeviceHost).map(normalizeMillHost));
+	const configured = new Set(configuredHosts);
 	const result = new Set<string>();
 
 	// An empty Admin draft means no MAC tree is currently configured. Existing trees
@@ -749,6 +780,7 @@ function getVerificationFailureCategory(error: unknown): string {
  *
  * @param candidates - Candidates returned by the one-shot mDNS scan.
  * @param configuredRows - Current Admin table rows, including unsaved edits.
+ * @param configuredHosts - Normalized hosts extracted from the same Admin draft.
  * @param knownMacAddresses - MAC IDs already owned by configured device instances.
  * @param timeoutMs - Total timeout for each local Mill API request.
  * @param maxDevices - Maximum number of configured devices.
@@ -759,6 +791,7 @@ function getVerificationFailureCategory(error: unknown): string {
 export async function verifyAndMergeMillDevices<TTimer>(
 	candidates: readonly DiscoveredMillDevice[],
 	configuredRows: unknown,
+	configuredHosts: Iterable<string>,
 	knownMacAddresses: Iterable<string>,
 	timeoutMs: number,
 	maxDevices: number,
@@ -766,15 +799,7 @@ export async function verifyAndMergeMillDevices<TTimer>(
 	signal?: AbortSignal,
 ): Promise<MillDiscoveryMergeResult> {
 	const devices = Array.isArray(configuredRows) ? configuredRows.slice() : [];
-	const configuredHosts = new Set<string>();
-	for (const row of devices) {
-		if (row && typeof row === "object") {
-			const host = (row as Record<string, unknown>).host;
-			if (typeof host === "string") {
-				configuredHosts.add(normalizeMillHost(host));
-			}
-		}
-	}
+	const configuredHostKeys = new Set(configuredHosts);
 
 	const knownMacs = new Set(
 		Array.from(knownMacAddresses)
@@ -796,7 +821,7 @@ export async function verifyAndMergeMillDevices<TTimer>(
 				const host = getMillDiscoveredHost(candidate);
 				const hostKey = normalizeMillHost(host);
 
-				if (configuredHosts.has(hostKey)) {
+				if (configuredHostKeys.has(hostKey)) {
 					skippedConfiguredHosts++;
 					continue;
 				}
@@ -809,7 +834,7 @@ export async function verifyAndMergeMillDevices<TTimer>(
 				if (devices.length >= maxDevices) {
 					continue;
 				}
-				if (configuredHosts.has(hostKey)) {
+				if (configuredHostKeys.has(hostKey)) {
 					skippedConfiguredHosts++;
 					continue;
 				}
@@ -823,7 +848,7 @@ export async function verifyAndMergeMillDevices<TTimer>(
 					host,
 					pollWhenOff: true,
 				});
-				configuredHosts.add(hostKey);
+				configuredHostKeys.add(hostKey);
 				knownMacs.add(verified.macAddress);
 				newlyDiscoveredHosts.push(host);
 			} catch (error) {
@@ -864,15 +889,7 @@ export function mergePendingDiscoveryHosts(
 	pendingHosts: unknown,
 	addedHosts: readonly string[],
 ): string[] {
-	const configuredHosts = new Map<string, string>();
-	for (const row of configuredRows) {
-		if (row && typeof row === "object") {
-			const host = (row as Record<string, unknown>).host;
-			if (typeof host === "string" && isValidDeviceHost(host.trim())) {
-				configuredHosts.set(normalizeMillHost(host), host.trim());
-			}
-		}
-	}
+	const configuredHosts = getConfiguredMillDeviceHostMap(configuredRows);
 
 	const result: string[] = [];
 	const resultHosts = new Set<string>();
