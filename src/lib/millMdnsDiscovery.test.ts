@@ -475,11 +475,14 @@ describe("MillMdnsDiscovery", () => {
 			timers,
 			() =>
 				({
-					find: () => {
+					find: (_options: unknown, onup?: (service: unknown) => void) => {
 						const browser = new EventEmitter() as TestBrowser;
 						browser.stop = () => {
 							stoppedBrowsers.add(browser);
 						};
+						if (onup) {
+							browser.on("up", onup);
+						}
 						browsers.push(browser);
 						return browser;
 					},
