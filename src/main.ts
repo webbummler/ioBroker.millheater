@@ -12,6 +12,7 @@ import { MillHeaterDevice, type MillHeaterDeviceCallbacks, type MillHeaterDevice
 import { DEVICE_CHANNELS, DEVICE_STATES } from "./lib/deviceStates";
 import { MillDeviceManagement } from "./lib/deviceManagement";
 import {
+	getConfiguredMillDeviceHostMap,
 	getConfiguredMillDeviceMacAddresses,
 	getMillDiscoveryRequestRejection,
 	MAX_MILL_DEVICES,
@@ -19,7 +20,6 @@ import {
 	MillMdnsDiscovery,
 	type MillDiscoveryTimers,
 	mergePendingDiscoveryHosts,
-	normalizeMillHost,
 	verifyAndMergeMillDevices,
 } from "./lib/millMdnsDiscovery";
 import { isValidDeviceHost, sanitizeLogMessage } from "./lib/utils";
@@ -861,21 +861,14 @@ class Millheater extends utils.Adapter {
 
 					// Use the current Admin draft as the source of truth. The adapter's saved
 					// devices may differ while the user is editing an empty or modified table.
-					const configuredHosts = new Set<string>();
-					for (const row of payload.devices) {
-						if (row && typeof row === "object") {
-							const host = (row as Record<string, unknown>).host;
-							if (typeof host === "string" && isValidDeviceHost(host.trim())) {
-								configuredHosts.add(normalizeMillHost(host));
-							}
-						}
-					}
+					const configuredHosts = new Set(getConfiguredMillDeviceHostMap(payload.devices).keys());
 
 					const knownMacAddresses = await this.getKnownDeviceMacAddresses(configuredHosts);
 					const verificationTimeout = Math.min(this.apiTimeout > 0 ? this.apiTimeout * 1000 : 3_000, 3_000);
 					const merged = await verifyAndMergeMillDevices(
 						candidates,
 						payload.devices,
+						configuredHosts,
 						knownMacAddresses,
 						verificationTimeout,
 						MAX_MILL_DEVICES,
