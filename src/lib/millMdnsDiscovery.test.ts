@@ -339,12 +339,12 @@ describe("MillMdnsDiscovery", () => {
 
 		const incompleteService = { ...validService, addresses: [] };
 		browsers[0].emit("up", incompleteService);
-		browsers[0].emit("up", validService);
-		browsers[0].emit("srv-update", validService);
-		browsers[0].emit("up", {
+		const secondDevice = {
 			...validService,
 			txt: { ...validService.txt, id: "mill_panel_112233445566" },
-		});
+		};
+		browsers[0].emit("up", secondDevice);
+		browsers[0].emit("srv-update", secondDevice);
 
 		// Fresh browsers must be created at every retry, even for an already-known device.
 		for (const timer of scheduled.slice(1)) {
@@ -352,6 +352,7 @@ describe("MillMdnsDiscovery", () => {
 		}
 		assert.equal(browsers.length, 4);
 		browsers[1].emit("up", validService);
+		browsers[2].emit("up", validService);
 
 		await discovery.stop();
 		assert.equal((await result).length, 2);
