@@ -2,11 +2,75 @@
     "i18n": true,
     "type": "panel",
     "items": {
+        "discoverDevices": {
+            "type": "sendTo",
+            "command": "discoverMillDevices",
+            "label": "Search for Mill devices",
+            "help": "Searches the local network for Mill devices. Verified devices assigned to a currently configured host are skipped. Previously removed devices can be discovered again when their identity can be verified. Review new entries and save the configuration to apply them.",
+            "variant": "contained",
+            "color": "primary",
+            "icon": "search",
+            "showProcess": true,
+            "timeout": 35000,
+            "jsonData": "{\"devices\": ${JSON.stringify(data.devices || [])}, \"_newlyDiscoveredHosts\": ${JSON.stringify(data._newlyDiscoveredHosts || [])}}",
+            "useNative": true,
+            "result": {
+                "devicesFound": "Added %s new Mill device(s) to the table. Review the entries and save the configuration to apply them.",
+                "noNewDevices": "No new Mill devices were found.",
+                "deviceLimitReached": "The maximum of 84 configured Mill devices has been reached."
+            },
+            "error": {
+                "invalidDiscoveryRequest": "The device discovery request is invalid.",
+                "discoveryAlreadyRunning": "A Mill device discovery is already running.",
+                "discoveryCancelled": "Mill device discovery was cancelled because the adapter is shutting down.",
+                "discoveryFailed": "Mill device discovery failed. Check the adapter log for details."
+            },
+            "xs": 12,
+            "sm": 12,
+            "md": 12,
+            "lg": 12,
+            "xl": 12,
+            "disabled": "!_alive"
+        },
+        "discoveryRunningInfo": {
+            "type": "staticText",
+            "text": "Mill device discovery is running. The device table is temporarily hidden until the search has finished.",
+            "dependsOnStates": {
+                "discoveryRunning": ".info.discoveryRunning"
+            },
+            "hidden": "return _states.discoveryRunning?.val !== true",
+            "controlStyle": {
+                "display": "block",
+                "padding": "8px 0",
+                "fontStyle": "italic"
+            },
+            "xs": 12,
+            "sm": 12,
+            "md": 12,
+            "lg": 12,
+            "xl": 12
+        },
         "devices": {
             "type": "table",
             "label": "Mill devices",
-            "help": "Add one entry for each Mill device. Enter its IP address or hostname. The adapter automatically detects the MAC address and uses it as the device ID.<br>If \"Poll when device is switched off\" is unchecked, polling stops as soon as the adapter detects that the device is switched off. A subsequent switch-on performed outside ioBroker will not be detected. Polling resumes only after an adapter restart or when the device is switched on through ioBroker.",
+            "help": "Configure each Mill device manually or use the search button to find devices on the local network. Discovered devices are verified; devices already assigned to a configured host are skipped. Previously removed devices can be discovered again when their identity can be verified. Review new entries and save the configuration to apply them.<br>If polling while the device is switched off is disabled, polling stops when the adapter detects that the device is off. An external switch-on is not detected until the adapter restarts or the device is switched on through ioBroker.",
             "items": [
+                {
+                    "type": "staticText",
+                    "attr": "discoveryStatus",
+                    "title": "Status",
+                    "width": "10%",
+                    "text": "New",
+                    "hidden": "!((Array.isArray(globalData._newlyDiscoveredHosts) && globalData._newlyDiscoveredHosts.includes(data.host)) && !(Array.isArray(originalData.devices) && originalData.devices.some(row => row && row.host === data.host)))",
+                    "controlStyle": {
+                        "display": "inline-block",
+                        "padding": "3px 8px",
+                        "borderRadius": "4px",
+                        "backgroundColor": "#e8f5e9",
+                        "color": "#1b5e20",
+                        "fontWeight": 600
+                    }
+                },
                 {
                     "type": "text",
                     "attr": "userDefinedName",
@@ -18,7 +82,7 @@
                     "type": "text",
                     "attr": "host",
                     "title": "IP address or hostname",
-                    "width": "40%",
+                    "width": "38%",
                     "default": "",
                     "validator": "!!data.host && /^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(?::(?:[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5]))?$/.test(data.host)",
                     "validatorErrorText": "A valid IP address or hostname, optionally followed by a port from 1 to 65535, is required.",
@@ -28,7 +92,7 @@
                     "type": "checkbox",
                     "attr": "pollWhenOff",
                     "title": "Poll when device is switched off",
-                    "width": "35%",
+                    "width": "27%",
                     "default": true
                 }
             ],
@@ -44,7 +108,11 @@
             "sm": 12,
             "md": 12,
             "lg": 12,
-            "xl": 12
+            "xl": 12,
+            "dependsOnStates": {
+                "discoveryRunning": ".info.discoveryRunning"
+            },
+            "hidden": "return _states.discoveryRunning?.val === true"
         },
         "apiTimeout": {
             "type": "number",
@@ -97,6 +165,17 @@
             "md": 6,
             "lg": 6,
             "xl": 6
+        },
+        "_newlyDiscoveredHosts": {
+            "type": "chips",
+            "default": [],
+            "hidden": true,
+            "doNotSave": true,
+            "xs": 12,
+            "sm": 12,
+            "md": 12,
+            "lg": 12,
+            "xl": 12
         }
     }
 }

@@ -1,6 +1,5 @@
 {
     "Mill devices": "Urządzenia Mill",
-    "Add one entry for each Mill device. Enter its IP address or hostname. The adapter automatically detects the MAC address and uses it as the device ID.<br>If \"Poll when device is switched off\" is unchecked, polling stops as soon as the adapter detects that the device is switched off. A subsequent switch-on performed outside ioBroker will not be detected. Polling resumes only after an adapter restart or when the device is switched on through ioBroker.": "Dodaj osobny wpis dla każdego urządzenia Mill. Wprowadź jego adres IP lub nazwę hosta. Adapter automatycznie wykrywa adres MAC i używa go jako identyfikatora urządzenia.<br>Jeśli opcja „Odpytywanie również wtedy, gdy urządzenie jest wyłączone” nie jest zaznaczona, odpytywanie zostanie zatrzymane, gdy adapter wykryje wyłączenie urządzenia. Późniejsze włączenie urządzenia poza ioBroker nie zostanie wykryte. Odpytywanie zostanie wznowione dopiero po ponownym uruchomieniu adaptera lub włączeniu urządzenia przez ioBroker.",
     "Name": "Nazwa",
     "IP address or hostname": "Adres IP lub nazwa hosta",
     "Poll when device is switched off": "Odpytywanie również wtedy, gdy urządzenie jest wyłączone",
@@ -14,5 +13,18 @@
     "Polling interval 2": "Interwał odpytywania 2",
     "Interval for the second, longer-term (slow) polling in seconds. Must be at least polling interval 1 (${data.pollInterval1}) + HTTP timeout (${data.apiTimeout}).": "Interwał drugiego, rzadszego odpytywania w sekundach. Musi wynosić co najmniej interwał odpytywania 1 (${data.pollInterval1}) + limit czasu HTTP (${data.apiTimeout}).",
     "Polling interval 2 must be between ${data.pollInterval1 + data.apiTimeout} and 86400 seconds.": "Interwał odpytywania 2 musi wynosić od ${data.pollInterval1 + data.apiTimeout} do 86400 sekund.",
-    "A valid IP address or hostname, optionally followed by a port from 1 to 65535, is required.": "Wymagany jest prawidłowy adres IP lub nazwa hosta, opcjonalnie zakończone portem od 1 do 65535."
+    "A valid IP address or hostname, optionally followed by a port from 1 to 65535, is required.": "Wymagany jest prawidłowy adres IP lub nazwa hosta, opcjonalnie zakończone portem od 1 do 65535.",
+    "Search for Mill devices": "Wyszukaj urządzenia Mill",
+    "Status": "Stan",
+    "New": "Nowe",
+    "Added %s new Mill device(s) to the table. Review the entries and save the configuration to apply them.": "Dodano %s nowych urządzeń Mill do tabeli. Sprawdź wpisy i zapisz konfigurację, aby je zastosować.",
+    "The maximum of 84 configured Mill devices has been reached.": "Osiągnięto maksymalną liczbę 84 skonfigurowanych urządzeń Mill.",
+    "The device discovery request is invalid.": "Żądanie wyszukiwania urządzeń jest nieprawidłowe.",
+    "A Mill device discovery is already running.": "Wyszukiwanie urządzeń Mill jest już uruchomione.",
+    "Mill device discovery was cancelled because the adapter is shutting down.": "Wyszukiwanie urządzeń Mill zostało anulowane, ponieważ adapter jest zamykany.",
+    "Mill device discovery failed. Check the adapter log for details.": "Wyszukiwanie urządzeń Mill nie powiodło się. Szczegóły znajdują się w dzienniku adaptera.",
+    "Mill device discovery is running. The device table is temporarily hidden until the search has finished.": "Wyszukiwanie urządzeń Mill jest w toku. Tabela urządzeń jest tymczasowo ukryta do zakończenia wyszukiwania.",
+    "No new Mill devices were found.": "Nie znaleziono nowych urządzeń Mill.",
+    "Searches the local network for Mill devices. Verified devices assigned to a currently configured host are skipped. Previously removed devices can be discovered again when their identity can be verified. Review new entries and save the configuration to apply them.": "Wyszukuje urządzenia Mill w sieci lokalnej. Zweryfikowane urządzenia przypisane już do skonfigurowanego hosta są pomijane. Wcześniej usunięte urządzenia można wykryć ponownie, jeśli ich tożsamość można zweryfikować. Sprawdź nowe wpisy i zapisz konfigurację, aby je zastosować.",
+    "Configure each Mill device manually or use the search button to find devices on the local network. Discovered devices are verified; devices already assigned to a configured host are skipped. Previously removed devices can be discovered again when their identity can be verified. Review new entries and save the configuration to apply them.<br>If polling while the device is switched off is disabled, polling stops when the adapter detects that the device is off. An external switch-on is not detected until the adapter restarts or the device is switched on through ioBroker.": "Skonfiguruj każde urządzenie Mill ręcznie lub użyj przycisku wyszukiwania, aby znaleźć urządzenia w sieci lokalnej. Znalezione urządzenia są weryfikowane; urządzenia już przypisane do skonfigurowanego hosta są pomijane. Wcześniej usunięte urządzenia można wykryć ponownie, jeśli ich tożsamość można zweryfikować. Sprawdź nowe wpisy i zapisz konfigurację, aby je zastosować.<br>Jeśli odpytywanie, gdy urządzenie jest wyłączone, jest wyłączone, adapter przestaje odpytywać po wykryciu wyłączenia. Włączenie poza ioBroker zostanie wykryte dopiero po ponownym uruchomieniu adaptera lub włączeniu urządzenia przez ioBroker."
 }
