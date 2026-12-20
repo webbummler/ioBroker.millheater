@@ -19,13 +19,45 @@ import { isValidDeviceHost } from "./utils";
 export const MILL_MDNS_DISCOVERY_TIMEOUT_MS = 5_000;
 /** Maximum number of local Mill API identity checks performed concurrently. */
 export const MAX_MDNS_VERIFICATIONS = 12;
+/** Maximum number of configured Mill devices and discovered candidates. */
+export const MAX_MILL_DEVICES = 84;
+
+/** Possible reasons for rejecting an Admin mDNS discovery request. */
+export type MillDiscoveryRequestRejection =
+	| "invalidDiscoveryRequest"
+	| "discoveryCancelled"
+	| "discoveryAlreadyRunning"
+	| "deviceLimitReached";
+
 /**
- * Keep at most four batches of concurrent API checks per search.
- * Each verification is capped at three seconds, so candidate checks take at most
- * twelve seconds after the short mDNS discovery window.
+ * Validates an Admin discovery request before starting the mDNS scan.
+ *
+ * @param message - Untrusted message payload from Admin.
+ * @param isUnloading - Whether the adapter is shutting down.
+ * @param isRunning - Whether another discovery request is active.
+ * @returns A rejection code, or undefined when the request may proceed.
  */
-/** Keep candidate collection aligned with the adapter's configured-device limit. */
-export const MAX_MDNS_CANDIDATES = 84;
+export function getMillDiscoveryRequestRejection(
+	message: unknown,
+	isUnloading: boolean,
+	isRunning: boolean,
+): MillDiscoveryRequestRejection | undefined {
+	const payload =
+		typeof message === "object" && message !== null ? (message as Record<string, unknown>) : undefined;
+	if (!payload || !Array.isArray(payload.devices)) {
+		return "invalidDiscoveryRequest";
+	}
+	if (isUnloading) {
+		return "discoveryCancelled";
+	}
+	if (isRunning) {
+		return "discoveryAlreadyRunning";
+	}
+	if (payload.devices.length >= MAX_MILL_DEVICES) {
+		return "deviceLimitReached";
+	}
+	return undefined;
+}
 const MAX_STATUS_RESPONSE_SIZE = 64 * 1024;
 
 /** Timer functions supplied by the owning adapter or by a test. */
@@ -334,7 +366,7 @@ export class MillMdnsDiscovery<TTimer> {
 						this.found.set(candidate.macAddress, candidate);
 						return;
 					}
-					if (this.found.size >= MAX_MDNS_CANDIDATES) {
+					if (this.found.size >= MAX_MILL_DEVICES) {
 						this.candidateLimitCount++;
 						return;
 					}
