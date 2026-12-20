@@ -13,6 +13,8 @@ import { DEVICE_CHANNELS, DEVICE_STATES } from "./lib/deviceStates";
 import { MillDeviceManagement } from "./lib/deviceManagement";
 import {
 	getConfiguredMillDeviceMacAddresses,
+	getMillDiscoveryRequestRejection,
+	MAX_MILL_DEVICES,
 	MillMdnsDiscovery,
 	type MillDiscoveryTimers,
 	mergePendingDiscoveryHosts,
@@ -21,8 +23,6 @@ import {
 } from "./lib/millMdnsDiscovery";
 import { isValidDeviceHost, sanitizeLogMessage } from "./lib/utils";
 
-// Maximum number of MAC-based device trees and configured devices.
-const MAX_DEVICE_TREES = 2 * 42;
 
 interface ConfiguredMillDevice extends MillHeaterDeviceConfig {
 	host: string;
@@ -121,8 +121,8 @@ class Millheater extends utils.Adapter {
 		}
 
 		const configuredDevices = this.readDeviceConfiguration();
-		if (configuredDevices.length > MAX_DEVICE_TREES) {
-			const message = `A maximum of ${MAX_DEVICE_TREES} Mill devices can be configured.`;
+		if (configuredDevices.length > MAX_MILL_DEVICES) {
+			const message = `A maximum of ${MAX_MILL_DEVICES} Mill devices can be configured.`;
 			this.log.error(message);
 			this.terminate(message, utils.EXIT_CODES.INVALID_ADAPTER_CONFIG);
 			return;
@@ -354,9 +354,9 @@ class Millheater extends utils.Adapter {
 				await this.cleanupDeviceTreesLocked(deviceIds, 1, normalizedHost);
 
 				const remainingDeviceIds = await this.getDeviceTreeRows();
-				if (remainingDeviceIds.length >= MAX_DEVICE_TREES) {
+				if (remainingDeviceIds.length >= MAX_MILL_DEVICES) {
 					throw new Error(
-						`Cannot create device tree for ${deviceId}: the limit of ${MAX_DEVICE_TREES} device trees has been reached and no historical tree can safely be removed.`,
+						`Cannot create device tree for ${deviceId}: the limit of ${MAX_MILL_DEVICES} device trees has been reached and no historical tree can safely be removed.`,
 					);
 				}
 			}
@@ -475,7 +475,7 @@ class Millheater extends utils.Adapter {
 		additionalTrees = 0,
 		ownerHost?: string,
 	): Promise<number> {
-		const excess = deviceIds.length + additionalTrees - MAX_DEVICE_TREES;
+		const excess = deviceIds.length + additionalTrees - MAX_MILL_DEVICES;
 		if (excess <= 0) {
 			return 0;
 		}
@@ -545,7 +545,7 @@ class Millheater extends utils.Adapter {
 
 		if (toDelete.length < excess) {
 			this.log.warn(
-				`Device tree limit of ${MAX_DEVICE_TREES} cannot be reached: ${excess - toDelete.length} additional tree(s) could not be removed because no safe historical candidates were available. Active device trees were preserved.`,
+				`Device tree limit of ${MAX_MILL_DEVICES} cannot be reached: ${excess - toDelete.length} additional tree(s) could not be removed because no safe historical candidates were available. Active device trees were preserved.`,
 			);
 		}
 
@@ -825,27 +825,21 @@ class Millheater extends utils.Adapter {
 			this.sendTo(obj.from, obj.command, answer, obj.callback);
 		};
 
-		const payload =
-			typeof obj.message === "object" && obj.message !== null
-				? (obj.message as Record<string, unknown>)
-				: undefined;
-		if (!payload || !Array.isArray(payload.devices)) {
-			respond({ error: "invalidDiscoveryRequest" });
+		const rejection = getMillDiscoveryRequestRejection(
+			obj.message,
+			this.isUnloading,
+			this.mdnsDiscoveryRunning,
+		);
+		if (rejection) {
+			if (rejection === "deviceLimitReached") {
+				respond({ result: rejection });
+			} else {
+				respond({ error: rejection });
+			}
 			return;
 		}
 
-		if (this.isUnloading) {
-			respond({ error: "discoveryCancelled" });
-			return;
-		}
-		if (this.mdnsDiscoveryRunning) {
-			respond({ error: "discoveryAlreadyRunning" });
-			return;
-		}
-		if (payload.devices.length >= MAX_DEVICE_TREES) {
-			respond({ result: "deviceLimitReached" });
-			return;
-		}
+		const payload = obj.message as Record<string, unknown> & { devices: unknown[] };
 
 		this.mdnsDiscoveryRunning = true;
 		const timers: MillDiscoveryTimers<NonNullable<ReturnType<Millheater["setTimeout"]>>> = {
@@ -884,7 +878,7 @@ class Millheater extends utils.Adapter {
 				payload.devices,
 				knownMacAddresses,
 				verificationTimeout,
-				MAX_DEVICE_TREES,
+				MAX_MILL_DEVICES,
 				timers,
 				abortController.signal,
 			);
@@ -908,7 +902,7 @@ class Millheater extends utils.Adapter {
 				`mDNS discovery: ${summaryParts.join(", ")}${rejectionDetails ? ` (${rejectionDetails})` : ""}.`,
 			);
 
-			if (merged.devices.length >= MAX_DEVICE_TREES && merged.newlyDiscoveredHosts.length === 0) {
+			if (merged.devices.length >= MAX_MILL_DEVICES && merged.newlyDiscoveredHosts.length === 0) {
 				respond({ result: "deviceLimitReached" });
 				return;
 			}
