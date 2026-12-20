@@ -16,7 +16,9 @@ import { isValidDeviceHost } from "./utils";
  * Maximum time to listen for service announcements.
  * Keep the full window open because devices may announce at different times.
  */
-export const MILL_MDNS_DISCOVERY_TIMEOUT_MS = 5_000;
+export const MILL_MDNS_DISCOVERY_TIMEOUT_MS = 8_000;
+/** Start times for fresh Bonjour browsers, relative to the beginning of the scan. */
+const MILL_MDNS_QUERY_STARTS_MS = [1_000, 3_000, 7_000] as const;
 /** Maximum number of local Mill API identity checks performed concurrently. */
 export const MAX_MDNS_VERIFICATIONS = 12;
 /** Maximum number of configured Mill devices and discovered candidates. */
@@ -306,6 +308,7 @@ function getMillMdnsServiceRejectionReason(value: unknown): string {
 type BonjourInstance = InstanceType<typeof Bonjour>;
 type BonjourBrowser = ReturnType<BonjourInstance["find"]>;
 type BonjourFactory = (onError: (error: Error) => void) => BonjourInstance;
+type MillMdnsAnnouncementEvent = "up" | "srv-update" | "txt-update";
 
 /** One bounded, one-shot search for Mill DNS-SD advertisements. */
 export class MillMdnsDiscovery<TTimer> {
@@ -317,12 +320,13 @@ export class MillMdnsDiscovery<TTimer> {
 	};
 	private readonly rejectedAnnouncementCounts: Record<string, number> = {};
 	private validAnnouncementCount = 0;
+	private invalidAnnouncementCount = 0;
 	private duplicateAnnouncementCount = 0;
 	private candidateLimitCount = 0;
 	private instance: BonjourInstance | undefined;
-	private browser: BonjourBrowser | undefined;
+	private readonly browsers = new Set<BonjourBrowser>();
+	private readonly queryTimers = new Set<TTimer>();
 	private timer: TTimer | null | undefined;
-	private updateTimer: TTimer | null | undefined;
 	private resolveResult: ((devices: DiscoveredMillDevice[]) => void) | undefined;
 	private rejectResult: ((error: Error) => void) | undefined;
 	private finished = false;
@@ -344,7 +348,9 @@ export class MillMdnsDiscovery<TTimer> {
 	 * Starts a bounded Bonjour search for Mill heaters.
 	 *
 	 * bonjour-service manages the local network interfaces and multicast memberships.
-	 * A single default instance is sufficient; the adapter only filters Mill services.
+	 * Every repeat uses a fresh browser, while all browsers share one Bonjour instance
+	 * and its multicast socket. This allows a later complete announcement to be
+	 * processed even if an earlier browser cached an incomplete service record.
 	 *
 	 * @param timeoutMs - Maximum time to listen for service announcements.
 	 * @returns Unique Mill service candidates keyed by their advertised MAC address.
@@ -374,10 +380,11 @@ export class MillMdnsDiscovery<TTimer> {
 					queueMicrotask(() => this.finish(error));
 				});
 
-				const collect = (event: "up" | "srv-update" | "txt-update", service: unknown): void => {
+				const collect = (event: MillMdnsAnnouncementEvent, service: unknown): void => {
 					this.announcementCounts[event]++;
 					const candidate = parseMillMdnsService(service);
 					if (!candidate) {
+						this.invalidAnnouncementCount++;
 						const reason = getMillMdnsServiceRejectionReason(service);
 						this.rejectedAnnouncementCounts[reason] = (this.rejectedAnnouncementCounts[reason] ?? 0) + 1;
 						return;
@@ -395,25 +402,53 @@ export class MillMdnsDiscovery<TTimer> {
 					this.found.set(candidate.macAddress, candidate);
 				};
 
-				// Register the initial announcement callback before the browser starts querying.
-				this.browser = this.instance.find({ type: "mill", protocol: "tcp" }, service => collect("up", service));
-				this.browser.on("srv-update", (service: unknown) => collect("srv-update", service));
-				this.browser.on("txt-update", (service: unknown) => collect("txt-update", service));
-
-				// Repeat the PTR query once, in case a device missed the initial announcement request.
-				this.updateTimer = this.timers.schedule(() => {
-					this.updateTimer = undefined;
-					if (!this.finished) {
-						this.browser?.update();
+				// Start the first browser immediately and use independent browsers for retries.
+				this.startBrowser(collect);
+				for (const delayMs of MILL_MDNS_QUERY_STARTS_MS) {
+					if (delayMs >= timeoutMs) {
+						continue;
 					}
-				}, 2_000);
-				if (this.updateTimer == null) {
-					throw new Error("Could not schedule the mDNS repeat query.");
+					const queryTimer = this.timers.schedule(() => {
+						if (this.finished) {
+							return;
+						}
+					try {
+						this.startBrowser(collect);
+					} catch (error) {
+						this.finish(error);
+					}
+				}, delayMs);
+					if (queryTimer == null) {
+						throw new Error(`Could not schedule the mDNS repeat query at ${delayMs} ms.`);
+					}
+					this.queryTimers.add(queryTimer);
 				}
 			} catch (error) {
 				this.finish(error);
 			}
 		});
+	}
+
+	/**
+	 * Starts a new browser that has its own service cache.
+	 *
+	 * @param collect - Aggregates announcements from every browser into the scan result.
+	 */
+	private startBrowser(collect: (event: MillMdnsAnnouncementEvent, service: unknown) => void): void {
+		if (this.finished) {
+			return;
+		}
+		if (!this.instance) {
+			throw new Error("The Bonjour instance is not available.");
+		}
+
+		const browser = this.instance.find(
+			{ type: "mill", protocol: "tcp" },
+			service => collect("up", service),
+		);
+		this.browsers.add(browser);
+		browser.on("srv-update", (service: unknown) => collect("srv-update", service));
+		browser.on("txt-update", (service: unknown) => collect("txt-update", service));
 	}
 
 	/** Stops an active search and releases the Bonjour browser and UDP socket. */
@@ -437,10 +472,10 @@ export class MillMdnsDiscovery<TTimer> {
 			this.timers.cancel(this.timer);
 			this.timer = undefined;
 		}
-		if (this.updateTimer !== undefined && this.updateTimer !== null) {
-			this.timers.cancel(this.updateTimer);
-			this.updateTimer = undefined;
+		for (const queryTimer of this.queryTimers) {
+			this.timers.cancel(queryTimer);
 		}
+		this.queryTimers.clear()
 
 		this.finishPromise = new Promise<void>(resolveCleanup => {
 			const complete = (): void => {
@@ -463,17 +498,21 @@ export class MillMdnsDiscovery<TTimer> {
 				this.debugLog?.(
 					`mDNS discovery: scan completed with ${this.found.size} unique candidate(s); ` +
 						`announcements: ${eventSummary}; valid=${this.validAnnouncementCount}, ` +
-						`duplicate=${this.duplicateAnnouncementCount}, candidate-limit=${this.candidateLimitCount}` +
+						`invalid=${this.invalidAnnouncementCount}, duplicate=${this.duplicateAnnouncementCount}, ` +
+						`candidate-limit=${this.candidateLimitCount}` +
 						`${rejectedSummary ? `; rejected: ${rejectedSummary}` : ""}.`,
 				);
 				resolveCleanup();
 			};
 
-			try {
-				this.browser?.stop();
-			} catch {
-				// Continue with socket cleanup if the browser has already stopped.
+			for (const browser of this.browsers) {
+				try {
+					browser.stop();
+				} catch {
+					// Continue stopping the remaining browsers if one has already stopped.
+				}
 			}
+			this.browsers.clear()
 
 			if (!this.instance) {
 				complete();
