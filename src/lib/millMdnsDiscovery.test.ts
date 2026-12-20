@@ -132,10 +132,11 @@ describe("runMillDiscoveryWithStatus", () => {
 	it("sets and clears the running state when discovery succeeds", async () => {
 		const states: boolean[] = [];
 		const result = await runMillDiscoveryWithStatus(
-			async running => {
+			running => {
 				states.push(running);
+				return Promise.resolve();
 			},
-			async () => "completed",
+			() => Promise.resolve("completed"),
 			() => assert.fail("A successful status reset must not report an error."),
 		);
 
@@ -147,12 +148,11 @@ describe("runMillDiscoveryWithStatus", () => {
 		const states: boolean[] = [];
 		await assert.rejects(
 			runMillDiscoveryWithStatus(
-				async running => {
+				running => {
 					states.push(running);
+					return Promise.resolve();
 				},
-				async () => {
-					throw new Error("discovery failed");
-				},
+				() => Promise.reject(new Error("discovery failed")),
 				() => assert.fail("A successful status reset must not report an error."),
 			),
 			/discovery failed/,
@@ -164,13 +164,11 @@ describe("runMillDiscoveryWithStatus", () => {
 		const states: boolean[] = [];
 		await assert.rejects(
 			runMillDiscoveryWithStatus(
-				async running => {
+				running => {
 					states.push(running);
-					if (running) {
-						throw new Error("could not set running state");
-					}
+					return running ? Promise.reject(new Error("could not set running state")) : Promise.resolve();
 				},
-				async () => assert.fail("Discovery must not start when status setup fails."),
+				() => Promise.reject(new Error("Discovery must not start when status setup fails.")),
 				() => assert.fail("The status reset should succeed."),
 			),
 			/could not set running state/,
@@ -181,12 +179,9 @@ describe("runMillDiscoveryWithStatus", () => {
 	it("reports a status reset error without replacing the discovery result", async () => {
 		const reported: unknown[] = [];
 		const result = await runMillDiscoveryWithStatus(
-			async running => {
-				if (!running) {
-					throw new Error("could not clear running state");
-				}
-			},
-			async () => "completed",
+			running =>
+				!running ? Promise.reject(new Error("could not clear running state")) : Promise.resolve(),
+			() => Promise.resolve("completed"),
 			error => reported.push(error),
 		);
 
@@ -203,7 +198,11 @@ describe("getMillDiscoveryRequestRejection", () => {
 		assert.equal(getMillDiscoveryRequestRejection({ devices: [] }, true, false), "discoveryCancelled");
 		assert.equal(getMillDiscoveryRequestRejection({ devices: [] }, false, true), "discoveryAlreadyRunning");
 		assert.equal(
-			getMillDiscoveryRequestRejection({ devices: Array.from({ length: MAX_MILL_DEVICES }, () => ({})) }, false, false),
+			getMillDiscoveryRequestRejection(
+				{ devices: Array.from({ length: MAX_MILL_DEVICES }, () => ({})) },
+				false,
+				false,
+			),
 			"deviceLimitReached",
 		);
 		assert.equal(getMillDiscoveryRequestRejection({ devices: [] }, false, false), undefined);
@@ -305,7 +304,9 @@ describe("MillMdnsDiscovery", () => {
 		let destroyed = 0;
 		let options: unknown;
 		const debugMessages: string[] = [];
-		const discovery = new MillMdnsDiscovery(testTimers, () => {
+		const discovery = new MillMdnsDiscovery(
+			testTimers,
+			() => {
 			created++;
 			return {
 				find: (value: unknown, onup?: (service: unknown) => void) => {
@@ -320,7 +321,9 @@ describe("MillMdnsDiscovery", () => {
 					callback?.();
 				},
 			} as never;
-		}, message => debugMessages.push(message));
+			},
+			message => debugMessages.push(message),
+		);
 
 		const result = discovery.scan(30_000);
 		assert.equal(created, 1);
