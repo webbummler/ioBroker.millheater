@@ -408,7 +408,11 @@ export class MillMdnsDiscovery<TTimer> {
 					if (delayMs >= timeoutMs) {
 						continue;
 					}
-					const queryTimer = this.timers.schedule(() => {
+					let queryTimer: TTimer | null | undefined;
+					queryTimer = this.timers.schedule(() => {
+						if (queryTimer != null) {
+							this.queryTimers.delete(queryTimer);
+						}
 						if (this.finished) {
 							return;
 						}
@@ -475,7 +479,7 @@ export class MillMdnsDiscovery<TTimer> {
 		for (const queryTimer of this.queryTimers) {
 			this.timers.cancel(queryTimer);
 		}
-		this.queryTimers.clear()
+		this.queryTimers.clear();
 
 		this.finishPromise = new Promise<void>(resolveCleanup => {
 			const complete = (): void => {
@@ -512,7 +516,7 @@ export class MillMdnsDiscovery<TTimer> {
 					// Continue stopping the remaining browsers if one has already stopped.
 				}
 			}
-			this.browsers.clear()
+			this.browsers.clear();
 
 			if (!this.instance) {
 				complete();
