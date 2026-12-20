@@ -92,7 +92,6 @@ export interface MillDiscoveryTimers<TTimer> {
 	cancel(timer: TTimer): void;
 }
 
-
 /**
  * Selects MAC trees that are already represented by the current Admin draft.
  *
