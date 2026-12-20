@@ -23,7 +23,8 @@ export const MAX_MDNS_VERIFICATIONS = 12;
 export const MAX_MILL_DEVICES = 84;
 
 /** Possible reasons for rejecting an Admin mDNS discovery request. */
-export type MillDiscoveryRequestRejection = "invalidDiscoveryRequest" | "discoveryCancelled" | "discoveryAlreadyRunning" | "deviceLimitReached";
+export type MillDiscoveryRequestRejection =
+	"invalidDiscoveryRequest" | "discoveryCancelled" | "discoveryAlreadyRunning" | "deviceLimitReached";
 
 /**
  * Validates an Admin discovery request before starting the mDNS scan.
