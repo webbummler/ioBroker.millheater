@@ -28,7 +28,8 @@ const testTimers: MillDiscoveryTimers<NodeJS.Timeout> = {
 	schedule: (callback, delayMs) => nodeTimers.setTimeout(callback, delayMs),
 	cancel: timer => nodeTimers.clearTimeout(timer),
 };
-const getConfiguredHostKeys = (hosts: readonly string[]): Set<string> => new Set(hosts.map(host => normalizeHost(host, 80)));
+const getConfiguredHostKeys = (hosts: readonly string[]): Set<string> =>
+	new Set(hosts.map(host => normalizeHost(host, 80)));
 type TestBrowser = EventEmitter & { stop(): void };
 
 const ioPackageConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../io-package.json"), "utf8")) as {
