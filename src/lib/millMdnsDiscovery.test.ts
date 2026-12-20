@@ -127,6 +127,74 @@ describe("Admin discovery configuration", () => {
 	});
 });
 
+describe("runMillDiscoveryWithStatus", () => {
+	it("sets and clears the running state when discovery succeeds", async () => {
+		const states: boolean[] = [];
+		const result = await runMillDiscoveryWithStatus(
+			async running => {
+				states.push(running);
+			},
+			async () => "completed",
+			() => assert.fail("A successful status reset must not report an error."),
+		);
+
+		assert.equal(result, "completed");
+		assert.deepEqual(states, [true, false]);
+	});
+
+	it("clears the running state when discovery fails", async () => {
+		const states: boolean[] = [];
+		await assert.rejects(
+			runMillDiscoveryWithStatus(
+				async running => {
+					states.push(running);
+				},
+				async () => {
+					throw new Error("discovery failed");
+				},
+				() => assert.fail("A successful status reset must not report an error."),
+			),
+			/discovery failed/,
+		);
+		assert.deepEqual(states, [true, false]);
+	});
+
+	it("clears the running state even when enabling it fails", async () => {
+		const states: boolean[] = [];
+		await assert.rejects(
+			runMillDiscoveryWithStatus(
+				async running => {
+					states.push(running);
+					if (running) {
+						throw new Error("could not set running state");
+					}
+				},
+				async () => assert.fail("Discovery must not start when status setup fails."),
+				() => assert.fail("The status reset should succeed."),
+			),
+			/could not set running state/,
+		);
+		assert.deepEqual(states, [true, false]);
+	});
+
+	it("reports a status reset error without replacing the discovery result", async () => {
+		const reported: unknown[] = [];
+		const result = await runMillDiscoveryWithStatus(
+			async running => {
+				if (!running) {
+					throw new Error("could not clear running state");
+				}
+			},
+			async () => "completed",
+			error => reported.push(error),
+		);
+
+		assert.equal(result, "completed");
+		assert.equal(reported.length, 1);
+		assert.match(String(reported[0]), /could not clear running state/);
+	});
+});
+
 describe("getMillDiscoveryRequestRejection", () => {
 	it("rejects malformed requests, shutdown, concurrent searches and the device limit", () => {
 		assert.equal(getMillDiscoveryRequestRejection(null, false, false), "invalidDiscoveryRequest");
