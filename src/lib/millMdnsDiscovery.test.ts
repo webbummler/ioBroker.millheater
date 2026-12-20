@@ -365,7 +365,7 @@ describe("MillMdnsDiscovery", () => {
 					message.includes("invalid=1") &&
 					message.includes("duplicate=2") &&
 					message.includes("candidate-limit=0") &&
-					message.includes("no usable local IPv4 address=1"),
+					message.includes("missing IPv4 address=1"),
 			),
 		);
 	});
