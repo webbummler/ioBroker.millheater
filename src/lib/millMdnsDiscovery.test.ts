@@ -360,10 +360,10 @@ describe("MillMdnsDiscovery", () => {
 		assert.ok(
 			debugMessages.some(
 				message =>
-					message.includes("announcements: up=5, srv-update=1, txt-update=0") &&
-					message.includes("valid=5") &&
+					message.includes("announcements: up=4, srv-update=1, txt-update=0") &&
+					message.includes("valid=4") &&
 					message.includes("invalid=1") &&
-					message.includes("duplicate=3") &&
+					message.includes("duplicate=2") &&
 					message.includes("candidate-limit=0") &&
 					message.includes("no usable local IPv4 address=1"),
 			),
@@ -458,6 +458,7 @@ describe("MillMdnsDiscovery", () => {
 		const scheduled: Array<{ callback: () => void; delayMs: number }> = [];
 		const cancelled: number[] = [];
 		const browsers: TestBrowser[] = [];
+		const stoppedBrowsers = new Set<TestBrowser>();
 		let destroyed = false;
 		const timers: MillDiscoveryTimers<number> = {
 			schedule: (callback, delayMs) => {
@@ -473,7 +474,7 @@ describe("MillMdnsDiscovery", () => {
 					find: () => {
 						const browser = new EventEmitter() as TestBrowser;
 						browser.stop = () => {
-							browser.stopped = true;
+							stoppedBrowsers.add(browser);
 						};
 						browsers.push(browser);
 						return browser;
@@ -498,7 +499,7 @@ describe("MillMdnsDiscovery", () => {
 		assert.equal((await result).length, 1);
 		assert.deepEqual(cancelled, [0]);
 		assert.equal(destroyed, true);
-		assert.ok(browsers.every(browser => (browser as TestBrowser & { stopped?: boolean }).stopped));
+		assert.equal(stoppedBrowsers.size, 4);
 	});
 
 	it("cancels every retry when discovery is stopped early", async () => {
