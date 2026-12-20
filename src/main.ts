@@ -860,7 +860,7 @@ class Millheater extends utils.Adapter {
 						respond({ error: "discoveryCancelled" });
 						return;
 					}
-		
+
 					// Use the current Admin draft as the source of truth. The adapter's saved
 					// devices may differ while the user is editing an empty or modified table.
 					const configuredHosts = new Set<string>();
@@ -872,7 +872,7 @@ class Millheater extends utils.Adapter {
 							}
 						}
 					}
-		
+
 					const knownMacAddresses = await this.getKnownDeviceMacAddresses(configuredHosts);
 					const verificationTimeout = Math.min(this.apiTimeout > 0 ? this.apiTimeout * 1000 : 3_000, 3_000);
 					const merged = await verifyAndMergeMillDevices(
@@ -889,7 +889,7 @@ class Millheater extends utils.Adapter {
 						payload._newlyDiscoveredHosts,
 						merged.newlyDiscoveredHosts,
 					);
-		
+
 					const rejectionDetails = Object.entries(merged.rejectedCandidateReasons)
 						.map(([reason, count]) => `${count} ${reason}`)
 						.join(", ");
@@ -903,12 +903,12 @@ class Millheater extends utils.Adapter {
 					this.log.debug(
 						`mDNS discovery: ${summaryParts.join(", ")}${rejectionDetails ? ` (${rejectionDetails})` : ""}.`,
 					);
-		
+
 					if (merged.devices.length >= MAX_MILL_DEVICES && merged.newlyDiscoveredHosts.length === 0) {
 						respond({ result: "deviceLimitReached" });
 						return;
 					}
-		
+
 					respond({
 						native: {
 							devices: merged.devices,
