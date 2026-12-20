@@ -825,11 +825,7 @@ class Millheater extends utils.Adapter {
 			this.sendTo(obj.from, obj.command, answer, obj.callback);
 		};
 
-		const rejection = getMillDiscoveryRequestRejection(
-			obj.message,
-			this.isUnloading,
-			this.mdnsDiscoveryRunning,
-		);
+		const rejection = getMillDiscoveryRequestRejection(obj.message, this.isUnloading, this.mdnsDiscoveryRunning);
 		if (rejection) {
 			if (rejection === "deviceLimitReached") {
 				respond({ result: rejection });
@@ -917,7 +913,8 @@ class Millheater extends utils.Adapter {
 							_newlyDiscoveredHosts: pendingHosts,
 						},
 						result: merged.newlyDiscoveredHosts.length > 0 ? "devicesFound" : "noNewDevices",
-						args: merged.newlyDiscoveredHosts.length > 0 ? [String(merged.newlyDiscoveredHosts.length)] : [],
+						args:
+							merged.newlyDiscoveredHosts.length > 0 ? [String(merged.newlyDiscoveredHosts.length)] : [],
 					});
 				},
 				error =>
