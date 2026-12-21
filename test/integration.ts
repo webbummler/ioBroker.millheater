@@ -4454,13 +4454,8 @@ tests.integration(path.join(__dirname, ".."), {
 					return `02:00:00:00:${suffix.slice(0, 2)}:${suffix.slice(2)}`;
 				});
 
-				// Reserve an unavailable host for another configured device.
-				const unavailableServer = http.createServer();
-				const unavailablePort = await startTestServer(unavailableServer);
-				await closeTestServer(unavailableServer);
-
 				protectedMac = "02:00:00:00:FF:FF";
-				protectedHost = `127.0.0.1:${unavailablePort}`;
+				protectedHost = "mill-heater.invalid";
 
 				// Create the server for the new device.
 				const mock = createDeviceMock({ macAddress: MAC_A, modelName: "generic" });
@@ -4474,7 +4469,7 @@ tests.integration(path.join(__dirname, ".."), {
 
 				// Seed the active/offline configured device tree.
 				await seedDeviceTree(harness, protectedMac, {
-					host: protectedHost,
+					host: `${protectedHost.toUpperCase()}:80`,
 					ownerHost: protectedHost,
 					retiredAt: 0,
 					connected: false,
@@ -4482,7 +4477,8 @@ tests.integration(path.join(__dirname, ".."), {
 
 				// Seed historical trees belonging to different owners.
 				for (let index = 0; index < historicalMacs.length; index++) {
-					const ownerHost = index === 0 ? orphanHost : index <= 41 ? protectedHost : deviceHost;
+					const ownerHost =
+						index === 0 ? orphanHost : index <= 41 ? `${protectedHost.toUpperCase()}:80` : deviceHost;
 
 					await seedDeviceTree(harness, historicalMacs[index], {
 						host: "",
@@ -4503,11 +4499,22 @@ tests.integration(path.join(__dirname, ".."), {
 				// Start the adapter with both configured devices.
 				await configureHarness(harness, [
 					deviceConfig("New device", port),
-					deviceConfig("Protected offline device", unavailablePort),
+					{ userDefinedName: "Protected offline device", host: protectedHost, pollWhenOff: true },
+					{
+						userDefinedName: "Duplicate default-port endpoint",
+						host: `${protectedHost.toUpperCase()}:80`,
+						pollWhenOff: true,
+					},
 				]);
 
 				await harness.startAdapterAndWait();
-				await waitForAdapterLogs(harness, [{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` }]);
+				await waitForAdapterLogs(harness, [
+					{
+						level: "warn",
+						message: `Ignoring duplicate Mill device host: ${protectedHost.toUpperCase()}:80.`,
+					},
+					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
+				]);
 
 				await waitForState(
 					harness,
@@ -4562,9 +4569,19 @@ tests.integration(path.join(__dirname, ".."), {
 				);
 
 				assert.strictEqual(
+					protectedTree.native.host,
+					`${protectedHost.toUpperCase()}:80`,
+					"The configured endpoint must match a historical host with the explicit default port without rewriting it.",
+				);
+				assert.strictEqual(
 					protectedTree.native.ownerHost,
 					protectedHost,
-					"The protected device must retain its original owner.",
+					"The protected device must retain its original owner representation.",
+				);
+				assert.strictEqual(
+					protectedTree.native.retiredAt,
+					0,
+					"The protected device must not be retired when its host matches the configured endpoint.",
 				);
 
 				// Only the oldest historical trees of the new device's own host may be removed.

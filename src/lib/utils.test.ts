@@ -1,7 +1,7 @@
 import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { DEVICE_HOST_REGEX, isValidDeviceHost, isValidNumber, normalizeHost } from "./utils";
+import { DEVICE_HOST_REGEX, isValidDeviceHost, isValidNumber, normalizeHost, normalizeHostIfValid } from "./utils";
 
 interface AdminConfig {
 	items: {
@@ -62,6 +62,28 @@ describe("normalizeHost", () => {
 		assert.equal(normalizeHost("HEATER.LOCAL", 0), "heater.local");
 	});
 });
+describe("normalizeHostIfValid", () => {
+	it("normalizes valid hosts for endpoint comparisons, including whitespace and the default port", () => {
+		assert.equal(normalizeHostIfValid("  MILL-HEATER.LOCAL  ", 80), "mill-heater.local:80");
+		assert.equal(normalizeHostIfValid("MILL-HEATER.LOCAL:80", 80), "mill-heater.local:80");
+		assert.equal(normalizeHostIfValid("MILL-HEATER.LOCAL:8080", 80), "mill-heater.local:8080");
+	});
+
+	it("does not turn invalid values into endpoint keys", () => {
+		for (const value of [
+			"http://heater.local",
+			"heater.local/path",
+			"heater local",
+			"heater.local:0",
+			"",
+			null,
+			42,
+		]) {
+			assert.equal(normalizeHostIfValid(value, 80), undefined, String(value));
+		}
+	});
+});
+
 describe("isValidDeviceHost", () => {
 	it("uses exactly the same host expression as the admin validator", () => {
 		const hostSetting = adminConfig.items.devices.items.find(item => item.attr === "host");

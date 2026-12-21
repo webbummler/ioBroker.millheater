@@ -77,6 +77,24 @@ export function normalizeHost(host: string, defaultPort?: number): string {
 	}
 	return `${normalized}:${defaultPort}`;
 }
+
+/**
+ * Normalizes a host only when it is a valid IP address or hostname with an optional port.
+ *
+ * Surrounding whitespace is ignored for comparison purposes. Invalid values return undefined
+ * instead of becoming normalized endpoint keys.
+ *
+ * @param host - Untrusted stored or configured host value.
+ * @param defaultPort - Optional TCP port to use when the host has no explicit port.
+ * @returns Normalized host key, or undefined when the value is invalid.
+ */
+export function normalizeHostIfValid(host: unknown, defaultPort?: number): string | undefined {
+	if (typeof host !== "string" || !isValidDeviceHost(host.trim())) {
+		return undefined;
+	}
+	return normalizeHost(host, defaultPort);
+}
+
 /**
  * Sanitizes untrusted data before writing it to the adapter log.
  *

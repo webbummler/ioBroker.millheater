@@ -21,7 +21,7 @@ import {
 	mergePendingDiscoveryHosts,
 	verifyAndMergeMillDevices,
 } from "./lib/millMdnsDiscovery";
-import { isValidDeviceHost, normalizeHost, sanitizeLogMessage } from "./lib/utils";
+import { isValidDeviceHost, normalizeHost, normalizeHostIfValid, sanitizeLogMessage } from "./lib/utils";
 
 interface ConfiguredMillDevice extends MillHeaterDeviceConfig {
 	host: string;
@@ -127,7 +127,7 @@ class Millheater extends utils.Adapter {
 			return;
 		}
 
-		this.configuredDeviceHosts = new Set(configuredDevices.map(device => device.host.toLowerCase()));
+		this.configuredDeviceHosts = new Set(configuredDevices.map(device => normalizeHost(device.host, 80)));
 		if (configuredDevices.length === 0) {
 			this.log.info(
 				"No Mill devices configured yet. Add one in the Admin instance settings or search for devices.",
@@ -196,7 +196,7 @@ class Millheater extends utils.Adapter {
 					continue;
 				}
 
-				const hostKey = host.toLowerCase();
+				const hostKey = normalizeHost(host, 80);
 				if (configuredHosts.has(hostKey)) {
 					this.log.warn(`Ignoring duplicate Mill device host: ${host}.`);
 					continue;
@@ -311,7 +311,7 @@ class Millheater extends utils.Adapter {
 
 		await this.deviceTreeCleanupMutex.runExclusive(async () => {
 			const normalizedDeviceId = deviceId.toLowerCase();
-			const normalizedHost = device.configuredHost.trim().toLowerCase();
+			const normalizedHost = normalizeHost(device.configuredHost, 80);
 
 			const deviceIds = await this.getDeviceTreeRows();
 
@@ -331,7 +331,7 @@ class Millheater extends utils.Adapter {
 				}
 
 				const native = existingObject.native as Record<string, unknown>;
-				const existingHost = typeof native.host === "string" ? native.host.trim().toLowerCase() : "";
+				const existingHost = normalizeHostIfValid(native.host, 80) ?? "";
 
 				if (existingHost !== normalizedHost) {
 					continue;
@@ -479,7 +479,7 @@ class Millheater extends utils.Adapter {
 			return 0;
 		}
 
-		const normalizedOwnerHost = ownerHost?.trim().toLowerCase() || undefined;
+		const normalizedOwnerHost = ownerHost ? normalizeHostIfValid(ownerHost, 80) : undefined;
 		const candidates: Array<{ id: string; retiredAt: number }> = [];
 
 		for (const deviceId of deviceIds) {
@@ -498,9 +498,9 @@ class Millheater extends utils.Adapter {
 			const retiredAt =
 				typeof native.retiredAt === "number" && Number.isFinite(native.retiredAt) ? native.retiredAt : 0;
 
-			const host = typeof native.host === "string" ? native.host.trim().toLowerCase() : "";
+			const host = normalizeHostIfValid(native.host, 80) ?? "";
 
-			const treeOwnerHost = typeof native.ownerHost === "string" ? native.ownerHost.trim().toLowerCase() : "";
+			const treeOwnerHost = normalizeHostIfValid(native.ownerHost, 80) ?? "";
 
 			// Only explicitly retired trees can be deleted.
 			if (retiredAt <= 0) {
@@ -583,10 +583,9 @@ class Millheater extends utils.Adapter {
 						const native =
 							typeof object.native === "object" ? (object.native as Record<string, unknown>) : {};
 
-						const host = typeof native.host === "string" ? native.host.trim().toLowerCase() : "";
+						const host = normalizeHostIfValid(native.host, 80) ?? "";
 
-						const ownerHost =
-							typeof native.ownerHost === "string" ? native.ownerHost.trim().toLowerCase() : "";
+						const ownerHost = normalizeHostIfValid(native.ownerHost, 80) ?? "";
 
 						const currentRetiredAt =
 							typeof native.retiredAt === "number" && Number.isFinite(native.retiredAt)
@@ -662,7 +661,7 @@ class Millheater extends utils.Adapter {
 		previousDeviceId: string | undefined,
 	): Promise<boolean> {
 		const normalizedDeviceId = deviceId.toLowerCase();
-		const normalizedOwnerHost = device.configuredHost.trim().toLowerCase();
+		const normalizedOwnerHost = normalizeHost(device.configuredHost, 80);
 		const normalizedPreviousDeviceId = previousDeviceId?.toLowerCase();
 
 		// Stop API requests and wait for any pending requests to finish.
@@ -721,9 +720,9 @@ class Millheater extends utils.Adapter {
 				const native =
 					typeof existingTree.native === "object" ? (existingTree.native as Record<string, unknown>) : {};
 
-				const ownerHost = typeof native.ownerHost === "string" ? native.ownerHost.trim().toLowerCase() : "";
+				const ownerHost = normalizeHostIfValid(native.ownerHost, 80) ?? "";
 
-				const storedHost = typeof native.host === "string" ? native.host.trim().toLowerCase() : "";
+				const storedHost = normalizeHostIfValid(native.host, 80) ?? "";
 
 				// Consider both the permanent owner and the currently assigned host.
 				const recordedHosts: string[] = [];
