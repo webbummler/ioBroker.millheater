@@ -1205,6 +1205,35 @@ tests.integration(path.join(__dirname, ".."), {
 					connected: true,
 					operationKey: "keep-existing-operation",
 				});
+				await seedDeviceTree(harness, MAC_B, {
+					host: "second-previous-unconfigured-heater.test",
+					connected: true,
+					operationKey: "keep-second-operation",
+				});
+
+				const secondPidChannel = `${deviceRoot(MAC_B)}.settings.pid_parameters`;
+				await harness.objects.setObjectAsync(`${deviceRoot(MAC_B)}.settings`, {
+					type: "channel",
+					common: { name: "Settings" },
+					native: {},
+				});
+				await harness.objects.setObjectAsync(secondPidChannel, {
+					type: "channel",
+					common: { name: "PID parameters" },
+					native: {},
+				});
+				await harness.objects.setObjectAsync(`${secondPidChannel}.ki`, {
+					type: "state",
+					common: {
+						name: "Integral gain",
+						type: "number",
+						role: "value",
+						read: true,
+						write: true,
+				},
+				native: {},
+				});
+				await harness.states.setStateAsync(`${secondPidChannel}.ki`, { val: 3.5, ack: true });
 
 				const rootId = deviceRoot(MAC_OLD);
 				const root = await harness.objects.getObjectAsync(rootId);
@@ -1274,6 +1303,22 @@ tests.integration(path.join(__dirname, ".."), {
 				assert.strictEqual(
 					(await harness.states.getStateAsync(deviceState(MAC_OLD, "status.operation_key")))?.val,
 					"keep-existing-operation",
+				);
+
+				const secondPidObject = await harness.objects.getObjectAsync(
+					deviceState(MAC_B, "settings.pid_parameters.ki"),
+				);
+				assert.ok(secondPidObject);
+				assert.strictEqual(secondPidObject.common.role, "level.setting");
+				assert.strictEqual(secondPidObject.common.write, true);
+				const secondPidState = await harness.states.getStateAsync(
+					deviceState(MAC_B, "settings.pid_parameters.ki"),
+				);
+				assert.strictEqual(secondPidState?.val, 3.5);
+				assert.strictEqual(secondPidState?.ack, true);
+				assert.strictEqual(
+					(await harness.states.getStateAsync(deviceState(MAC_B, "status.operation_key")))?.val,
+					"keep-second-operation",
 				);
 			});
 		});
