@@ -42,7 +42,7 @@
     "@alcalzone/release-script-plugin-license": "^5.2.2",
     "@alcalzone/release-script-plugin-manual-review": "^5.2.0",
     "@iobroker/adapter-dev": "^1.5.0",
-    "@iobroker/dev-server": "^0.8.0",
+    "@iobroker/dev-server": "^0.9.2",
     "@iobroker/eslint-config": "^2.3.4",
     "@iobroker/testing": "^6.3.4",
     "@iobroker/types": "^7.2.5",
@@ -89,6 +89,8 @@
     "esbuild@0.25.12": true,
     "diskusage@1.2.0": true,
     "protobufjs@7.6.6": true,
-    "unix-dgram@2.0.6": true
+    "unix-dgram@2.0.6": true,
+    "cpu-features@0.0.10": true,
+    "ssh2@1.17.0": true
   }
 }
