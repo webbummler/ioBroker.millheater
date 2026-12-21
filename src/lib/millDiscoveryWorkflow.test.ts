@@ -115,8 +115,8 @@ describe("Admin discovery configuration", () => {
 		assert.ok(discoveryName && typeof discoveryName !== "string");
 		assert.ok(discoveryDescription);
 		for (const language of SUPPORTED_LANGUAGES) {
-			assert.ok(discoveryName[language]?.trim(), `Missing discovery state name for ${language}`);
-			assert.ok(discoveryDescription[language]?.trim(), `Missing discovery state description for ${language}`);
+			assert.ok(discoveryName[language].trim(), `Missing discovery state name for ${language}`);
+			assert.ok(discoveryDescription[language].trim(), `Missing discovery state description for ${language}`);
 		}
 	});
 });
