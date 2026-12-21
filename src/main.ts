@@ -11,16 +11,14 @@ import * as utils from "@iobroker/adapter-core";
 import { MillHeaterDevice, type MillHeaterDeviceCallbacks, type MillHeaterDeviceConfig } from "./lib/millHeaterDevice";
 import { DEVICE_CHANNELS, DEVICE_STATES } from "./lib/deviceStates";
 import { MillDeviceManagement } from "./lib/deviceManagement";
+import { getConfiguredMillDeviceMacAddresses, MillMdnsDiscovery } from "./lib/millMdnsDiscovery";
+import { MAX_MILL_DEVICES, type MillDiscoveryTimers } from "./lib/millDiscoveryTypes";
 import {
-	getConfiguredMillDeviceMacAddresses,
 	getMillDiscoveryRequestRejection,
-	MAX_MILL_DEVICES,
 	runMillDiscoveryWithStatus,
-	MillMdnsDiscovery,
-	type MillDiscoveryTimers,
 	mergePendingDiscoveryHosts,
 	verifyAndMergeMillDevices,
-} from "./lib/millMdnsDiscovery";
+} from "./lib/millDiscoveryWorkflow";
 import { isValidDeviceHost, normalizeHost, normalizeHostIfValid, sanitizeLogMessage } from "./lib/utils";
 
 interface ConfiguredMillDevice extends MillHeaterDeviceConfig {
