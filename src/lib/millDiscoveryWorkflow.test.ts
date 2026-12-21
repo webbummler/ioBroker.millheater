@@ -11,12 +11,22 @@ import {
 	verifyMillApiDevice,
 	type VerifiedMillDevice,
 } from "./millDiscoveryWorkflow";
-import {
-	type DiscoveredMillDevice,
-	type MillDiscoveryTimers,
-} from "./millMdnsDiscovery";
+import { getMillDiscoveredHost } from "./millDiscoveryWorkflow";
+import { type DiscoveredMillDevice, type MillDiscoveryTimers } from "./millDiscoveryTypes";
 
 const EXPECTED_MAC = "aabbccddeeff";
+
+describe("getMillDiscoveredHost", () => {
+	it("keeps a non-default advertised API port in the configured host", () => {
+		const candidate: DiscoveredMillDevice = {
+			macAddress: EXPECTED_MAC,
+			address: "192.168.10.2",
+			port: 8080,
+			name: "Panel Heater",
+		};
+		assert.equal(getMillDiscoveredHost(candidate), "192.168.10.2:8080");
+	});
+});
 const testTimers: MillDiscoveryTimers<NodeJS.Timeout> = {
 	schedule: (callback, delayMs) => nodeTimers.setTimeout(callback, delayMs),
 	cancel: timer => nodeTimers.clearTimeout(timer),
