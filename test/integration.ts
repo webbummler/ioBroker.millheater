@@ -1195,6 +1195,89 @@ tests.integration(path.join(__dirname, ".."), {
 			});
 		});
 
+		suite("01b - Existing object metadata migration", getHarness => {
+			before(async function (this: Mocha.Context) {
+				this.timeout(35000);
+				const harness = getTestHarness(getHarness);
+
+				await seedDeviceTree(harness, MAC_OLD, {
+					host: "previous-unconfigured-heater.test",
+					connected: true,
+					operationKey: "keep-existing-operation",
+				});
+
+				const rootId = deviceRoot(MAC_OLD);
+				const root = await harness.objects.getObjectAsync(rootId);
+				assert.ok(root);
+				await harness.objects.setObjectAsync(rootId, {
+					...root,
+					common: {
+						...root.common,
+						statusStates: {
+							onlineId: "info.connection",
+							offlineId: "legacy.unreachable",
+							customStatus: "keep-this-entry",
+						},
+					},
+				});
+
+				const settingsChannel = `${rootId}.settings`;
+				const pidChannel = `${settingsChannel}.pid_parameters`;
+				await harness.objects.setObjectAsync(settingsChannel, {
+					type: "channel",
+					common: { name: "Settings" },
+					native: {},
+				});
+				await harness.objects.setObjectAsync(pidChannel, {
+					type: "channel",
+					common: { name: "PID parameters" },
+					native: {},
+				});
+				const pidStateId = `${pidChannel}.kp`;
+				await harness.objects.setObjectAsync(pidStateId, {
+					type: "state",
+					common: {
+						name: "Proportional gain",
+						type: "number",
+						role: "value",
+						read: true,
+						write: true,
+					},
+					native: {},
+				});
+				await harness.states.setStateAsync(pidStateId, { val: 2.5, ack: true });
+
+				await configureHarness(harness, []);
+				await harness.startAdapterAndWait();
+				await waitForState(harness, deviceState(MAC_OLD, "info.connection"), state => state.val === false);
+			});
+
+			it("migrates only outdated metadata and preserves existing values and custom status entries", async () => {
+				const harness = getTestHarness(getHarness);
+				const root = await harness.objects.getObjectAsync(deviceRoot(MAC_OLD));
+				assert.ok(root);
+				assert.deepStrictEqual(root.common.statusStates, {
+					offlineId: "info.unreachable",
+					customStatus: "keep-this-entry",
+				});
+
+				const pidStateId = deviceState(MAC_OLD, "settings.pid_parameters.kp");
+				const pidObject = await harness.objects.getObjectAsync(pidStateId);
+				assert.ok(pidObject);
+				assert.strictEqual(pidObject.common.role, "level.setting");
+				assert.strictEqual(pidObject.common.write, true);
+
+				const pidState = await harness.states.getStateAsync(pidStateId);
+				assert.strictEqual(pidState?.val, 2.5);
+				assert.strictEqual(pidState?.ack, true);
+
+				assert.strictEqual(
+					(await harness.states.getStateAsync(deviceState(MAC_OLD, "status.operation_key")))?.val,
+					"keep-existing-operation",
+				);
+			});
+		});
+
 		suite("02 - Multiple devices and independent data", getHarness => {
 			let serverA: http.Server | undefined;
 			let serverB: http.Server | undefined;
