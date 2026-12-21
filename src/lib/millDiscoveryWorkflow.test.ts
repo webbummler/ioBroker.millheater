@@ -19,7 +19,7 @@ const ioPackageConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../i
 	instanceObjects: Array<{
 		_id: string;
 		type: string;
-		common: { role: string; type: string; read: boolean; write: boolean; def: boolean };
+		common: { role: string; type: string; read: boolean; write: boolean; def: boolean; desc?: { en: string; de: string } };
 	}>;
 };
 
@@ -101,6 +101,8 @@ describe("Admin discovery configuration", () => {
 		assert.equal(discoveryState.common.read, true);
 		assert.equal(discoveryState.common.write, false);
 		assert.equal(discoveryState.common.def, false);
+		assert.match(discoveryState.common.desc?.en ?? "", /Admin/);
+		assert.match(discoveryState.common.desc?.de ?? "", /Admin/);
 	});
 });
 
