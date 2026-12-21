@@ -684,7 +684,7 @@ class Millheater extends utils.Adapter {
 		const namespacePrefix = `${this.namespace}.`;
 		const result = await this.getObjectViewAsync("system", "state", {
 			startkey: namespacePrefix,
-			endkey: `${namespacePrefix}\\u9999`,
+			endkey: `${namespacePrefix}\u9999`,
 		});
 		const expectedRoles = new Map(DEVICE_STATES.map(state => [state.id, state.common.role]));
 
@@ -693,7 +693,13 @@ class Millheater extends utils.Adapter {
 				continue;
 			}
 
-			const stateId = row.id.slice(namespacePrefix.length);
+			const relativeId = row.id.slice(namespacePrefix.length);
+			const separator = relativeId.indexOf(".");
+			if (separator < 0 || !/^[0-9a-f]{12}$/i.test(relativeId.slice(0, separator))) {
+				continue;
+			}
+
+			const stateId = relativeId.slice(separator + 1);
 			const expectedRole = expectedRoles.get(stateId);
 			if (!expectedRole || row.value?.common?.role === expectedRole) {
 				continue;
