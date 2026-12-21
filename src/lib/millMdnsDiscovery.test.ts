@@ -1,10 +1,10 @@
 import * as assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { normalizeHost } from "./utils";
+import { MAX_MILL_DEVICES, type DiscoveredMillDevice, type MillDiscoveryTimers } from "./millDiscoveryTypes";
 import * as nodeTimers from "node:timers";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { MAX_MILL_DEVICES, type DiscoveredMillDevice, type MillDiscoveryTimers } from "./millDiscoveryTypes";
 import {
 	getConfiguredMillDeviceMacAddresses,
 	isLocalMillAddress,
