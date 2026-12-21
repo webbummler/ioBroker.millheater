@@ -567,9 +567,7 @@ class Millheater extends utils.Adapter {
 						if (object?.type === "device") {
 							const deviceObject = object;
 							// Migrate status metadata only when it differs from the current definition.
-							const currentStatusStates = deviceObject.common.statusStates as
-								| Record<string, unknown>
-								| undefined;
+							const currentStatusStates = deviceObject.common.statusStates as Record<string, unknown> | undefined;
 							const statusStates = (
 								currentStatusStates &&
 								typeof currentStatusStates === "object" &&
