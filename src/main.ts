@@ -38,6 +38,8 @@ class Millheater extends utils.Adapter {
 	private mdnsDiscovery: MillMdnsDiscovery<NonNullable<ReturnType<Millheater["setTimeout"]>>> | undefined;
 	private mdnsAbortController: AbortController | undefined;
 	private mdnsDiscoveryRunning = false;
+	// Lets shutdown wait until the accepted discovery request has reset its public status.
+	private mdnsDiscoveryTask: Promise<void> = Promise.resolve();
 
 	// Must match the limits in admin/jsonConfig.json
 	private readonly apiTimeoutMin = 1;
@@ -835,6 +837,10 @@ class Millheater extends utils.Adapter {
 		const payload = obj.message as Record<string, unknown> & { devices: unknown[] };
 
 		this.mdnsDiscoveryRunning = true;
+		let resolveDiscoveryTask: (() => void) | undefined;
+		this.mdnsDiscoveryTask = new Promise<void>(resolve => {
+			resolveDiscoveryTask = resolve;
+		});
 		const timers: MillDiscoveryTimers<NonNullable<ReturnType<Millheater["setTimeout"]>>> = {
 			schedule: (callback, delayMs) => this.setTimeout(callback, delayMs),
 			cancel: timer => this.clearTimeout(timer),
@@ -927,6 +933,7 @@ class Millheater extends utils.Adapter {
 				this.mdnsAbortController = undefined;
 			}
 			this.mdnsDiscoveryRunning = false;
+			resolveDiscoveryTask?.();
 		}
 	}
 
@@ -1053,25 +1060,32 @@ class Millheater extends utils.Adapter {
 		this.mdnsAbortController?.abort();
 		const discoveryStop = this.mdnsDiscovery?.stop() ?? Promise.resolve();
 
-		void Promise.allSettled([...this.devices.map(device => device.unload()), discoveryStop]).then(results => {
-			for (const result of results) {
-				if (result.status === "rejected") {
-					this.log.error(
-						`Error while stopping a Mill device: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`,
-					);
+		// Wait for the complete request, not only the mDNS scan, so its status reset has finished.
+		const discoveryTask = this.mdnsDiscoveryTask;
+		void Promise.allSettled([...this.devices.map(device => device.unload()), discoveryStop, discoveryTask]).then(
+			results => {
+				for (const result of results) {
+					if (result.status === "rejected") {
+						this.log.error(
+							`Error while stopping a Mill device: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`,
+						);
+					}
 				}
-			}
-			// Reset the adapter-level connection state before completing shutdown.
-			// Use setState so shutdown waits for the offline state to be written before calling the callback.
-			// setStateChanged does not return a Promise that can be awaited.
-			void this.setState("info.connection", false, true)
-				.catch(error => {
+				// Reset adapter status states before completing shutdown.
+				// Use setState so shutdown waits for the values to be written; setStateChanged cannot be awaited.
+				const connectionReset = this.setState("info.connection", false, true).catch(error => {
 					this.log.error(
 						`Could not reset adapter connection state: ${error instanceof Error ? error.message : String(error)}`,
 					);
-				})
-				.finally(callback);
-		});
+				});
+				const discoveryReset = this.setState("info.discoveryRunning", false, true).catch(error => {
+					this.log.warn(
+						`Could not reset Mill discovery status: ${error instanceof Error ? error.message : String(error)}`,
+					);
+				});
+				void Promise.all([connectionReset, discoveryReset]).finally(callback);
+			},
+		);
 	}
 }
 
