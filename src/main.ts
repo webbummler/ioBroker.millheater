@@ -565,7 +565,7 @@ class Millheater extends utils.Adapter {
 				for (const deviceId of deviceIds) {
 					try {
 						const object = await this.getObjectAsync(deviceId);
-						if (object) {
+						if (object?.type === "device") {
 							// Migrate status metadata only when it differs from the current definition.
 							const currentStatusStates = object.common.statusStates as
 								| Record<string, unknown>
