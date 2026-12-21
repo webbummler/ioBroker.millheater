@@ -13,14 +13,16 @@ import { DEVICE_CHANNELS, DEVICE_STATES } from "./lib/deviceStates";
 import { MillDeviceManagement } from "./lib/deviceManagement";
 import {
 	getConfiguredMillDeviceMacAddresses,
-	getMillDiscoveryRequestRejection,
 	MAX_MILL_DEVICES,
-	runMillDiscoveryWithStatus,
 	MillMdnsDiscovery,
 	type MillDiscoveryTimers,
+} from "./lib/millMdnsDiscovery";
+import {
+	getMillDiscoveryRequestRejection,
+	runMillDiscoveryWithStatus,
 	mergePendingDiscoveryHosts,
 	verifyAndMergeMillDevices,
-} from "./lib/millMdnsDiscovery";
+} from "./lib/millDiscoveryWorkflow";
 import { isValidDeviceHost, normalizeHost, normalizeHostIfValid, sanitizeLogMessage } from "./lib/utils";
 
 interface ConfiguredMillDevice extends MillHeaterDeviceConfig {
