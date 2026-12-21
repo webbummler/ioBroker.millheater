@@ -405,7 +405,7 @@ export async function verifyAndMergeMillDevices<TTimer>(
 		}
 	};
 
-	const workerCount = Math.min(MAX_MDNS_VERIFICATIONS, candidates.length, Math.max(0, maxDevices - devices.length));
+	const workerCount = Math.min(MAX_DISCOVERY_VERIFICATIONS, candidates.length, Math.max(0, maxDevices - devices.length));
 	await Promise.all(Array.from({ length: workerCount }, () => worker()));
 
 	const existingNames = Array.isArray(configuredRows)
