@@ -9,7 +9,7 @@ import { isIP } from "node:net";
 import Bonjour from "bonjour-service";
 import { normalizeMacAddress } from "./millHeaterDevice";
 import { MAX_MILL_DEVICES, type DiscoveredMillDevice, type MillDiscoveryTimers } from "./millDiscoveryTypes";
-import { isValidDeviceHost, normalizeHost } from "./utils";
+import { isValidDeviceHost } from "./utils";
 
 /**
  * Maximum time to listen for service announcements.
@@ -18,42 +18,6 @@ import { isValidDeviceHost, normalizeHost } from "./utils";
 export const MILL_MDNS_DISCOVERY_TIMEOUT_MS = 8_000;
 /** Start times for fresh Bonjour browsers, relative to the beginning of the scan. */
 const MILL_MDNS_QUERY_STARTS_MS = [1_000, 3_000, 7_000] as const;
-
-/**
- * Selects MAC trees that are already represented by the current Admin draft.
- *
- * Trees with no ownership metadata are treated conservatively as known while the
- * draft contains devices. An empty draft allows old trees to be rediscovered and reused.
- *
- * @param trees - Existing MAC-based device trees and their stored host ownership.
- * @param configuredHosts - Normalized hosts from the current Admin draft.
- * @returns MAC IDs already assigned to a configured host.
- */
-export function getConfiguredMillDeviceMacAddresses(
-	trees: readonly { id: string; host: unknown; ownerHost: unknown }[],
-	configuredHosts: Iterable<string>,
-): Set<string> {
-	const configured = new Set(configuredHosts);
-	const result = new Set<string>();
-
-	// An empty Admin draft means no MAC tree is currently configured. Existing trees
-	// can be reused after the candidate's /status response confirms its MAC address.
-	if (configured.size === 0) {
-		return result;
-	}
-
-	for (const tree of trees) {
-		const owners = [tree.host, tree.ownerHost]
-			.filter((host): host is string => typeof host === "string" && isValidDeviceHost(host.trim()))
-			.map(host => normalizeHost(host, 80));
-		// Trees without ownership metadata cannot be claimed safely by the adapter.
-		if (owners.length === 0 || owners.some(host => configured.has(host))) {
-			result.add(tree.id.toLowerCase());
-		}
-	}
-
-	return result;
-}
 
 /**
  * Checks whether an IPv4 address is in a private or link-local range.

@@ -1,10 +1,8 @@
 import * as assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { normalizeHost } from "./utils";
 import { MAX_MILL_DEVICES, type DiscoveredMillDevice, type MillDiscoveryTimers } from "./millDiscoveryTypes";
 import * as nodeTimers from "node:timers";
 import {
-	getConfiguredMillDeviceMacAddresses,
 	isLocalMillAddress,
 	MILL_MDNS_DISCOVERY_TIMEOUT_MS,
 	MillMdnsDiscovery,
@@ -16,8 +14,6 @@ const testTimers: MillDiscoveryTimers<NodeJS.Timeout> = {
 	schedule: (callback, delayMs) => nodeTimers.setTimeout(callback, delayMs),
 	cancel: timer => nodeTimers.clearTimeout(timer),
 };
-const getConfiguredHostKeys = (hosts: readonly string[]): Set<string> =>
-	new Set(hosts.map(host => normalizeHost(host, 80)));
 type TestBrowser = EventEmitter & { stop(): void };
 
 const validService = {
@@ -30,34 +26,6 @@ const validService = {
 		name: "Panel Heater",
 	},
 };
-
-describe("getConfiguredMillDeviceMacAddresses", () => {
-	it("allows old MAC trees to be rediscovered when the current Admin draft is empty", () => {
-		const result = getConfiguredMillDeviceMacAddresses(
-			[
-				{ id: EXPECTED_MAC, host: "", ownerHost: "192.168.10.2" },
-				{ id: "112233445566", host: "", ownerHost: "" },
-			],
-			[],
-		);
-
-		assert.deepEqual([...result], []);
-	});
-
-	it("skips identities owned by configured devices but allows retired unconfigured trees to be rediscovered", () => {
-		const result = getConfiguredMillDeviceMacAddresses(
-			[
-				{ id: EXPECTED_MAC, host: "", ownerHost: "192.168.10.2" },
-				{ id: "112233445566", host: "", ownerHost: "192.168.10.3" },
-				{ id: "a1b2c3d4e5f6", host: "192.168.10.4:80", ownerHost: "192.168.10.4" },
-				{ id: "aabb00112233", host: "", ownerHost: "" },
-			],
-			getConfiguredHostKeys(["192.168.10.2", "192.168.10.4:80"]),
-		);
-
-		assert.deepEqual([...result], [EXPECTED_MAC, "a1b2c3d4e5f6", "aabb00112233"]);
-	});
-});
 
 describe("isLocalMillAddress", () => {
 	it("accepts private and link-local IPv4 addresses only", () => {
