@@ -1,7 +1,13 @@
 import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { DEVICE_HOST_REGEX, isValidDeviceHost, isValidNumber, normalizeHost, normalizeHostIfValid } from "./utils";
+import {
+	DEVICE_HOST_REGEX,
+	isValidDeviceHost,
+	isValidNumber,
+	normalizeHost,
+	normalizeHostIfValid,
+} from "./utils";
 
 interface AdminConfig {
 	items: {
@@ -70,7 +76,15 @@ describe("normalizeHostIfValid", () => {
 	});
 
 	it("does not turn invalid values into endpoint keys", () => {
-		for (const value of ["http://heater.local", "heater.local/path", "heater local", "heater.local:0", "", null, 42]) {
+		for (const value of [
+			"http://heater.local",
+			"heater.local/path",
+			"heater local",
+			"heater.local:0",
+			"",
+			null,
+			42,
+		]) {
 			assert.equal(normalizeHostIfValid(value, 80), undefined, String(value));
 		}
 	});
