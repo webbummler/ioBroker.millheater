@@ -817,8 +817,8 @@ export async function verifyAndMergeMillDevices<TTimer>(
 
 	const existingNames = Array.isArray(configuredRows)
 		? configuredRows.map(row =>
-			row && typeof row === "object" ? (row as Record<string, unknown>).userDefinedName : undefined,
-		)
+				row && typeof row === "object" ? (row as Record<string, unknown>).userDefinedName : undefined,
+			)
 		: [];
 	const assignedNames = assignDiscoveredDeviceNames(
 		existingNames,
