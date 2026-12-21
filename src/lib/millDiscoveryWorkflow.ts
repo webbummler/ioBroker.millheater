@@ -74,17 +74,8 @@ export async function runMillDiscoveryWithStatus<T>(
 	}
 }
 
-/**
- * Runs one discovery operation while keeping the Admin status state in sync.
- *
- * @param setStatus - Writes the running state to the adapter.
- * @param action - Performs the discovery operation.
- * @param onResetError - Handles an error while clearing the running state.
- * @returns The result of the discovery operation.
- */
 const MAX_STATUS_RESPONSE_SIZE = 64 * 1024;
 
-/** The identity details confirmed by the Mill /status endpoint. */
 /** The identity details confirmed by the Mill /status endpoint. */
 export interface VerifiedMillDevice {
 	/** Normalized MAC address returned by the Mill API. */
