@@ -1,6 +1,8 @@
 import * as assert from "node:assert/strict";
 import * as http from "node:http";
 import * as nodeTimers from "node:timers";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { normalizeHost } from "./utils";
 import {
 	getMillDiscoveredHost,
@@ -13,7 +15,94 @@ import {
 } from "./millDiscoveryWorkflow";
 import { MAX_MILL_DEVICES, type DiscoveredMillDevice, type MillDiscoveryTimers } from "./millDiscoveryTypes";
 
+const ioPackageConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../io-package.json"), "utf8")) as {
+	instanceObjects: Array<{
+		_id: string;
+		type: string;
+		common: { role: string; type: string; read: boolean; write: boolean; def: boolean };
+	}>;
+};
+
+const adminConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../admin/jsonConfig.json"), "utf8")) as {
+	items: {
+		discoverDevices: {
+			type: string;
+			command: string;
+			useNative: boolean;
+			jsonData: string;
+			timeout: number;
+			disabled: string;
+		};
+		_newlyDiscoveredHosts: {
+			type: string;
+			default: unknown;
+			doNotSave: boolean;
+			hidden: boolean;
+			xs: number;
+			sm: number;
+			md: number;
+			lg: number;
+			xl: number;
+		};
+		discoveryRunningInfo: {
+			type: string;
+			text: string;
+			hidden: string;
+			dependsOnStates: { discoveryRunning: string };
+		};
+		devices: {
+			items: Array<{ attr: string; type: string; hidden?: string }>;
+			hidden: string;
+			dependsOnStates: { discoveryRunning: string };
+		};
+	};
+};
+
 const EXPECTED_MAC = "aabbccddeeff";
+
+describe("Admin discovery configuration", () => {
+	it("uses a manual sendTo action and keeps discovery-only state out of the saved configuration", () => {
+		assert.equal(adminConfig.items.discoverDevices.type, "sendTo");
+		assert.equal(adminConfig.items.discoverDevices.command, "discoverMillDevices");
+		assert.equal(adminConfig.items.discoverDevices.useNative, true);
+		assert.equal(adminConfig.items.discoverDevices.timeout, 35_000);
+		assert.equal(adminConfig.items.discoverDevices.disabled, "!_alive");
+		assert.ok(adminConfig.items.discoverDevices.jsonData.includes("_newlyDiscoveredHosts"));
+
+		assert.equal(adminConfig.items._newlyDiscoveredHosts.type, "chips");
+		assert.deepEqual(adminConfig.items._newlyDiscoveredHosts.default, []);
+		assert.equal(adminConfig.items._newlyDiscoveredHosts.doNotSave, true);
+		assert.equal(adminConfig.items._newlyDiscoveredHosts.hidden, true);
+		assert.deepEqual(
+			[
+				adminConfig.items._newlyDiscoveredHosts.xs,
+				adminConfig.items._newlyDiscoveredHosts.sm,
+				adminConfig.items._newlyDiscoveredHosts.md,
+				adminConfig.items._newlyDiscoveredHosts.lg,
+				adminConfig.items._newlyDiscoveredHosts.xl,
+			],
+			[12, 12, 12, 12, 12],
+		);
+
+		assert.equal(adminConfig.items.devices.items[0].attr, "discoveryStatus");
+		const statusColumn = adminConfig.items.devices.items.find(item => item.attr === "discoveryStatus");
+		assert.ok(statusColumn);
+		assert.equal(statusColumn.type, "staticText");
+		assert.ok(statusColumn.hidden?.includes("originalData.devices"));
+		assert.equal(adminConfig.items.devices.dependsOnStates.discoveryRunning, ".info.discoveryRunning");
+		assert.ok(adminConfig.items.devices.hidden.includes("_states.discoveryRunning"));
+		assert.equal(adminConfig.items.discoveryRunningInfo.dependsOnStates.discoveryRunning, ".info.discoveryRunning");
+		assert.ok(adminConfig.items.discoveryRunningInfo.text.includes("temporarily hidden"));
+
+		const discoveryState = ioPackageConfig.instanceObjects.find(obj => obj._id === "info.discoveryRunning");
+		assert.ok(discoveryState);
+		assert.equal(discoveryState.type, "state");
+		assert.equal(discoveryState.common.role, "indicator.working");
+		assert.equal(discoveryState.common.read, true);
+		assert.equal(discoveryState.common.write, false);
+		assert.equal(discoveryState.common.def, false);
+	});
+});
 
 describe("getMillDiscoveredHost", () => {
 	it("keeps a non-default advertised API port in the configured host", () => {
