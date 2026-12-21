@@ -1062,7 +1062,11 @@ class Millheater extends utils.Adapter {
 
 		// Wait for the complete request, not only the mDNS scan, so its status reset has finished.
 		const discoveryTask = this.mdnsDiscoveryTask;
-		void Promise.allSettled([...this.devices.map(device => device.unload()), discoveryStop, discoveryTask]).then(results => {
+		void Promise.allSettled([
+			...this.devices.map(device => device.unload()),
+			discoveryStop,
+			discoveryTask,
+		]).then(results => {
 			for (const result of results) {
 				if (result.status === "rejected") {
 					this.log.error(
