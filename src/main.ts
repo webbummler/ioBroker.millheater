@@ -566,8 +566,9 @@ class Millheater extends utils.Adapter {
 					try {
 						const object = await this.getObjectAsync(deviceId);
 						if (object?.type === "device") {
+							const deviceObject = object as ioBroker.DeviceObject;
 							// Migrate status metadata only when it differs from the current definition.
-							const currentStatusStates = object.common.statusStates as
+							const currentStatusStates = deviceObject.common.statusStates as
 								| Record<string, unknown>
 								| undefined;
 							const statusStates = (
@@ -576,7 +577,7 @@ class Millheater extends utils.Adapter {
 								!Array.isArray(currentStatusStates)
 									? { ...currentStatusStates }
 									: {}
-							) as NonNullable<typeof object.common.statusStates>;
+							) as NonNullable<typeof deviceObject.common.statusStates>;
 							const hasDeprecatedOnlineId = Object.prototype.hasOwnProperty.call(
 								statusStates,
 								"onlineId",
@@ -590,9 +591,9 @@ class Millheater extends utils.Adapter {
 								if (hasDeprecatedOnlineId) {
 									// setObject is required to remove onlineId; extendObject deep-merges.
 									await this.setObject(deviceId, {
-										...object,
+										...deviceObject,
 										common: {
-											...object.common,
+											...deviceObject.common,
 											statusStates,
 										},
 									});
