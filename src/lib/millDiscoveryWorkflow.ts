@@ -86,23 +86,6 @@ export async function runMillDiscoveryWithStatus<T>(
  * @param onResetError - Handles an error while clearing the running state.
  * @returns The result of the discovery operation.
  */
-export async function runMillDiscoveryWithStatus<T>(
-	setStatus: (running: boolean) => Promise<void>,
-	action: () => Promise<T>,
-	onResetError: (error: unknown) => void,
-): Promise<T> {
-	try {
-		await setStatus(true);
-		return await action();
-	} finally {
-		try {
-			await setStatus(false);
-		} catch (error) {
-			onResetError(error);
-		}
-	}
-}
-
 const MAX_STATUS_RESPONSE_SIZE = 64 * 1024;
 
 /** The identity details confirmed by the Mill /status endpoint. */
