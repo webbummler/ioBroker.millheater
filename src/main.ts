@@ -395,7 +395,6 @@ class Millheater extends utils.Adapter {
 				},
 			});
 
-
 			for (const [id, name] of DEVICE_CHANNELS) {
 				if (!device.isChannelSupported(id)) {
 					continue;
@@ -566,11 +565,9 @@ class Millheater extends utils.Adapter {
 					try {
 						const object = await this.getObjectAsync(deviceId);
 						if (object?.type === "device") {
-							const deviceObject = object as ioBroker.DeviceObject;
+							const deviceObject = object;
 							// Migrate status metadata only when it differs from the current definition.
-							const currentStatusStates = deviceObject.common.statusStates as
-								| Record<string, unknown>
-								| undefined;
+							const currentStatusStates = deviceObject.common.statusStates as Record<string, unknown> | undefined;
 							const statusStates = (
 								currentStatusStates &&
 								typeof currentStatusStates === "object" &&
@@ -703,7 +700,7 @@ class Millheater extends utils.Adapter {
 
 			const stateId = relativeId.slice(separator + 1);
 			const expectedRole = expectedRoles.get(stateId);
-			if (!expectedRole || row.value?.common?.role === expectedRole) {
+			if (!expectedRole || row.value.common.role === expectedRole) {
 				continue;
 			}
 
