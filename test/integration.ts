@@ -4509,7 +4509,10 @@ tests.integration(path.join(__dirname, ".."), {
 
 				await harness.startAdapterAndWait();
 				await waitForAdapterLogs(harness, [
-					{ level: "warn", message: `Ignoring duplicate Mill device host: ${protectedHost.toUpperCase()}:80.` },
+					{
+						level: "warn",
+						message: `Ignoring duplicate Mill device host: ${protectedHost.toUpperCase()}:80.`,
+					},
 					{ level: "info", message: `(${deviceId(MAC_A)}) initialized at ` },
 				]);
 
