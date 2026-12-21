@@ -4,10 +4,7 @@ import { assignDiscoveredDeviceNames } from "./millDeviceNaming";
 describe("assignDiscoveredDeviceNames", () => {
 	it("keeps unique preferred names unchanged", () => {
 		assert.deepEqual(
-			assignDiscoveredDeviceNames(
-				["Living room"],
-				[{ baseName: "Mill Convection", macAddress: "aabbccddeeff" }],
-			),
+			assignDiscoveredDeviceNames(["Living room"], [{ baseName: "Mill Convection", macAddress: "aabbccddeeff" }]),
 			["Mill Convection"],
 		);
 	});
@@ -24,10 +21,13 @@ describe("assignDiscoveredDeviceNames", () => {
 
 	it("adds the complete MAC to every newly discovered device with the same base name", () => {
 		assert.deepEqual(
-			assignDiscoveredDeviceNames([], [
-				{ baseName: "Mill Convection", macAddress: "aabbccddeeff" },
-				{ baseName: "Mill Convection", macAddress: "112233445566" },
-			]),
+			assignDiscoveredDeviceNames(
+				[],
+				[
+					{ baseName: "Mill Convection", macAddress: "aabbccddeeff" },
+					{ baseName: "Mill Convection", macAddress: "112233445566" },
+				],
+			),
 			["Mill Convection#aabbccddeeff", "Mill Convection#112233445566"],
 		);
 	});
