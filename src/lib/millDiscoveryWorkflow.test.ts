@@ -20,12 +20,13 @@ const ioPackageConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../i
 		_id: string;
 		type: string;
 		common: {
+			name?: string | Record<string, string>;
 			role: string;
 			type: string;
 			read: boolean;
 			write: boolean;
 			def: boolean;
-			desc?: { en: string; de: string };
+			desc?: Record<string, string>;
 		};
 	}>;
 };
@@ -66,6 +67,7 @@ const adminConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../admin
 };
 
 const EXPECTED_MAC = "aabbccddeeff";
+const SUPPORTED_LANGUAGES = ["en", "de", "ru", "pt", "nl", "fr", "it", "es", "pl", "uk", "zh-cn"] as const;
 
 describe("Admin discovery configuration", () => {
 	it("uses a manual sendTo action and keeps discovery-only state out of the saved configuration", () => {
@@ -108,8 +110,14 @@ describe("Admin discovery configuration", () => {
 		assert.equal(discoveryState.common.read, true);
 		assert.equal(discoveryState.common.write, false);
 		assert.equal(discoveryState.common.def, false);
-		assert.match(discoveryState.common.desc?.en ?? "", /Admin/);
-		assert.match(discoveryState.common.desc?.de ?? "", /Admin/);
+		const discoveryName = discoveryState.common.name;
+		const discoveryDescription = discoveryState.common.desc;
+		assert.ok(discoveryName && typeof discoveryName !== "string");
+		assert.ok(discoveryDescription);
+		for (const language of SUPPORTED_LANGUAGES) {
+			assert.ok(discoveryName[language]?.trim(), `Missing discovery state name for ${language}`);
+			assert.ok(discoveryDescription[language]?.trim(), `Missing discovery state description for ${language}`);
+		}
 	});
 });
 
