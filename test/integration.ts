@@ -4566,9 +4566,19 @@ tests.integration(path.join(__dirname, ".."), {
 				);
 
 				assert.strictEqual(
+					protectedTree.native.host,
+					`${protectedHost.toUpperCase()}:80`,
+					"The configured endpoint must match a historical host with the explicit default port without rewriting it.",
+				);
+				assert.strictEqual(
 					protectedTree.native.ownerHost,
 					protectedHost,
-					"The protected device must retain its original owner.",
+					"The protected device must retain its original owner representation.",
+				);
+				assert.strictEqual(
+					protectedTree.native.retiredAt,
+					0,
+					"The protected device must not be retired when its host matches the configured endpoint.",
 				);
 
 				// Only the oldest historical trees of the new device's own host may be removed.
