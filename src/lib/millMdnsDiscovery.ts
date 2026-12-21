@@ -10,6 +10,7 @@ import { isIP } from "node:net";
 import { StringDecoder } from "node:string_decoder";
 import Bonjour from "bonjour-service";
 import { normalizeMacAddress } from "./millHeaterDevice";
+import { assignDiscoveredDeviceNames } from "./millDeviceNaming";
 import { isValidDeviceHost, normalizeHost } from "./utils";
 
 /**
@@ -759,6 +760,7 @@ export async function verifyAndMergeMillDevices<TTimer>(
 			.filter((mac): mac is string => mac !== undefined),
 	);
 	const newlyDiscoveredHosts: string[] = [];
+	const newlyDiscoveredDevices: Array<{ row: Record<string, unknown>; baseName: string; macAddress: string }> = [];
 	const rejectedCandidateReasons: Record<string, number> = {};
 	let rejectedCandidates = 0;
 	let skippedConfiguredHosts = 0;
@@ -795,11 +797,10 @@ export async function verifyAndMergeMillDevices<TTimer>(
 					continue;
 				}
 
-				devices.push({
-					userDefinedName: verified.customName || candidate.name || verified.modelName,
-					host,
-					pollWhenOff: true,
-				});
+				const baseName = verified.customName || candidate.name || verified.modelName;
+				const row = { userDefinedName: baseName, host, pollWhenOff: true };
+				devices.push(row);
+				newlyDiscoveredDevices.push({ row, baseName, macAddress: verified.macAddress });
 				configuredHostKeys.add(hostKey);
 				knownMacs.add(verified.macAddress);
 				newlyDiscoveredHosts.push(host);
@@ -813,6 +814,19 @@ export async function verifyAndMergeMillDevices<TTimer>(
 
 	const workerCount = Math.min(MAX_MDNS_VERIFICATIONS, candidates.length, Math.max(0, maxDevices - devices.length));
 	await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+	const existingNames = Array.isArray(configuredRows)
+		? configuredRows.map(row =>
+				row && typeof row === "object" ? (row as Record<string, unknown>).userDefinedName : undefined,
+			)
+		: [];
+	const assignedNames = assignDiscoveredDeviceNames(
+		existingNames,
+		newlyDiscoveredDevices.map(({ baseName, macAddress }) => ({ baseName, macAddress })),
+	);
+	newlyDiscoveredDevices.forEach(({ row }, index) => {
+		row.userDefinedName = assignedNames[index];
+	});
 
 	if (signal?.aborted) {
 		throw new Error("Mill device discovery was cancelled.");
