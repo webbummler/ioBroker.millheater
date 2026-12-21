@@ -19,7 +19,14 @@ const ioPackageConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../i
 	instanceObjects: Array<{
 		_id: string;
 		type: string;
-		common: { role: string; type: string; read: boolean; write: boolean; def: boolean; desc?: { en: string; de: string } };
+		common: {
+			role: string;
+			type: string;
+			read: boolean;
+			write: boolean;
+			def: boolean;
+			desc?: { en: string; de: string };
+		};
 	}>;
 };
 
