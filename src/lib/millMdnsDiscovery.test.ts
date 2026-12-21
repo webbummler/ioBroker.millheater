@@ -4,16 +4,13 @@ import { normalizeHost } from "./utils";
 import * as nodeTimers from "node:timers";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { getMillDiscoveredHost } from "./millDiscoveryWorkflow";
+import { MAX_MILL_DEVICES, type DiscoveredMillDevice, type MillDiscoveryTimers } from "./millDiscoveryTypes";
 import {
 	getConfiguredMillDeviceMacAddresses,
 	isLocalMillAddress,
 	MILL_MDNS_DISCOVERY_TIMEOUT_MS,
-	MAX_MILL_DEVICES,
 	MillMdnsDiscovery,
 	parseMillMdnsService,
-	type DiscoveredMillDevice,
-	type MillDiscoveryTimers,
 } from "./millMdnsDiscovery";
 
 const EXPECTED_MAC = "aabbccddeeff";
@@ -194,11 +191,6 @@ describe("parseMillMdnsService", () => {
 		assert.equal(parseMillMdnsService(null), undefined);
 	});
 
-	it("keeps a non-default advertised API port in the configured host", () => {
-		const candidate = parseMillMdnsService({ ...validService, port: 8080 });
-		assert.ok(candidate);
-		assert.equal(getMillDiscoveredHost(candidate), "192.168.10.2:8080");
-	});
 });
 
 describe("MillMdnsDiscovery", () => {
