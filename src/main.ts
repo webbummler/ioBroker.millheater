@@ -699,21 +699,21 @@ class Millheater extends utils.Adapter {
 				continue;
 			}
 
-			const stateId = relativeId.slice(separator + 1);
-			const expectedRole = expectedRoles.get(stateId);
+			const stateDefinitionId = relativeId.slice(separator + 1);
+			const expectedRole = expectedRoles.get(stateDefinitionId);
 			if (!expectedRole || row.value.common.role === expectedRole) {
 				continue;
 			}
 
 			try {
-				await this.extendObject(stateId, {
+				await this.extendObject(relativeId, {
 					common: {
 						role: expectedRole,
 					},
 				});
 			} catch (error) {
 				this.log.warn(
-					`Could not update role for existing Mill state ${stateId}: ${error instanceof Error ? error.message : String(error)}`,
+					`Could not update role for existing Mill state ${relativeId}: ${error instanceof Error ? error.message : String(error)}`,
 				);
 			}
 		}
