@@ -137,7 +137,7 @@ class Millheater extends utils.Adapter {
 
 		await this.createInstanceInfoObjects();
 
-		await this.setExistingDeviceTreesOffline();
+		await this.prepareExistingDeviceTrees();
 		this.subscribeStates("*");
 
 		this.log.info("Configuration loaded.");
@@ -376,57 +376,25 @@ class Millheater extends utils.Adapter {
 				},
 			});
 
-			// Also reactivate an existing tree when its MAC address returns.
-			// Read the existing device object to validate it and check for the deprecated onlineId.
+			// The central startup pass already reconciles existing metadata,
+			// including trees whose devices are currently offline.
 			const existingDeviceObject = await this.getObjectAsync(deviceId);
 
 			if (!existingDeviceObject || existingDeviceObject.type !== "device") {
 				throw new Error(`Device object ${deviceId} is missing or is not a device during initialization.`);
 			}
 
-			const statusStates = existingDeviceObject.common.statusStates as Record<string, unknown> | undefined;
+			await this.extendObject(deviceId, {
+				common: {
+					name: device.userDefinedName,
+				},
+				native: {
+					host: device.configuredHost,
+					ownerHost: normalizedHost,
+					retiredAt: 0,
+				},
+			});
 
-			if (statusStates && Object.prototype.hasOwnProperty.call(statusStates, "onlineId")) {
-				// Migration: remove the deprecated onlineId while preserving other statusStates entries.
-				// extendObject deep-merges objects and cannot delete individual keys.
-				const remainingStatusStates: Record<string, unknown> = { ...statusStates };
-				delete remainingStatusStates.onlineId;
-
-				// A complete object update is only necessary while the deprecated key still exists.
-				await this.setObject(deviceId, {
-					...existingDeviceObject,
-					common: {
-						...existingDeviceObject.common,
-						name: device.userDefinedName,
-						statusStates: {
-							...remainingStatusStates,
-							offlineId: "info.unreachable",
-						},
-					},
-					native: {
-						...(existingDeviceObject.native as Record<string, unknown>),
-						host: device.configuredHost,
-						ownerHost: normalizedHost,
-						retiredAt: 0,
-					},
-				});
-			} else {
-				// Normal case: update only the properties managed by this adapter.
-				// Other common, statusStates and native properties remain untouched.
-				await this.extendObject(deviceId, {
-					common: {
-						name: device.userDefinedName,
-						statusStates: {
-							offlineId: "info.unreachable",
-						},
-					},
-					native: {
-						host: device.configuredHost,
-						ownerHost: normalizedHost,
-						retiredAt: 0,
-					},
-				});
-			}
 
 			for (const [id, name] of DEVICE_CHANNELS) {
 				if (!device.isChannelSupported(id)) {
@@ -571,64 +539,122 @@ class Millheater extends utils.Adapter {
 			.map(id => id.slice(namespacePrefix.length).toLowerCase());
 	}
 
-	/** Set every previously created MAC-based device tree offline at adapter startup. */
-	private async setExistingDeviceTreesOffline(): Promise<void> {
+	/**
+	 * Prepare existing device trees before configured devices start.
+	 *
+	 * This reconciles adapter-managed object metadata even when a physical
+	 * device is currently offline and cannot identify itself.
+	 */
+	private async prepareExistingDeviceTrees(): Promise<void> {
 		try {
 			await this.deviceTreeCleanupMutex.runExclusive(async () => {
 				const deviceIds = await this.getDeviceTreeRows();
+
+				// Reconcile roles from one namespace-wide view. A failed view must
+				// not prevent the existing trees from being marked offline.
+				try {
+					await this.migrateExistingDeviceStateRoles();
+				} catch (error) {
+					this.log.warn(
+						`Could not reconcile existing Mill state roles: ${error instanceof Error ? error.message : String(error)}`,
+					);
+				}
+
 				const offlineWrites: Promise<void>[] = [];
 
 				for (const deviceId of deviceIds) {
-					const object = await this.getObjectAsync(deviceId);
-					if (object) {
-						const native =
-							typeof object.native === "object" ? (object.native as Record<string, unknown>) : {};
+					try {
+						const object = await this.getObjectAsync(deviceId);
+						if (object) {
+							// Migrate status metadata only when it differs from the current definition.
+							const currentStatusStates = object.common.statusStates as
+								| Record<string, unknown>
+								| undefined;
+							const statusStates: Record<string, unknown> =
+								currentStatusStates &&
+								typeof currentStatusStates === "object" &&
+								!Array.isArray(currentStatusStates)
+									? { ...currentStatusStates }
+									: {};
+							const hasDeprecatedOnlineId = Object.prototype.hasOwnProperty.call(
+								statusStates,
+								"onlineId",
+							);
+							const needsOfflineIdUpdate = statusStates.offlineId !== "info.unreachable";
 
-						const host = normalizeHostIfValid(native.host, 80) ?? "";
+							if (hasDeprecatedOnlineId || needsOfflineIdUpdate) {
+								delete statusStates.onlineId;
+								statusStates.offlineId = "info.unreachable";
 
-						const ownerHost = normalizeHostIfValid(native.ownerHost, 80) ?? "";
-
-						const currentRetiredAt =
-							typeof native.retiredAt === "number" && Number.isFinite(native.retiredAt)
-								? native.retiredAt
-								: 0;
-
-						if (host && this.configuredDeviceHosts.has(host)) {
-							// Migrate existing active trees and refresh their ownership.
-							if (currentRetiredAt !== 0 || ownerHost !== host) {
-								await this.extendObject(deviceId, {
-									native: {
-										ownerHost: host,
-										retiredAt: 0,
-									},
-								});
+								if (hasDeprecatedOnlineId) {
+									// setObject is required to remove onlineId; extendObject deep-merges.
+									await this.setObject(deviceId, {
+										...object,
+										common: {
+											...object.common,
+											statusStates,
+										},
+									});
+								} else {
+									await this.extendObject(deviceId, {
+										common: {
+											statusStates: {
+												offlineId: "info.unreachable",
+											},
+										},
+									});
+								}
 							}
-						} else {
-							// Preserve the original owner when retiring a device tree.
-							const retainedOwnerHost = ownerHost || host;
-							const retiredAt = currentRetiredAt > 0 ? currentRetiredAt : 1;
 
-							if (
-								host ||
-								currentRetiredAt <= 0 ||
-								(retainedOwnerHost && retainedOwnerHost !== ownerHost)
-							) {
-								await this.extendObject(deviceId, {
-									native: {
-										host: "",
-										...(retainedOwnerHost ? { ownerHost: retainedOwnerHost } : {}),
-										retiredAt,
-									},
-								});
+							const native =
+								typeof object.native === "object" ? (object.native as Record<string, unknown>) : {};
+
+							const host = normalizeHostIfValid(native.host, 80) ?? "";
+							const ownerHost = normalizeHostIfValid(native.ownerHost, 80) ?? "";
+							const currentRetiredAt =
+								typeof native.retiredAt === "number" && Number.isFinite(native.retiredAt)
+									? native.retiredAt
+									: 0;
+
+							if (host && this.configuredDeviceHosts.has(host)) {
+								// Migrate existing active trees and refresh their ownership.
+								if (currentRetiredAt !== 0 || ownerHost !== host) {
+									await this.extendObject(deviceId, {
+										native: {
+											ownerHost: host,
+											retiredAt: 0,
+										},
+									});
+								}
+							} else {
+								// Preserve the original owner when retiring a device tree.
+								const retainedOwnerHost = ownerHost || host;
+								const retiredAt = currentRetiredAt > 0 ? currentRetiredAt : 1;
+
+								if (
+									host ||
+									currentRetiredAt <= 0 ||
+									(retainedOwnerHost && retainedOwnerHost !== ownerHost)
+								) {
+									await this.extendObject(deviceId, {
+										native: {
+											host: "",
+											...(retainedOwnerHost ? { ownerHost: retainedOwnerHost } : {}),
+											retiredAt,
+										},
+									});
+								}
 							}
 						}
+					} catch (error) {
+						this.log.warn(
+							`Could not prepare existing Mill device ${deviceId}: ${error instanceof Error ? error.message : String(error)}`,
+						);
 					}
 
 					// Keep the official unreachable state and its legacy mirror in sync.
 					offlineWrites.push(
-						(async () => {
-							await this.setDeviceUnreachable(deviceId, true);
-						})().catch(error => {
+						this.setDeviceUnreachable(deviceId, true).catch(error => {
 							this.log.warn(
 								`Could not set existing Mill device ${deviceId} offline: ${error instanceof Error ? error.message : String(error)}`,
 							);
@@ -643,8 +669,47 @@ class Millheater extends utils.Adapter {
 			});
 		} catch (error) {
 			this.log.warn(
-				`Could not set existing Mill device trees offline: ${error instanceof Error ? error.message : String(error)}`,
+				`Could not prepare existing Mill device trees: ${error instanceof Error ? error.message : String(error)}`,
 			);
+		}
+	}
+
+	/**
+	 * Reconcile roles of existing adapter-managed states without touching their values.
+	 *
+	 * The namespace-wide view avoids one object read per expected state. Only
+	 * objects whose current role differs from the current state definition are updated.
+	 */
+	private async migrateExistingDeviceStateRoles(): Promise<void> {
+		const namespacePrefix = `${this.namespace}.`;
+		const result = await this.getObjectViewAsync("system", "state", {
+			startkey: namespacePrefix,
+			endkey: `${namespacePrefix}\\u9999`,
+		});
+		const expectedRoles = new Map(DEVICE_STATES.map(state => [state.id, state.common.role]));
+
+		for (const row of result.rows) {
+			if (typeof row.id !== "string" || !row.id.startsWith(namespacePrefix)) {
+				continue;
+			}
+
+			const stateId = row.id.slice(namespacePrefix.length);
+			const expectedRole = expectedRoles.get(stateId);
+			if (!expectedRole || row.value?.common?.role === expectedRole) {
+				continue;
+			}
+
+			try {
+				await this.extendObject(stateId, {
+					common: {
+						role: expectedRole,
+					},
+				});
+			} catch (error) {
+				this.log.warn(
+					`Could not update role for existing Mill state ${stateId}: ${error instanceof Error ? error.message : String(error)}`,
+				);
+			}
 		}
 	}
 
