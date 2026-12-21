@@ -3,15 +3,15 @@ import * as http from "node:http";
 import * as nodeTimers from "node:timers";
 import { normalizeHost } from "./utils";
 import {
+	getMillDiscoveredHost,
 	getMillDiscoveryRequestRejection,
 	mergePendingDiscoveryHosts,
-	MAX_MILL_DEVICES,
 	runMillDiscoveryWithStatus,
 	verifyAndMergeMillDevices,
 	verifyMillApiDevice,
 	type VerifiedMillDevice,
 } from "./millDiscoveryWorkflow";
-import { getMillDiscoveredHost } from "./millDiscoveryWorkflow";
+import { MAX_MILL_DEVICES } from "./millDiscoveryTypes";
 import { type DiscoveredMillDevice, type MillDiscoveryTimers } from "./millDiscoveryTypes";
 
 const EXPECTED_MAC = "aabbccddeeff";
