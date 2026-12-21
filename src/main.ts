@@ -1062,32 +1062,30 @@ class Millheater extends utils.Adapter {
 
 		// Wait for the complete request, not only the mDNS scan, so its status reset has finished.
 		const discoveryTask = this.mdnsDiscoveryTask;
-		void Promise.allSettled([
-			...this.devices.map(device => device.unload()),
-			discoveryStop,
-			discoveryTask,
-		]).then(results => {
-			for (const result of results) {
-				if (result.status === "rejected") {
-					this.log.error(
-						`Error while stopping a Mill device: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`,
-					);
+		void Promise.allSettled([...this.devices.map(device => device.unload()), discoveryStop, discoveryTask]).then(
+			results => {
+				for (const result of results) {
+					if (result.status === "rejected") {
+						this.log.error(
+							`Error while stopping a Mill device: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`,
+						);
+					}
 				}
-			}
-			// Reset adapter status states before completing shutdown.
-			// Use setState so shutdown waits for the values to be written; setStateChanged cannot be awaited.
-			const connectionReset = this.setState("info.connection", false, true).catch(error => {
-				this.log.error(
-					`Could not reset adapter connection state: ${error instanceof Error ? error.message : String(error)}`,
-				);
-			});
-			const discoveryReset = this.setState("info.discoveryRunning", false, true).catch(error => {
-				this.log.warn(
-					`Could not reset Mill discovery status: ${error instanceof Error ? error.message : String(error)}`,
-				);
-			});
-			void Promise.all([connectionReset, discoveryReset]).finally(callback);
-		});
+				// Reset adapter status states before completing shutdown.
+				// Use setState so shutdown waits for the values to be written; setStateChanged cannot be awaited.
+				const connectionReset = this.setState("info.connection", false, true).catch(error => {
+					this.log.error(
+						`Could not reset adapter connection state: ${error instanceof Error ? error.message : String(error)}`,
+					);
+				});
+				const discoveryReset = this.setState("info.discoveryRunning", false, true).catch(error => {
+					this.log.warn(
+						`Could not reset Mill discovery status: ${error instanceof Error ? error.message : String(error)}`,
+					);
+				});
+				void Promise.all([connectionReset, discoveryReset]).finally(callback);
+			},
+		);
 	}
 }
 
