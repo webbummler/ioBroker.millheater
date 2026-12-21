@@ -1230,8 +1230,8 @@ tests.integration(path.join(__dirname, ".."), {
 						role: "value",
 						read: true,
 						write: true,
-				},
-				native: {},
+					},
+					native: {},
 				});
 				await harness.states.setStateAsync(`${secondPidChannel}.ki`, { val: 3.5, ack: true });
 
