@@ -570,12 +570,13 @@ class Millheater extends utils.Adapter {
 							const currentStatusStates = object.common.statusStates as
 								| Record<string, unknown>
 								| undefined;
-							const statusStates: Record<string, unknown> =
+							const statusStates = (
 								currentStatusStates &&
 								typeof currentStatusStates === "object" &&
 								!Array.isArray(currentStatusStates)
 									? { ...currentStatusStates }
-									: {};
+									: {}
+							) as NonNullable<typeof object.common.statusStates>;
 							const hasDeprecatedOnlineId = Object.prototype.hasOwnProperty.call(
 								statusStates,
 								"onlineId",
