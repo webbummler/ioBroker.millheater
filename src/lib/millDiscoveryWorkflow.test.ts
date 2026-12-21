@@ -11,8 +11,7 @@ import {
 	verifyMillApiDevice,
 	type VerifiedMillDevice,
 } from "./millDiscoveryWorkflow";
-import { MAX_MILL_DEVICES } from "./millDiscoveryTypes";
-import { type DiscoveredMillDevice, type MillDiscoveryTimers } from "./millDiscoveryTypes";
+import { MAX_MILL_DEVICES, type DiscoveredMillDevice, type MillDiscoveryTimers } from "./millDiscoveryTypes";
 
 const EXPECTED_MAC = "aabbccddeeff";
 
