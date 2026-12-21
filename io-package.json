@@ -256,11 +256,29 @@
       "common": {
         "name": {
           "en": "Admin device discovery running",
-          "de": "Gerätesuche in Admin läuft"
+          "de": "Gerätesuche in Admin läuft",
+          "ru": "Выполняется поиск устройств в Admin",
+          "pt": "Pesquisa de dispositivos no Admin em curso",
+          "nl": "Apparaatdetectie in Admin actief",
+          "fr": "Recherche d’appareils dans Admin en cours",
+          "it": "Ricerca dispositivi in Admin in corso",
+          "es": "Búsqueda de dispositivos en Admin en curso",
+          "pl": "Wyszukiwanie urządzeń w Admin jest uruchomione",
+          "uk": "Пошук пристроїв в Admin виконується",
+          "zh-cn": "Admin 正在搜索设备"
         },
         "desc": {
           "en": "Indicates whether a manual Mill device search is currently running in Admin. The Admin interface uses this status to show the search message and prevent edits to the device table during discovery.",
-          "de": "Zeigt an, ob in Admin gerade eine manuelle Mill-Gerätesuche läuft. Die Admin-Oberfläche verwendet diesen Status für den Suchhinweis und verhindert Änderungen an der Gerätetabelle während der Suche."
+          "de": "Zeigt an, ob in Admin gerade eine manuelle Mill-Gerätesuche läuft. Die Admin-Oberfläche verwendet diesen Status für den Suchhinweis und verhindert Änderungen an der Gerätetabelle während der Suche.",
+          "ru": "Указывает, выполняется ли в Admin ручной поиск устройств Mill. Интерфейс Admin использует этот статус для отображения сообщения о поиске и предотвращения изменений таблицы устройств во время поиска.",
+          "pt": "Indica se está a decorrer uma pesquisa manual de dispositivos Mill no Admin. A interface Admin utiliza este estado para apresentar a mensagem de pesquisa e impedir alterações à tabela de dispositivos durante a pesquisa.",
+          "nl": "Geeft aan of er momenteel handmatig naar Mill-apparaten wordt gezocht in Admin. De Admin-interface gebruikt deze status om het zoekbericht weer te geven en wijzigingen aan de apparaattabel tijdens het zoeken te voorkomen.",
+          "fr": "Indique si une recherche manuelle d’appareils Mill est en cours dans Admin. L’interface Admin utilise cet état pour afficher le message de recherche et empêcher toute modification du tableau des appareils pendant la recherche.",
+          "it": "Indica se è in corso una ricerca manuale dei dispositivi Mill in Admin. L’interfaccia Admin utilizza questo stato per mostrare il messaggio di ricerca e impedire modifiche alla tabella dei dispositivi durante la ricerca.",
+          "es": "Indica si se está realizando una búsqueda manual de dispositivos Mill en Admin. La interfaz Admin utiliza este estado para mostrar el mensaje de búsqueda e impedir cambios en la tabla de dispositivos durante la búsqueda.",
+          "pl": "Informuje, czy w Admin trwa ręczne wyszukiwanie urządzeń Mill. Interfejs Admin używa tego stanu do wyświetlania komunikatu o wyszukiwaniu i blokowania zmian w tabeli urządzeń na czas wyszukiwania.",
+          "uk": "Вказує, чи виконується в Admin ручний пошук пристроїв Mill. Інтерфейс Admin використовує цей стан, щоб показувати повідомлення про пошук і запобігати змінам у таблиці пристроїв під час пошуку.",
+          "zh-cn": "用于指示 Admin 中是否正在手动搜索 Mill 设备。Admin 界面使用此状态显示搜索提示，并在搜索期间禁止修改设备表格。"
         },
         "type": "boolean",
         "role": "indicator.working",
