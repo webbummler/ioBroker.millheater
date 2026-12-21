@@ -4,7 +4,10 @@ import { assignDiscoveredDeviceNames } from "./millDeviceNaming";
 describe("assignDiscoveredDeviceNames", () => {
 	it("keeps unique preferred names unchanged", () => {
 		assert.deepEqual(
-			assignDiscoveredDeviceNames(["Living room"], [{ baseName: "Mill Convection", macAddress: "aabbccddeeff" }]),
+			assignDiscoveredDeviceNames(
+				["Living room"],
+				[{ baseName: "Mill Convection", macAddress: "aabbccddeeff" }],
+			),
 			["Mill Convection"],
 		);
 	});
