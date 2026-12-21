@@ -101,7 +101,6 @@ describe("parseMillMdnsService", () => {
 		assert.equal(parseMillMdnsService({ ...validService, addresses: ["fe80::1"] }), undefined);
 		assert.equal(parseMillMdnsService(null), undefined);
 	});
-
 });
 
 describe("MillMdnsDiscovery", () => {
