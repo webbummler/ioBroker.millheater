@@ -8,6 +8,7 @@
 import { isIP } from "node:net";
 import Bonjour from "bonjour-service";
 import { normalizeMacAddress } from "./millHeaterDevice";
+import { MAX_MILL_DEVICES, type DiscoveredMillDevice, type MillDiscoveryTimers } from "./millDiscoveryTypes";
 import { isValidDeviceHost, normalizeHost } from "./utils";
 
 /**
@@ -17,17 +18,6 @@ import { isValidDeviceHost, normalizeHost } from "./utils";
 export const MILL_MDNS_DISCOVERY_TIMEOUT_MS = 8_000;
 /** Start times for fresh Bonjour browsers, relative to the beginning of the scan. */
 const MILL_MDNS_QUERY_STARTS_MS = [1_000, 3_000, 7_000] as const;
-/** Maximum number of local Mill API identity checks performed concurrently. */
-/** Maximum number of configured Mill devices and discovered candidates. */
-export const MAX_MILL_DEVICES = 84;
-
-/** Timer functions supplied by the owning adapter or by a test. */
-export interface MillDiscoveryTimers<TTimer> {
-	/** Schedules a timer using the owning adapter's timer mechanism. */
-	schedule(callback: () => void, delayMs: number): TTimer | null | undefined;
-	/** Cancels a timer created by the matching schedule function. */
-	cancel(timer: TTimer): void;
-}
 
 /**
  * Selects MAC trees that are already represented by the current Admin draft.
@@ -63,18 +53,6 @@ export function getConfiguredMillDeviceMacAddresses(
 	}
 
 	return result;
-}
-
-/** A Mill device advertised through DNS-SD. */
-export interface DiscoveredMillDevice {
-	/** Normalized MAC address reported in the mDNS TXT id. */
-	macAddress: string;
-	/** Local IPv4 address announced by the service. */
-	address: string;
-	/** TCP port announced by the service. */
-	port: number;
-	/** Optional human-readable name from the TXT record. */
-	name: string | undefined;
 }
 
 /**
