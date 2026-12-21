@@ -1,13 +1,7 @@
 import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import {
-	DEVICE_HOST_REGEX,
-	isValidDeviceHost,
-	isValidNumber,
-	normalizeHost,
-	normalizeHostIfValid,
-} from "./utils";
+import { DEVICE_HOST_REGEX, isValidDeviceHost, isValidNumber, normalizeHost, normalizeHostIfValid } from "./utils";
 
 interface AdminConfig {
 	items: {
