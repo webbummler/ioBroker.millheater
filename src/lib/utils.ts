@@ -77,6 +77,7 @@ export function normalizeHost(host: string, defaultPort?: number): string {
 	}
 	return `${normalized}:${defaultPort}`;
 }
+
 /**
  * Normalizes a host only when it is a valid IP address or hostname with an optional port.
  *
