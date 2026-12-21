@@ -255,8 +255,12 @@
       "type": "state",
       "common": {
         "name": {
-          "en": "Device discovery running",
-          "de": "Gerätesuche läuft"
+          "en": "Admin device discovery running",
+          "de": "Gerätesuche in Admin läuft"
+        },
+        "desc": {
+          "en": "Indicates whether a manual Mill device search is currently running in Admin. The Admin interface uses this status to show the search message and prevent edits to the device table during discovery.",
+          "de": "Zeigt an, ob in Admin gerade eine manuelle Mill-Gerätesuche läuft. Die Admin-Oberfläche verwendet diesen Status für den Suchhinweis und verhindert Änderungen an der Gerätetabelle während der Suche."
         },
         "type": "boolean",
         "role": "indicator.working",
