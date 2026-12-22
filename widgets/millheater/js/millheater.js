@@ -42,6 +42,8 @@
         customName: 'status.custom_name',
         childLock: 'settings.child_lock',
         humidity: 'control-status.humidity',
+        effectivePower: 'consumption.power',
+        powerSource: 'consumption.power_source',
     };
     var KINDS = { 'Wi-Fi Socket': 'socket', Panel: 'panel', Storage: 'storage', Oil: 'oil', Convection: 'convection' };
     var SVGNS = 'http://www.w3.org/2000/svg';
@@ -333,6 +335,17 @@
             vis.setValue(d.oid(ID.target), v);
         },
 
+        /** Data point of the power: the device itself, or the external data point selected in the adapter settings */
+        powerId: function (d) {
+            return d.val(ID.powerSource) === 'external' ? ID.effectivePower : ID.power;
+        },
+
+        /** Power with unit; "–" while the external data point has no valid value */
+        powerText: function (d) {
+            var id = b.powerId(d);
+            return (b.num(d.val(id), 0) || (id === ID.power ? '0' : '–')) + ' W';
+        },
+
         /** Heating source per device type, matching the Device Manager. */
         heatingText: function (d) {
             var kind = String(d.val(ID.deviceType) || '');
@@ -471,7 +484,7 @@
                     $root
                         .find('.mlv-target')
                         .text(b.t('Target') + ' ' + (b.num(b.target(d), 1) || '–') + ' °C');
-                    $root.find('.mlv-power').text((b.num(d.val('control-status.current_power'), 0) || '0') + ' W');
+                    $root.find('.mlv-power').text(b.powerText(d));
                     $root.find('.mlv-heating').text(b.heatingText(d));
                     $root.find('.mlv-minus, .mlv-plus').prop('disabled', !b.canSetTarget(d));
                     $root.find('.mlv-onoff').text(b.isOn(d) ? b.t('Switch off') : b.t('Switch on'));
@@ -506,7 +519,7 @@
                     $root.find('.mlv-state').html(b.chip(b.state(d)));
                     $root
                         .find('.mlv-power')
-                        .text(b.t('Current power') + ' ' + (b.num(d.val('control-status.current_power'), 0) || '0') + ' W');
+                        .text(b.t('Current power') + ' ' + b.powerText(d));
                     $root.find('.mlv-temp').text(b.num(d.val('control-status.ambient_temperature'), 1) || '–');
                     $root.find('.mlv-target').text((b.num(b.target(d), 1) || '–') + ' °C');
                     $root.find('.mlv-minus, .mlv-plus').prop('disabled', !b.canSetTarget(d));
@@ -580,7 +593,7 @@
                 $root.addClass('mlv-values mlv-box');
                 return function () {
                     var rows = [
-                        [b.t('Current power'), (b.num(d.val('control-status.current_power'), 0) || '0') + ' W'],
+                        [b.t('Current power'), b.powerText(d)],
                         [b.t('Heating'), b.heatingText(d)],
                     ];
                     if (d.has(ID.openWindow)) {
@@ -730,13 +743,18 @@
                 $root.addClass('mlv-summary');
                 return function () {
                     var p = 0;
+                    var incomplete = false;
                     devs.forEach(function (d) {
-                        p += Number(d.val(ID.power)) || 0;
+                        var id = b.powerId(d);
+                        incomplete = incomplete || (id !== ID.power && d.val(id) === null);
+                        p += Number(d.val(id)) || 0;
                     });
                     $root.html(
                         '<div><span class="mlv-muted">' +
                             b.esc(b.t('Total power')) +
                             '</span><b>' +
+                            // an external measurement is missing: the total is at least this
+                            (incomplete ? '≥ ' : '') +
                             b.num(p, 0) +
                             ' W</b></div>',
                     );
@@ -803,7 +821,7 @@
         historyLoad: function (d, data, range, done) {
             var end = Date.now();
             var start = end - (range === '7d' ? 7 * 86400000 : 86400000);
-            var ids = { temp: ID.temperature, target: ID.target, power: ID.power };
+            var ids = { temp: ID.temperature, target: ID.target, power: b.powerId(d) };
             // humidity only if the adapter provides it (Wi-Fi socket)
             if (d.has(ID.humidity)) {
                 ids.hum = ID.humidity;

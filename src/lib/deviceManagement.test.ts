@@ -166,6 +166,36 @@ describe("device manager", () => {
 				},
 			});
 		});
+		it("shows the external power, its failure and the energy", () => {
+			const base = "millheater.0.aabbccddeeff";
+			const objects = {
+				...ALL_OBJECTS,
+				"consumption.power": stateObject(false),
+				"consumption.power_status": stateObject(false),
+				"consumption.energy": stateObject(false),
+			};
+			const itemsFor = (externalPower: boolean): Items => {
+				const card = buildCard({
+					namespace: "millheater.0",
+					deviceId: "aabbccddeeff",
+					objectId: "aabbccddeeff",
+					fallbackName: "",
+					objects,
+					externalPower,
+				});
+				return (card.customInfo?.schema as unknown as { items: Items }).items;
+			};
+
+			const mill = itemsFor(false);
+			assert.deepEqual(mill.power.dependsOnStates, { v: `${base}.control-status.current_power` });
+			assert.equal(mill.powerProblem, undefined);
+			assert.deepEqual(mill.energy.dependsOnStates, { v: `${base}.consumption.energy` });
+
+			const external = itemsFor(true);
+			assert.deepEqual(external.power.dependsOnStates, { v: `${base}.consumption.power` });
+			assert.deepEqual(external.powerProblem.dependsOnStates, { s: `${base}.consumption.power_status` });
+		});
+
 		it("has no controls for read-only states", () => {
 			const objects = {
 				...ALL_OBJECTS,

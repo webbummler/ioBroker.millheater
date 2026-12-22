@@ -83,6 +83,10 @@ const S = {
 	operationMode: "control-status.operation_mode",
 	setTemperature: "control-status.set_temperature",
 	heatingLevel: "settings.heating_level_percentage",
+	effectivePower: "consumption.power",
+	powerSource: "consumption.power_source",
+	powerStatus: "consumption.power_status",
+	energy: "consumption.energy",
 } as const;
 
 /**
@@ -258,6 +262,8 @@ export interface CardParameters {
 	modelName?: string;
 	/** Current value of control-status.control_signal, if known */
 	controlSignal?: ioBroker.StateValue;
+	/** Whether the power is measured by an external data point instead of the device */
+	externalPower?: boolean;
 	/** Existing states of the device: relative ID -> object */
 	objects: Record<string, ioBroker.Object | undefined>;
 	/** Handler of the on/off toggle */
@@ -455,7 +461,18 @@ export function buildCard(p: CardParameters): DeviceInfo<string> {
 			xs: 12,
 		};
 	}
-	numberLine("power", S.currentPower, DM_TEXTS["Heating power"], "W", 0);
+	numberLine("power", p.externalPower ? S.effectivePower : S.currentPower, DM_TEXTS["Heating power"], "W", 0);
+	if (p.externalPower && has(S.powerStatus)) {
+		// The power line is empty while the external data point fails: say so instead of just hiding it.
+		items.powerProblem = {
+			type: "staticText",
+			text: DM_TEXTS["Power measurement not available"],
+			dependsOnStates: { s: full(S.powerStatus) },
+			hidden: "!_states.s?.val || _states.s.val === 'ok' || _states.s.val === 'waiting'",
+			xs: 12,
+		};
+	}
+	numberLine("energy", S.energy, DM_TEXTS["Energy consumed"], "kWh", 2);
 	if (source === "power") {
 		// Oil heaters: the set heating level (40/60/100 % of the rated power), a setting, not a live value
 		numberLine("heatingLevel", S.heatingLevel, DM_TEXTS["Heating level"], "%", 0);
@@ -505,6 +522,7 @@ export class MillDeviceManagement extends DeviceManagement {
 			let deviceType: string | undefined;
 			let modelName: string | undefined;
 			let controlSignal: ioBroker.StateValue | undefined;
+			let externalPower = false;
 			if (objectId) {
 				const prefix = `${ns}.${objectId}.`;
 				const own = await this.adapter.getForeignObjectsAsync(`${prefix}*`, "state");
@@ -517,6 +535,8 @@ export class MillDeviceManagement extends DeviceManagement {
 				modelName = typeof nameState?.val === "string" ? nameState.val : undefined;
 				const signalState = await this.adapter.getForeignStateAsync(`${prefix}${S.controlSignal}`);
 				controlSignal = signalState?.val ?? null;
+				const sourceState = await this.adapter.getForeignStateAsync(`${prefix}${S.powerSource}`);
+				externalPower = sourceState?.val === "external";
 			}
 			const exists = Object.keys(objects).length > 0;
 			context.addDevice(
@@ -528,6 +548,7 @@ export class MillDeviceManagement extends DeviceManagement {
 					deviceType,
 					modelName,
 					controlSignal,
+					externalPower,
 					objects,
 					toggle: ctx => this.togglePower(device, ctx),
 				}),
