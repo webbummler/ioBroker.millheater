@@ -465,8 +465,7 @@ The adapter communicates directly with Mill devices through their local HTTP API
 The availability of individual functions depends on the heater type and firmware.
 
 ## Changelog
-
-### **WORK IN PROGRESS**
+### 0.8.0
 - (@webbummler) Add a manual search in Admin to find Mill devices on the local network. Newly found devices are marked as **New** until the configuration is saved. The adapter does not search automatically.
 - (@webbummler) Skip devices that are already configured. If a newly found device has a name that is already in use, its MAC address is added to distinguish it. Existing device names remain unchanged.
 - (@webbummler) Show a status message in Admin while the device search is running.
@@ -495,14 +494,6 @@ The availability of individual functions depends on the heater type and firmware
 
 ### 0.4.0
 - (@SmarthomeElektroniker) Add vis 1 widgets (set millheater) and ready-made vis views in vis-templates.
-
-### 0.3.1
-
-- (@SmarthomeElektroniker) Device Manager: derive the heating indicator per device type. Oil heaters show heating (current power > 0) and the set heating level instead of the control signal, which stays at 100 % there.
-- (@SmarthomeElektroniker) Accept both `value` and `heating_level_percentage` when reading the oil heater power level.
-- (@SmarthomeElektroniker) Treat the time-zone offset as optional: if a firmware does not support it or fails to answer (e.g. HTTP 503 from firmware 0x260422), it is logged once and no longer polled until the firmware changes; the device stays online.
-- (@SmarthomeElektroniker) Fix an additional error log entry for every failed API request.
-- (@webbummler) Update project dependencies.
 
 [Older changelogs can be found in CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 
