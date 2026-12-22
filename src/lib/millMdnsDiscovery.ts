@@ -8,14 +8,14 @@
 import { isIP } from "node:net";
 import Bonjour from "bonjour-service";
 import { normalizeMacAddress } from "./millHeaterDevice";
-import { MAX_MILL_DEVICES, type DiscoveredMillDevice, type MillDiscoveryTimers } from "./millDiscoveryTypes";
+import {
+	MAX_MILL_DEVICES,
+	MILL_MDNS_DISCOVERY_TIMEOUT_MS,
+	type DiscoveredMillDevice,
+	type MillDiscoveryTimers,
+} from "./millDiscoveryTypes";
 import { isValidDeviceHost } from "./utils";
 
-/**
- * Maximum time to listen for service announcements.
- * Keep the full window open because devices may announce at different times.
- */
-export const MILL_MDNS_DISCOVERY_TIMEOUT_MS = 8_000;
 /** Start times for fresh Bonjour browsers, relative to the beginning of the scan. */
 const MILL_MDNS_QUERY_STARTS_MS = [1_000, 3_000, 7_000] as const;
 

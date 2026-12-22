@@ -13,7 +13,11 @@ import { DEVICE_CHANNELS, DEVICE_STATES } from "./lib/deviceStates";
 import { MillDeviceManagement } from "./lib/deviceManagement";
 import { getConfiguredMillDeviceMacAddresses } from "./lib/millDeviceIdentity";
 import { MillMdnsDiscovery } from "./lib/millMdnsDiscovery";
-import { MAX_MILL_DEVICES, type MillDiscoveryTimers } from "./lib/millDiscoveryTypes";
+import {
+	MAX_MILL_DEVICES,
+	MILL_DISCOVERY_VERIFICATION_TIMEOUT_MS,
+	type MillDiscoveryTimers,
+} from "./lib/millDiscoveryTypes";
 import {
 	getMillDiscoveryRequestRejection,
 	runMillDiscoveryWithStatus,
@@ -939,7 +943,10 @@ class Millheater extends utils.Adapter {
 					const configuredHosts = new Set(configuredHostMap.keys());
 
 					const knownMacAddresses = await this.getKnownDeviceMacAddresses(configuredHosts);
-					const verificationTimeout = Math.min(this.apiTimeout > 0 ? this.apiTimeout * 1000 : 3_000, 3_000);
+					const verificationTimeout = Math.min(
+						this.apiTimeout > 0 ? this.apiTimeout * 1000 : MILL_DISCOVERY_VERIFICATION_TIMEOUT_MS,
+						MILL_DISCOVERY_VERIFICATION_TIMEOUT_MS,
+					);
 					const merged = await verifyAndMergeMillDevices(
 						candidates,
 						payload.devices,

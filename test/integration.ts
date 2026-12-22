@@ -1195,6 +1195,75 @@ tests.integration(path.join(__dirname, ".."), {
 			});
 		});
 
+		suite("01a - Discovery message handling and shutdown", getHarness => {
+			before(async function (this: Mocha.Context) {
+				this.timeout(35000);
+				const harness = getTestHarness(getHarness);
+				await configureHarness(harness, []);
+				await harness.enableSendTo();
+				await harness.startAdapterAndWait();
+				await waitForState(harness, `${INSTANCE}.info.discoveryRunning`, state => state.val === false);
+			});
+
+			it("rejects malformed discovery requests without changing the running state", async () => {
+				const harness = getTestHarness(getHarness);
+				const response = await new Promise<unknown>(resolve => {
+					harness.sendTo(INSTANCE, "discoverMillDevices", { devices: "invalid" }, answer => resolve(answer));
+				});
+
+				assert.deepEqual(response, { error: "invalidDiscoveryRequest" });
+				assert.strictEqual(
+					(await harness.states.getStateAsync(`${INSTANCE}.info.discoveryRunning`))?.val,
+					false,
+				);
+			});
+
+			it("rejects a request when the Admin draft already contains the device limit", async () => {
+				const harness = getTestHarness(getHarness);
+				const response = await new Promise<unknown>(resolve => {
+					harness.sendTo(
+						INSTANCE,
+						"discoverMillDevices",
+						{ devices: Array.from({ length: 84 }, () => ({})) },
+						answer => resolve(answer),
+					);
+				});
+
+				assert.deepEqual(response, { result: "deviceLimitReached" });
+				assert.strictEqual(
+					(await harness.states.getStateAsync(`${INSTANCE}.info.discoveryRunning`))?.val,
+					false,
+				);
+			});
+
+			it("rejects concurrent searches and waits for an active search to cancel on shutdown", async function (
+				this: Mocha.Context,
+			) {
+				this.timeout(20000);
+				const harness = getTestHarness(getHarness);
+				const acceptedResponse = new Promise<unknown>(resolve => {
+					harness.sendTo(INSTANCE, "discoverMillDevices", { devices: [] }, answer => resolve(answer));
+				});
+
+				await waitForState(harness, `${INSTANCE}.info.discoveryRunning`, state => state.val === true);
+
+				const duplicateResponse = await new Promise<unknown>(resolve => {
+					harness.sendTo(INSTANCE, "discoverMillDevices", { devices: [] }, answer => resolve(answer));
+				});
+				assert.deepEqual(duplicateResponse, { error: "discoveryAlreadyRunning" });
+
+				const stopAdapter = harness.stopAdapter();
+				assert.ok(stopAdapter, "The test adapter should still be running.");
+				await stopAdapter;
+
+				assert.deepEqual(await acceptedResponse, { error: "discoveryCancelled" });
+				assert.strictEqual(
+					(await harness.states.getStateAsync(`${INSTANCE}.info.discoveryRunning`))?.val,
+					false,
+				);
+			});
+		});
+
 		suite("01b - Existing object metadata migration", getHarness => {
 			before(async function (this: Mocha.Context) {
 				this.timeout(35000);
