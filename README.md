@@ -31,6 +31,7 @@ The adapter currently supports Millheat heater generation 3.
 - Device cards in the admin's device manager for daily operation
 - Device-specific power control for oil and panel heaters
 - Local communication with Mill devices; no cloud connection required
+- Manual search for Mill devices on the local network
 - Manage multiple Mill devices in one adapter instance
 - Open-window detection settings
 - Optional polling while a heater is switched off
@@ -466,10 +467,10 @@ The availability of individual functions depends on the heater type and firmware
 ## Changelog
 
 ### **WORK IN PROGRESS**
-- (@webbummler) Add a manual mDNS search in Admin to discover Mill devices on the local network. Candidates are verified through the local API before being added; devices already assigned to configured hosts are skipped, and no background scan is performed.
-- (@webbummler) Give newly discovered devices unique names by appending `#` and the full MAC address when a name collides with an existing entry or another device found in the same search. Existing configured names are left unchanged.
-- (@webbummler) Add the read-only instance state `info.discoveryRunning` to show when a search is active. Admin displays the search status and temporarily hides the device table while discovery is running.
-- (@webbummler) Reconcile metadata of existing MAC-based device trees at startup, including offline devices: update outdated state roles, migrate `statusStates.offlineId` to `info.unreachable`, remove the deprecated `onlineId`, and preserve existing state values, acknowledgements and other status metadata.
+- (@webbummler) Add a search in Admin to find Mill devices on the local network. The search is started manually; there is no background scan.
+- (@webbummler) Prevent devices that are already configured from being added again. When newly found devices have the same name, the MAC address is added so they can be distinguished. Existing entries keep their names.
+- (@webbummler) Show in Admin when the device search is running.
+- (@webbummler) Update existing device information when the adapter starts, so status indicators are displayed correctly. Existing device values and settings are kept.
 
 ### 0.7.0
 - (@webbummler) Add the official ioBroker `info.unreachable` state for each device and use it in the Device Manager and VIS widgets; retain `info.connection` for backward compatibility.
