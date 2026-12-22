@@ -169,7 +169,8 @@ The following overview shows the main structure:
 ```text
 millheater.0
 ├── info
-│   └── connection
+│   ├── connection
+│   └── discoveryRunning
 └── <device MAC address>
     ├── control-status
     │   ├── ambient_temperature
@@ -236,7 +237,7 @@ millheater.0
         └── timezone_offset
 ```
 
-The instance-level state `millheater.0.info.connection` is `true` when at least one configured device is connected. Each device has two reachability states: `info.unreachable` is the official offline indicator (`indicator.maintenance.unreach`; `true` when the device cannot be reached), while `info.connection` is retained for compatibility with its deprecated `indicator.reachable` role and the inverse value (`true` when the device is online). Use `info.unreachable` in new scripts and automations.
+The instance-level state `millheater.0.info.connection` is `true` when at least one configured device is connected. The read-only state `millheater.0.info.discoveryRunning` is `true` while the manual mDNS search is active; Admin uses it to show the progress message and temporarily hide the device table. Each device has two reachability states: `info.unreachable` is the official offline indicator (`indicator.maintenance.unreach`; `true` when the device cannot be reached), while `info.connection` is retained for compatibility with its deprecated `indicator.reachable` role and the inverse value (`true` when the device is online). Use `info.unreachable` in new scripts and automations.
 
 ### Current values – `control-status`
 
@@ -463,8 +464,12 @@ The adapter communicates directly with Mill devices through their local HTTP API
 The availability of individual functions depends on the heater type and firmware.
 
 ## Changelog
+
 ### **WORK IN PROGRESS**
-- (@webbummler) Add a manual mDNS search in Admin to discover Mill devices on the local network and verify them against the local API.
+- (@webbummler) Add a manual mDNS search in Admin to discover Mill devices on the local network. Candidates are verified through the local API before being added; devices already assigned to configured hosts are skipped, and no background scan is performed.
+- (@webbummler) Give newly discovered devices unique names by appending `#` and the full MAC address when a name collides with an existing entry or another device found in the same search. Existing configured names are left unchanged.
+- (@webbummler) Add the read-only instance state `info.discoveryRunning` to show when a search is active. Admin displays the search status and temporarily hides the device table while discovery is running.
+- (@webbummler) Reconcile metadata of existing MAC-based device trees at startup, including offline devices: update outdated state roles, migrate `statusStates.offlineId` to `info.unreachable`, remove the deprecated `onlineId`, and preserve existing state values, acknowledgements and other status metadata.
 
 ### 0.7.0
 - (@webbummler) Add the official ioBroker `info.unreachable` state for each device and use it in the Device Manager and VIS widgets; retain `info.connection` for backward compatibility.
