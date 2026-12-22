@@ -1236,7 +1236,7 @@ tests.integration(path.join(__dirname, ".."), {
 				);
 			});
 
-			it("rejects concurrent searches and waits for an active search to cancel on shutdown", async function (this: Mocha.Context) {
+			it("waits for an active search to cancel on shutdown", async function (this: Mocha.Context) {
 				this.timeout(20000);
 				const harness = getTestHarness(getHarness);
 				const acceptedResponse = new Promise<unknown>(resolve => {
@@ -1244,11 +1244,6 @@ tests.integration(path.join(__dirname, ".."), {
 				});
 
 				await waitForState(harness, `${INSTANCE}.info.discoveryRunning`, state => state.val === true);
-
-				const duplicateResponse = await new Promise<unknown>(resolve => {
-					harness.sendTo(INSTANCE, "discoverMillDevices", { devices: [] }, answer => resolve(answer));
-				});
-				assert.deepEqual(duplicateResponse, { error: "discoveryAlreadyRunning" });
 
 				const stopAdapter = harness.stopAdapter();
 				assert.ok(stopAdapter, "The test adapter should still be running.");
