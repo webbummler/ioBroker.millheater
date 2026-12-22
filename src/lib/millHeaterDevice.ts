@@ -9,6 +9,7 @@ import { StringDecoder } from "node:string_decoder";
 import { E_ALREADY_LOCKED, E_CANCELED, Mutex, tryAcquire } from "async-mutex";
 import { sanitizeLogMessage, formatTimestamp, parseLocalDateTime, isValidNumber } from "./utils";
 import { isThermostatMode, MODE_OFF } from "./deviceManagement";
+import type { MillPowerReport } from "./consumptionMeter";
 
 /**
  * Configuration settings for a Mill heater device.
@@ -98,6 +99,8 @@ export interface MillHeaterDeviceCallbacks {
 	createObjects: (device: MillHeaterDevice) => Promise<void>;
 	/** Updates the aggregate instance connection state. */
 	onConnectionChanged: (device: MillHeaterDevice) => void;
+	/** Receives the power reported by the device with every poll, including failed polls. */
+	onPowerReported?: (device: MillHeaterDevice, report: MillPowerReport) => void;
 }
 
 /**
@@ -890,6 +893,7 @@ export class MillHeaterDevice {
 	private disable(reason: string): void {
 		this.isDisabled = true;
 		this.stopPolling();
+		this.reportPower({ power: undefined, failed: true });
 		if (this.apiConnected !== false) {
 			this.updateApiConnectionState(false);
 		}
@@ -1520,8 +1524,13 @@ export class MillHeaterDevice {
 	}
 	private async getControlStatus(skipIfBusy = false): Promise<void> {
 		this.adapter.log.debug(`getControlStatus started for ${this.host}.`);
+		// A poll skipped because of another running request says nothing about the power.
+		const skipped = skipIfBusy && this.apiMutex.isLocked();
 		const data = await this.callApi("/control-status", skipIfBusy);
 		if (!data) {
+			if (!skipped) {
+				this.reportPower({ power: undefined, failed: true });
+			}
 			return;
 		}
 
@@ -1581,8 +1590,15 @@ export class MillHeaterDevice {
 			this.rememberThermostatMode(operationMode);
 			this.handleOperationModeForPolling(operationMode);
 		}
+		this.reportPower({ power: currentPower, suspended: this.pollingSuspended });
 
 		this.adapter.log.debug(`Control status response processed for ${this.host}.`);
+	}
+
+	private reportPower(report: MillPowerReport): void {
+		if (!this.isUnloading) {
+			this.callbacks.onPowerReported?.(this, report);
+		}
 	}
 
 	/**

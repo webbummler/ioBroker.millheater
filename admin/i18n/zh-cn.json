@@ -26,5 +26,16 @@
     "Mill device discovery is running. The device table is temporarily hidden until the search has finished.": "正在搜索 Mill 设备。搜索完成前，设备列表将暂时隐藏。",
     "No new Mill devices were found.": "未发现新的 Mill 设备。",
     "Searches the local network for Mill devices. Verified devices assigned to a currently configured host are skipped. Previously removed devices can be discovered again when their identity can be verified. Review new entries and save the configuration to apply them.": "在本地网络中搜索 Mill 设备。已验证且已分配给当前配置主机的设备将被跳过。以前删除的设备如果身份可以验证，则可以再次发现。请检查新条目并保存配置以应用更改。",
-    "Configure each Mill device manually or use the search button to find devices on the local network. Discovered devices are verified; devices already assigned to a configured host are skipped. Previously removed devices can be discovered again when their identity can be verified. Review new entries and save the configuration to apply them.<br>If polling while the device is switched off is disabled, polling stops when the adapter detects that the device is off. An external switch-on is not detected until the adapter restarts or the device is switched on through ioBroker.": "可以手动配置每台 Mill 设备，也可以使用搜索按钮查找本地网络中的设备。找到的设备会经过验证；已分配给当前配置主机的设备将被跳过。以前删除的设备如果身份可以验证，则可以再次发现。请检查新条目并保存配置以应用更改。<br>如果禁用了设备关闭时的轮询，适配器检测到设备关闭后就会停止轮询。只有重启适配器或通过 ioBroker 打开设备后，才能检测到外部开机。"
+    "Configure each Mill device manually or use the search button to find devices on the local network. Discovered devices are verified; devices already assigned to a configured host are skipped. Previously removed devices can be discovered again when their identity can be verified. Review new entries and save the configuration to apply them.<br>If polling while the device is switched off is disabled, polling stops when the adapter detects that the device is off. An external switch-on is not detected until the adapter restarts or the device is switched on through ioBroker.": "可以手动配置每台 Mill 设备，也可以使用搜索按钮查找本地网络中的设备。找到的设备会经过验证；已分配给当前配置主机的设备将被跳过。以前删除的设备如果身份可以验证，则可以再次发现。请检查新条目并保存配置以应用更改。<br>如果禁用了设备关闭时的轮询，适配器检测到设备关闭后就会停止轮询。只有重启适配器或通过 ioBroker 打开设备后，才能检测到外部开机。",
+    "Power data point": "功率数据点",
+    "Select the data point with the measured power.": "请选择包含测量功率的数据点。",
+    "Energy data point (optional)": "电能数据点（可选）",
+    "Energy unit": "电能单位",
+    "Maximum age of external values": "外部数值的最长有效时间",
+    "Minutes": "分钟",
+    "The maximum age must be an integer between 0 and 10080 minutes.": "最长有效时间必须是 0 到 10080 分钟之间的整数。",
+    "External values without an update for longer than this are no longer used. 0 = no limit. Many meters only report changes, so set a limit only if yours updates its values regularly.": "超过此时间未更新的外部数值将不再使用。0 = 无限制。许多计量设备只报告变化，因此仅当您的设备定期更新数值时才设置限制。",
+    "External power measurement": "外部功率测量",
+    "Select the unit of the energy data point.": "请选择电能数据点的单位。",
+    "By default the power of a device is the value it reports itself. Activate the external power measurement if a separate meter, e.g. a smart plug with power measurement, measures the heater. The adapter only reads external data points and never switches anything with them. Without an energy data point the energy is calculated from the power.": "默认情况下，设备的功率是其自身报告的数值。如果取暖器由单独的计量设备（例如带功率测量的插座）测量，请启用外部功率测量。适配器只读取外部数据点，绝不会用它们进行开关操作。如果没有电能数据点，则根据功率计算电能。"
 }

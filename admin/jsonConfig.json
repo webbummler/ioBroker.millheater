@@ -59,7 +59,7 @@
                     "type": "staticText",
                     "attr": "discoveryStatus",
                     "title": "Status",
-                    "width": "10%",
+                    "width": "6%",
                     "text": "New",
                     "hidden": "!((Array.isArray(globalData._newlyDiscoveredHosts) && globalData._newlyDiscoveredHosts.includes(data.host)) && !(Array.isArray(originalData.devices) && originalData.devices.some(row => row && row.host === data.host)))",
                     "controlStyle": {
@@ -75,14 +75,14 @@
                     "type": "text",
                     "attr": "userDefinedName",
                     "title": "Name",
-                    "width": "25%",
+                    "width": "13%",
                     "default": ""
                 },
                 {
                     "type": "text",
                     "attr": "host",
                     "title": "IP address or hostname",
-                    "width": "38%",
+                    "width": "15%",
                     "default": "",
                     "validator": "!!data.host && /^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(?::(?:[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5]))?$/.test(data.host)",
                     "validatorErrorText": "A valid IP address or hostname, optionally followed by a port from 1 to 65535, is required.",
@@ -92,8 +92,62 @@
                     "type": "checkbox",
                     "attr": "pollWhenOff",
                     "title": "Poll when device is switched off",
-                    "width": "27%",
+                    "width": "9%",
                     "default": true
+                },
+                {
+                    "type": "checkbox",
+                    "attr": "externalPower",
+                    "title": "External power measurement",
+                    "width": "9%",
+                    "default": false
+                },
+                {
+                    "type": "objectId",
+                    "attr": "powerStateId",
+                    "title": "Power data point",
+                    "width": "20%",
+                    "default": "",
+                    "types": "state",
+                    "hidden": "!data.externalPower",
+                    "validator": "!data.externalPower || !!data.powerStateId",
+                    "validatorErrorText": "Select the data point with the measured power.",
+                    "validatorNoSaveOnError": true
+                },
+                {
+                    "type": "objectId",
+                    "attr": "energyStateId",
+                    "title": "Energy data point (optional)",
+                    "width": "20%",
+                    "default": "",
+                    "types": "state",
+                    "hidden": "!data.externalPower",
+                    "fillOnSelect": "common.unit=>energyUnit(X)"
+                },
+                {
+                    "type": "select",
+                    "attr": "energyUnit",
+                    "title": "Energy unit",
+                    "width": "8%",
+                    "noTranslation": true,
+                    "hidden": "!data.externalPower || !data.energyStateId",
+                    "options": [
+                        {
+                            "label": "Wh",
+                            "value": "Wh"
+                        },
+                        {
+                            "label": "kWh",
+                            "value": "kWh"
+                        },
+                        {
+                            "label": "MWh",
+                            "value": "MWh"
+                        }
+                    ],
+                    "validator": "!data.externalPower || !data.energyStateId || !!data.energyUnit",
+                    "validatorErrorText": "Select the unit of the energy data point.",
+                    "validatorNoSaveOnError": true
                 }
             ],
             "uniqueColumns": [
@@ -101,7 +155,10 @@
             ],
             "compact": true,
             "useCardFor": [
-                "xs"
+                "xs",
+                "sm",
+                "md",
+                "lg"
             ],
             "titleAttribute": "userDefinedName",
             "xs": 12,
@@ -113,6 +170,19 @@
                 "discoveryRunning": ".info.discoveryRunning"
             },
             "hidden": "return _states.discoveryRunning?.val === true"
+        },
+        "powerInfo": {
+            "type": "staticText",
+            "text": "By default the power of a device is the value it reports itself. Activate the external power measurement if a separate meter, e.g. a smart plug with power measurement, measures the heater. The adapter only reads external data points and never switches anything with them. Without an energy data point the energy is calculated from the power.",
+            "controlStyle": {
+                "display": "block",
+                "padding": "4px 0 12px 0"
+            },
+            "xs": 12,
+            "sm": 12,
+            "md": 12,
+            "lg": 12,
+            "xl": 12
         },
         "apiTimeout": {
             "type": "number",
@@ -160,6 +230,26 @@
             "validator": "Number.isInteger(data.pollInterval2) && data.pollInterval2 >= data.pollInterval1 + data.apiTimeout && data.pollInterval2 <= 86400",
             "validatorErrorText": "Polling interval 2 must be between ${data.pollInterval1 + data.apiTimeout} and 86400 seconds.",
             "validatorNoSaveOnError": true,
+            "xs": 12,
+            "sm": 12,
+            "md": 6,
+            "lg": 6,
+            "xl": 6
+        },
+        "externalValueMaxAge": {
+            "newLine": true,
+            "type": "number",
+            "label": "Maximum age of external values",
+            "help": "External values without an update for longer than this are no longer used. 0 = no limit. Many meters only report changes, so set a limit only if yours updates its values regularly.",
+            "min": 0,
+            "max": 10080,
+            "step": 1,
+            "unit": "Minutes",
+            "default": 0,
+            "validator": "data.externalValueMaxAge === undefined || (Number.isInteger(data.externalValueMaxAge) && data.externalValueMaxAge >= 0 && data.externalValueMaxAge <= 10080)",
+            "validatorErrorText": "The maximum age must be an integer between 0 and 10080 minutes.",
+            "validatorNoSaveOnError": true,
+            "hidden": "!Array.isArray(data.devices) || !data.devices.some(device => device && device.externalPower)",
             "xs": 12,
             "sm": 12,
             "md": 6,

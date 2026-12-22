@@ -8,10 +8,15 @@ declare global {
 				userDefinedName?: string;
 				host: string;
 				pollWhenOff: boolean;
+				externalPower?: boolean;
+				powerStateId?: string;
+				energyStateId?: string;
+				energyUnit?: "" | "Wh" | "kWh" | "MWh";
 			}[];
 			apiTimeout: number;
 			pollInterval1: number;
 			pollInterval2: number;
+			externalValueMaxAge?: number;
 		}
 	}
 }

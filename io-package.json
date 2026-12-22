@@ -213,7 +213,8 @@
     "devices": [],
     "apiTimeout": 5,
     "pollInterval1": 30,
-    "pollInterval2": 86400
+    "pollInterval2": 86400,
+    "externalValueMaxAge": 0
   },
   "objects": [],
   "instanceObjects": [
