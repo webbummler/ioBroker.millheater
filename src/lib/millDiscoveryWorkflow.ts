@@ -11,10 +11,12 @@ import { StringDecoder } from "node:string_decoder";
 import { normalizeMacAddress } from "./millHeaterDevice";
 import { assignDiscoveredDeviceNames } from "./millDeviceNaming";
 import { isValidDeviceHost, normalizeHost } from "./utils";
-import { MAX_MILL_DEVICES, type DiscoveredMillDevice, type MillDiscoveryTimers } from "./millDiscoveryTypes";
-
-/** Maximum number of local Mill API identity checks performed concurrently. */
-export const MAX_DISCOVERY_VERIFICATIONS = 12;
+import {
+	MAX_DISCOVERY_VERIFICATIONS,
+	MAX_MILL_DEVICES,
+	type DiscoveredMillDevice,
+	type MillDiscoveryTimers,
+} from "./millDiscoveryTypes";
 
 /** Possible reasons for rejecting an Admin mDNS discovery request. */
 export type MillDiscoveryRequestRejection =

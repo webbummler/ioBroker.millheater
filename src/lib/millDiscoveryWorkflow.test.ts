@@ -13,7 +13,18 @@ import {
 	verifyMillApiDevice,
 	type VerifiedMillDevice,
 } from "./millDiscoveryWorkflow";
-import { MAX_MILL_DEVICES, type DiscoveredMillDevice, type MillDiscoveryTimers } from "./millDiscoveryTypes";
+import {
+	MAX_DISCOVERY_VERIFICATIONS,
+	MAX_MILL_DEVICES,
+	MILL_DISCOVERY_ADMIN_TIMEOUT_MS,
+	MILL_DISCOVERY_MAX_DURATION_MS,
+	MILL_DISCOVERY_RESPONSE_RESERVE_MS,
+	MILL_DISCOVERY_VERIFICATION_BATCH_COUNT,
+	MILL_DISCOVERY_VERIFICATION_TIMEOUT_MS,
+	MILL_MDNS_DISCOVERY_TIMEOUT_MS,
+	type DiscoveredMillDevice,
+	type MillDiscoveryTimers,
+} from "./millDiscoveryTypes";
 
 const ioPackageConfig = JSON.parse(fs.readFileSync(path.join(__dirname, "../../io-package.json"), "utf8")) as {
 	instanceObjects: Array<{
@@ -74,7 +85,7 @@ describe("Admin discovery configuration", () => {
 		assert.equal(adminConfig.items.discoverDevices.type, "sendTo");
 		assert.equal(adminConfig.items.discoverDevices.command, "discoverMillDevices");
 		assert.equal(adminConfig.items.discoverDevices.useNative, true);
-		assert.equal(adminConfig.items.discoverDevices.timeout, 35_000);
+		assert.equal(adminConfig.items.discoverDevices.timeout, MILL_DISCOVERY_ADMIN_TIMEOUT_MS);
 		assert.equal(adminConfig.items.discoverDevices.disabled, "!_alive");
 		assert.ok(adminConfig.items.discoverDevices.jsonData.includes("_newlyDiscoveredHosts"));
 
@@ -118,6 +129,20 @@ describe("Admin discovery configuration", () => {
 			assert.ok(discoveryName[language].trim(), `Missing discovery state name for ${language}`);
 			assert.ok(discoveryDescription[language].trim(), `Missing discovery state description for ${language}`);
 		}
+	});
+});
+
+describe("Mill discovery timeout budget", () => {
+	it("covers the full candidate limit and keeps the Admin timeout in sync", () => {
+		const expectedBatches = Math.ceil(MAX_MILL_DEVICES / MAX_DISCOVERY_VERIFICATIONS);
+		const expectedProcessingTime =
+			MILL_MDNS_DISCOVERY_TIMEOUT_MS + expectedBatches * MILL_DISCOVERY_VERIFICATION_TIMEOUT_MS;
+
+		assert.equal(MILL_DISCOVERY_VERIFICATION_BATCH_COUNT, expectedBatches);
+		assert.equal(MILL_DISCOVERY_MAX_DURATION_MS, expectedProcessingTime);
+		assert.equal(MILL_DISCOVERY_RESPONSE_RESERVE_MS, 10_000);
+		assert.equal(MILL_DISCOVERY_ADMIN_TIMEOUT_MS, expectedProcessingTime + MILL_DISCOVERY_RESPONSE_RESERVE_MS);
+		assert.equal(adminConfig.items.discoverDevices.timeout, MILL_DISCOVERY_ADMIN_TIMEOUT_MS);
 	});
 });
 

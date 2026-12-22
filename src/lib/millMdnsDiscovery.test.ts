@@ -1,13 +1,13 @@
 import * as assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { MAX_MILL_DEVICES, type DiscoveredMillDevice, type MillDiscoveryTimers } from "./millDiscoveryTypes";
-import * as nodeTimers from "node:timers";
 import {
-	isLocalMillAddress,
+	MAX_MILL_DEVICES,
 	MILL_MDNS_DISCOVERY_TIMEOUT_MS,
-	MillMdnsDiscovery,
-	parseMillMdnsService,
-} from "./millMdnsDiscovery";
+	type DiscoveredMillDevice,
+	type MillDiscoveryTimers,
+} from "./millDiscoveryTypes";
+import * as nodeTimers from "node:timers";
+import { isLocalMillAddress, MillMdnsDiscovery, parseMillMdnsService } from "./millMdnsDiscovery";
 
 const EXPECTED_MAC = "aabbccddeeff";
 const testTimers: MillDiscoveryTimers<NodeJS.Timeout> = {
