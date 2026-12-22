@@ -85,7 +85,7 @@ describe("Admin discovery configuration", () => {
 		assert.equal(adminConfig.items.discoverDevices.type, "sendTo");
 		assert.equal(adminConfig.items.discoverDevices.command, "discoverMillDevices");
 		assert.equal(adminConfig.items.discoverDevices.useNative, true);
-		assert.equal(adminConfig.items.discoverDevices.timeout, 35_000);
+		assert.equal(adminConfig.items.discoverDevices.timeout, MILL_DISCOVERY_ADMIN_TIMEOUT_MS);
 		assert.equal(adminConfig.items.discoverDevices.disabled, "!_alive");
 		assert.ok(adminConfig.items.discoverDevices.jsonData.includes("_newlyDiscoveredHosts"));
 
