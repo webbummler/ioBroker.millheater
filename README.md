@@ -467,10 +467,11 @@ The availability of individual functions depends on the heater type and firmware
 ## Changelog
 
 ### **WORK IN PROGRESS**
-- (@webbummler) Add a search in Admin to find Mill devices on the local network. The search is started manually; there is no background scan.
-- (@webbummler) Prevent devices that are already configured from being added again. When newly found devices have the same name, the MAC address is added so they can be distinguished. Existing entries keep their names.
-- (@webbummler) Show in Admin when the device search is running.
-- (@webbummler) Update existing device information when the adapter starts, so status indicators are displayed correctly. Existing device values and settings are kept.
+- (@webbummler) Add a manual search in Admin to find Mill devices on the local network. Newly found devices are marked as **New** until the configuration is saved. The adapter does not search automatically.
+- (@webbummler) Skip devices that are already configured. If a newly found device has a name that is already in use, its MAC address is added to distinguish it. Existing device names remain unchanged.
+- (@webbummler) Show a status message in Admin while the device search is running.
+- (@webbummler) Correct the roles of existing data points to follow ioBroker standards and ensure that online/offline indicators are displayed correctly. Existing device values and settings are preserved.
+- (@webbummler) Update project dependencies.
 
 ### 0.7.0
 - (@webbummler) Add the official ioBroker `info.unreachable` state for each device and use it in the Device Manager and VIS widgets; retain `info.connection` for backward compatibility.
