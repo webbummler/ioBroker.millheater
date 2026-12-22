@@ -30,6 +30,7 @@ The adapter currently supports Millheat heater generation 3.
 - Connection status for each device
 - Device cards in the admin's device manager for daily operation
 - Device-specific power control for oil and panel heaters
+- Live power and energy consumption (kWh) of each device, optionally measured by an external data point such as a smart plug
 - Local communication with Mill devices; no cloud connection required
 - Manual search for Mill devices on the local network
 - Manage multiple Mill devices in one adapter instance
@@ -72,9 +73,14 @@ mDNS discovery normally works only within the same local network. It may not rea
 | Name | Optional name used to identify the device in ioBroker | — |
 | IP address or hostname | Network address used to communicate with the Mill device; an optional TCP port can be specified | — |
 | Poll when device is switched off | Continue polling while the device is switched off | Enabled |
+| External power measurement | Use an external data point instead of the power reported by the device | Disabled |
+| Power data point | External data point with the measured power | — |
+| Energy data point (optional) | External data point with an energy counter | — |
+| Energy unit | Unit of the energy counter; filled in from the data point if it has one | — |
 | HTTP timeout | Maximum time to wait for a local API response, in seconds | 5 |
 | Polling interval 1 | Fast polling interval for frequently changing values, in seconds | 30 |
 | Polling interval 2 | Slow polling interval for settings and less frequently changing values, in seconds | 86400 |
+| Maximum age of external values | External values without an update for longer than this are no longer used, in minutes; `0` = no limit. Shown when a device uses an external power measurement | 0 |
 
 The timeout and polling intervals must be whole numbers. The adapter checks the values in the Admin interface and again when it starts:
 
@@ -90,6 +96,19 @@ The `pollWhenOff` option determines whether the adapter continues to query a hea
 - **Disabled:** Once the adapter detects that the heater is off (`operation_mode = Off`), polling stops for that device. An external switch-on is not detected while polling is stopped. To resume communication, switch the heater on through ioBroker or restart the adapter.
 
 When external control or detection of an externally switched-on heater is required, leave this option enabled.
+
+### Power and energy
+
+The states under `consumption` show the current power of each device and count its energy in kWh. The power source is selected per device:
+
+- **Mill device (default):** The adapter uses the power reported by the heater and calculates the energy from it. The Mill API has no energy counter. Some devices report their rated power instead of a measured value; the calculated energy is then only an estimate. A separate meter is the better source for such devices.
+- **External power measurement:** Any ioBroker data point with a power in W or kW can be used, for example that of a smart plug with power measurement (Shelly, Zigbee and others). If the meter also has an energy counter (Wh, kWh or MWh), select it as well: it is more accurate than a calculation and also covers the time in which the adapter was not running. The adapter only reads these data points and never switches the external device.
+
+`control-status.current_power` always remains the value reported by the Mill device.
+
+If the selected source provides no valid value, `consumption.power` becomes empty (`null`) and `consumption.power_status` shows the reason. The adapter then writes neither 0 nor the value of the other source. An external value is not used if its data point does not exist, its adapter or device is offline, the state is marked with an error quality, or the value or unit makes no sense. A value that simply does not change remains valid, because many meters report changes only. If your meter updates its values regularly, you can additionally set a maximum age.
+
+The energy never decreases and is kept across restarts. Time without a valid power value is not counted, so a calculated energy can be lower than the real consumption after an interruption. An external counter is counted from its first reading; if it is reset or replaced, counting continues from the new reading. If polling stops because a heater is off (see above), its power is unknown and nothing is counted until polling resumes; an external data point is not affected. After an adapter start, the external measurement begins once the Mill device has answered for the first time, because the adapter identifies it by its MAC address.
 
 ## Supported heater types
 
@@ -173,6 +192,14 @@ millheater.0
 │   ├── connection
 │   └── discoveryRunning
 └── <device MAC address>
+    ├── consumption
+    │   ├── energy
+    │   ├── energy_source
+    │   ├── energy_status
+    │   ├── external_counter_reading
+    │   ├── power
+    │   ├── power_source
+    │   └── power_status
     ├── control-status
     │   ├── ambient_temperature
     │   ├── connected_to_cloud
@@ -255,6 +282,20 @@ The instance-level state `millheater.0.info.connection` is `true` when at least 
 | `raw_ambient_temperature` | Room temperature without the calibration offset | °C | ✓ | |
 | `set_temperature` | Current target temperature | °C | ✓ | ✓ |
 | `switched_on` | Whether the heater is switched on | | ✓ | |
+
+### Power and energy – `consumption`
+
+All states are read-only. See [Power and energy](#power-and-energy) for details.
+
+| State | Description | Unit |
+| --- | --- | --- |
+| `power` | Current power from the selected source; empty while there is no valid value | W |
+| `power_source` | `mill` = reported by the Mill device, `external` = measured by an external data point | |
+| `power_status` | `ok`, `waiting` (no value yet), `inactive` (adapter stopped or polling suspended), `not_configured`, `missing`, `unavailable`, `outdated` or `invalid` | |
+| `energy` | Consumed energy since the adapter started counting | kWh |
+| `energy_source` | `mill_calculated` = calculated from the power reported by the Mill device, `external_calculated` = calculated from the externally measured power, `external_counter` = measured by an external energy counter | |
+| `energy_status` | Same values as `power_status`; nothing is counted unless it is `ok` | |
+| `external_counter_reading` | Last reading of the external energy counter | kWh |
 
 ### Device information – `info`
 
@@ -400,7 +441,7 @@ Every configured device has a card in the device manager of the admin (tab *Devi
 - **Status line:** reachability (`info.unreachable`; `true` means offline), fault report (`status.operation_key`, shown as a warning when not empty), an on/off toggle, a heating indicator and the open-window state.
 - **On/off:** a click asks for confirmation and writes `control-status.operation_mode`. Switching off sets `Off`; switching on restores the last thermostat mode (`Control individually`, `Weekly program` or `Independent device`), default `Control individually`. The adapter keeps this mode in `native.lastThermostatMode` of the device object, so it survives a restart; the object is only written when the mode changes.
 - **Heating:** The indicator uses the value appropriate for each heater type: oil heaters use `control-status.current_power`, panel and storage heaters use `control-status.control_signal`. Wi-Fi sockets and convection heaters use `control_signal` when available and fall back to `current_power` otherwise.
-- **Values and controls:** room temperature, operation mode (select), target temperature, heating power. The target temperature slider writes `control-status.set_temperature` and is shown in `Control individually` only, because only there the target shown is the temperature the slider sets. In `Off` the device reports 0 °C as set temperature; the card hides the target then.
+- **Values and controls:** room temperature, operation mode (select), target temperature, heating power and consumed energy. With an external power source the card shows its power and tells when the measurement is not available. The target temperature slider writes `control-status.set_temperature` and is shown in `Control individually` only, because only there the target shown is the temperature the slider sets. In `Off` the device reports 0 °C as set temperature; the card hides the target then.
 
 All controls write the same states as a user or a script (ack = false), so the adapter's validation applies unchanged.
 
@@ -415,6 +456,7 @@ itself. Ready-made views for tablet and phone are in [`vis-templates/`](vis-temp
   (default `Control individually`), never permanent heating.
 - **Target − / +** writes `control-status.set_temperature` and is enabled in `Control individually` only.
 - **Heating:** The heating indicator uses the value appropriate for each heater type, as described in the Device Manager section.
+- **Power:** The widgets and the chart use `control-status.current_power`, or `consumption.power` if an external power source is selected for the device.
 - **Today's operation:** The widget reads the weekly schedule from `settings.weekly_program.timers`. If the weekly program is unavailable, it falls back to the device's operating mode for the current day.
 
 vis 2 is not supported yet.
@@ -465,6 +507,12 @@ The adapter communicates directly with Mill devices through their local HTTP API
 The availability of individual functions depends on the heater type and firmware.
 
 ## Changelog
+
+### **WORK IN PROGRESS**
+- (@SmarthomeElektroniker) Add live power and energy consumption (kWh) for each device.
+- (@SmarthomeElektroniker) The power can optionally come from any external data point, for example a smart plug with power measurement (such as a Shelly), with or without its energy counter. The default remains the value of the Mill device; existing data points are unchanged.
+- (@SmarthomeElektroniker) Show the consumed energy on the Device Manager cards. Cards and vis widgets use the external power if one is selected.
+
 ### 0.8.0
 - (@webbummler) Add a manual search in Admin to find Mill devices on the local network. Newly found devices are marked as **New** until the configuration is saved. The adapter does not search automatically.
 - (@webbummler) Skip devices that are already configured. If a newly found device has a name that is already in use, its MAC address is added to distinguish it. Existing device names remain unchanged.
