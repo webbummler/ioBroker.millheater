@@ -33,7 +33,6 @@ The adapter currently supports Millheat heater generation 3.
 - Local communication with Mill devices; no cloud connection required
 - Manual search for Mill devices on the local network
 - Manage multiple Mill devices in one adapter instance
-- Manual mDNS discovery of Mill devices on the local network
 - Open-window detection settings
 - Optional polling while a heater is switched off
 - PID controller settings for panel heaters
