@@ -7,11 +7,7 @@ import {
 	type MillDiscoveryTimers,
 } from "./millDiscoveryTypes";
 import * as nodeTimers from "node:timers";
-import {
-	isLocalMillAddress,
-	MillMdnsDiscovery,
-	parseMillMdnsService,
-} from "./millMdnsDiscovery";
+import { isLocalMillAddress, MillMdnsDiscovery, parseMillMdnsService } from "./millMdnsDiscovery";
 
 const EXPECTED_MAC = "aabbccddeeff";
 const testTimers: MillDiscoveryTimers<NodeJS.Timeout> = {

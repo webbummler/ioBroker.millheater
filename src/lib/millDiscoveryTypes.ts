@@ -14,18 +14,14 @@ export const MILL_MDNS_DISCOVERY_TIMEOUT_MS = 8_000;
 export const MILL_DISCOVERY_RESPONSE_RESERVE_MS = 10_000;
 
 /** Maximum number of verification rounds needed for the full candidate limit. */
-export const MILL_DISCOVERY_VERIFICATION_BATCH_COUNT = Math.ceil(
-	MAX_MILL_DEVICES / MAX_DISCOVERY_VERIFICATIONS,
-);
+export const MILL_DISCOVERY_VERIFICATION_BATCH_COUNT = Math.ceil(MAX_MILL_DEVICES / MAX_DISCOVERY_VERIFICATIONS);
 
 /** Worst-case discovery processing time before the Admin response reserve. */
 export const MILL_DISCOVERY_MAX_DURATION_MS =
-	MILL_MDNS_DISCOVERY_TIMEOUT_MS +
-	MILL_DISCOVERY_VERIFICATION_BATCH_COUNT * MILL_DISCOVERY_VERIFICATION_TIMEOUT_MS;
+	MILL_MDNS_DISCOVERY_TIMEOUT_MS + MILL_DISCOVERY_VERIFICATION_BATCH_COUNT * MILL_DISCOVERY_VERIFICATION_TIMEOUT_MS;
 
 /** Timeout configured for the Admin sendTo request, including the response reserve. */
-export const MILL_DISCOVERY_ADMIN_TIMEOUT_MS =
-	MILL_DISCOVERY_MAX_DURATION_MS + MILL_DISCOVERY_RESPONSE_RESERVE_MS;
+export const MILL_DISCOVERY_ADMIN_TIMEOUT_MS = MILL_DISCOVERY_MAX_DURATION_MS + MILL_DISCOVERY_RESPONSE_RESERVE_MS;
 
 /** Timer functions supplied by the owning adapter or by a test. */
 export interface MillDiscoveryTimers<TTimer> {

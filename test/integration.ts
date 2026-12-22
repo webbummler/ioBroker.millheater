@@ -1236,9 +1236,7 @@ tests.integration(path.join(__dirname, ".."), {
 				);
 			});
 
-			it("rejects concurrent searches and waits for an active search to cancel on shutdown", async function (
-				this: Mocha.Context,
-			) {
+			it("rejects concurrent searches and waits for an active search to cancel on shutdown", async function (this: Mocha.Context) {
 				this.timeout(20000);
 				const harness = getTestHarness(getHarness);
 				const acceptedResponse = new Promise<unknown>(resolve => {
