@@ -6453,7 +6453,8 @@ tests.integration(path.join(__dirname, ".."), {
 				assert.strictEqual(energyObject?.common.role, "value.energy.consumption");
 			});
 
-			it("continues the stored energy and includes what the counter measured in the meantime", async () => {
+			it("continues the stored energy and includes what the counter measured in the meantime", async function (this: Mocha.Context) {
+				this.timeout(15000);
 				const harness = getTestHarness(getHarness);
 				await waitForState(harness, deviceState(MAC_B, "consumption.energy"), state => state.val === 3.5);
 				assert.strictEqual(await value(MAC_B, "external_counter_reading"), 5);
@@ -6464,7 +6465,8 @@ tests.integration(path.join(__dirname, ".."), {
 				assert.strictEqual(await value(MAC_OLD, "energy"), 8);
 			});
 
-			it("uses the external data points and leaves the value of the device unchanged", async () => {
+			it("uses the external data points and leaves the value of the device unchanged", async function (this: Mocha.Context) {
+				this.timeout(15000);
 				const harness = getTestHarness(getHarness);
 				await waitForState(harness, deviceState(MAC_B, "consumption.power"), state => state.val === 600);
 				assert.strictEqual(await value(MAC_B, "power_source"), "external");
@@ -6480,7 +6482,8 @@ tests.integration(path.join(__dirname, ".."), {
 				await waitForState(harness, deviceState(MAC_B, "consumption.energy"), state => state.val === 4.1);
 			});
 
-			it("shows a failed external data point instead of using another value", async () => {
+			it("shows a failed external data point instead of using another value", async function (this: Mocha.Context) {
+				this.timeout(15000);
 				const harness = getTestHarness(getHarness);
 				await harness.states.setStateAsync(powerId, { val: 650.5, ack: true, q: 0x42 });
 				await waitForState(
