@@ -6416,13 +6416,13 @@ tests.integration(path.join(__dirname, ".."), {
 				await harness.objects.setObjectAsync(stateId, {
 					type: "state",
 					common: {
-					name: "Total consumed energy",
-					type: "number",
-					role: "value.energy.consumption",
-					unit: "kWh",
-					read: true,
-					write: false,
-				},
+						name: "Total consumed energy",
+						type: "number",
+						role: "value.energy.consumption",
+						unit: "kWh",
+						read: true,
+						write: false,
+					},
 					native: {
 						externalCounterId: counterId,
 						externalCounterValue: counterValue,
