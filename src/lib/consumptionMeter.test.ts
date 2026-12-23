@@ -338,7 +338,7 @@ describe("ConsumptionMeter with an external power source", () => {
 		await meter.stop();
 	});
 
-	it("refreshes the age limit when an unchanged value is written again", async () => {
+	it("rechecks the timestamp when an unchanged value is written without a state event", async () => {
 		const adapter = new FakeAdapter();
 		adapter.addSource(POWER_ID, "W", 600);
 		const meter = await startMeter(adapter, EXTERNAL);
@@ -347,7 +347,8 @@ describe("ConsumptionMeter with an external power source", () => {
 
 		const previous = adapter.states.get(POWER_ID);
 		assert.ok(previous);
-		await changeExternal(adapter, meter, POWER_ID, 600);
+		// Simulate a source writing the same value without delivering a state-change event.
+		adapter.set(POWER_ID, 600);
 		const refreshed = adapter.states.get(POWER_ID);
 		assert.ok(refreshed);
 		assert.equal(refreshed.lc, previous.lc);

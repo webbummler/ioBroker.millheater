@@ -404,8 +404,8 @@ export class ConsumptionMeter {
 		}
 		this.powerMaxAgeHours = value;
 		await this.write(CONSUMPTION_STATES.powerMaxAge, value);
-		if (this.isExternalPowerStale(this.now())) {
-			await this.expireExternalPower();
+		if (this.externalPower) {
+			await this.updateExternalPower();
 		} else {
 			this.scheduleIntegration();
 		}
@@ -550,8 +550,30 @@ export class ConsumptionMeter {
 	private async updateExternalPower(): Promise<void> {
 		const id = this.config.powerStateId;
 		const reading = await readDataPoint(this.adapter, id);
-		if (this.isExternalPowerStale(this.now())) {
-			await this.expireExternalPower();
+		const now = this.now();
+		const previousPower = this.externalPower;
+		const previousExpiry = this.externalPowerExpiresAt(previousPower);
+		if (previousPower && previousExpiry !== undefined && now >= previousExpiry) {
+			const updatedAt = "problem" in reading ? undefined : reading.updatedAt;
+			const wasRefreshed = updatedAt !== undefined && previousPower.updatedAt !== undefined && updatedAt > previousPower.updatedAt;
+			if (!wasRefreshed) {
+				this.addExternalPowerToEnergy(previousExpiry);
+				this.integrator.interrupt();
+				this.externalPower = undefined;
+				this.clearIntegrationTimer();
+				if (!("problem" in reading)) {
+					await this.markExternalPowerUnavailable(
+						`the last update is older than ${this.powerMaxAgeHours} hours`,
+					);
+					return;
+				}
+			} else if (updatedAt >= previousExpiry) {
+				// The source recovered after the previous value expired. Do not count the gap.
+				this.addExternalPowerToEnergy(previousExpiry);
+				this.integrator.interrupt();
+				this.externalPower = undefined;
+				this.clearIntegrationTimer();
+			}
 		}
 		if ("problem" in reading) {
 			this.addExternalPowerToEnergy(this.now());
@@ -591,7 +613,6 @@ export class ConsumptionMeter {
 			return;
 		}
 
-		const now = this.now();
 		const ageProblem = this.externalPowerAgeProblem(power, reading.updatedAt, now);
 		if (ageProblem) {
 			await this.markExternalPowerUnavailable(ageProblem);
@@ -814,21 +835,6 @@ export class ConsumptionMeter {
 		return undefined;
 	}
 
-	/** Marks the external power value unavailable after its configured age limit. */
-	private async expireExternalPower(): Promise<void> {
-		const power = this.externalPower;
-		const expiresAt = this.externalPowerExpiresAt(power);
-		if (!power || expiresAt === undefined || this.now() < expiresAt) {
-			this.scheduleIntegration();
-			return;
-		}
-		this.addExternalPowerToEnergy(expiresAt);
-		this.integrator.interrupt();
-		this.externalPower = undefined;
-		this.clearIntegrationTimer();
-		await this.markExternalPowerUnavailable(`the last update is older than ${this.powerMaxAgeHours} hours`);
-	}
-
 	/** Marks power and energy unavailable and stops integrating the old external value. */
 	private async markExternalPowerUnavailable(reason: string): Promise<void> {
 		this.addExternalPowerToEnergy(this.now());
@@ -866,7 +872,8 @@ export class ConsumptionMeter {
 			void this.enqueue(async () => {
 				const now = this.now();
 				if (this.isExternalPowerStale(now)) {
-					await this.expireExternalPower();
+					// Re-read ts at the deadline so an unchanged-but-refreshed value stays valid.
+					await this.updateExternalPower();
 					return;
 				}
 				this.addExternalPowerToEnergy(now);
