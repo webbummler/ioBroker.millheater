@@ -126,7 +126,6 @@ class FakeAdapter {
 		this.subscriptions.push(id);
 		return Promise.resolve();
 	}
-
 }
 
 /** Waits until queued asynchronous updates have finished. */
