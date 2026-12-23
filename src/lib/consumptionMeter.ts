@@ -322,6 +322,14 @@ export class ConsumptionMeter {
 			const now = this.now();
 			this.externalPower = { ...this.externalPower, changedAt: now };
 			this.integrator.addHeldValue(this.externalPower.value, now, now);
+		} else if (this.config.powerSource === "mill" && this.config.energySource === "power") {
+			const currentPower = await this.adapter.getStateAsync(this.stateId(CONSUMPTION_STATES.power));
+			if (currentPower?.ack === true && currentPower.q === 0 && typeof currentPower.val === "number") {
+				const power = checkPower(currentPower.val);
+				if (power !== undefined) {
+					this.integrator.addPolledValue(power, this.now());
+				}
+			}
 		}
 		if (this.usesExternalCounter) {
 			const reading = await readDataPoint(this.adapter, this.config.energyStateId);

@@ -424,6 +424,24 @@ describe("ConsumptionMeter with an external energy counter", () => {
 		await meter.stop();
 	});
 
+	it("does not calculate energy when power is disabled and energy is selected from power", async () => {
+		const adapter = new FakeAdapter();
+		const disabledPower: ConsumptionConfig = { ...MILL, powerSource: "none" };
+		const meter = await startMeter(adapter, disabledPower);
+
+		assert.equal(adapter.own("power_status")?.val, "inactive");
+		assert.equal(adapter.own("energy_status")?.val, "inactive");
+		meter.onMillPower({ power: 600 });
+		await settle();
+		adapter.time += MINUTE;
+		meter.onMillPower({ power: 600 });
+		await settle();
+
+		assert.equal(adapter.own("energy")?.val, 0);
+		assert.equal(adapter.own("energy_status")?.val, "inactive");
+		await meter.stop();
+	});
+
 	it("can count only an external energy counter with power disabled", async () => {
 		const adapter = new FakeAdapter();
 		adapter.addSource(ENERGY_ID, "kWh", 100);
@@ -559,6 +577,25 @@ describe("ConsumptionMeter configuration and reset", () => {
 		await changeSetting(adapter, meter, "power_source", "mill");
 		assert.equal(adapter.own("power_source")?.val, "mill");
 		assert.ok(Math.abs(Number(adapter.own("energy")?.val) - before - 0.005) < 1e-9);
+		await meter.stop();
+	});
+
+	it("starts Mill-power integration from the reset time", async () => {
+		const adapter = new FakeAdapter();
+		const meter = await startMeter(adapter, MILL);
+		meter.onMillPower({ power: 600 });
+		await settle();
+		adapter.time += MINUTE;
+		meter.onMillPower({ power: 600 });
+		await settle();
+		assert.equal(adapter.own("energy")?.val, 0.01);
+
+		await meter.resetEnergyCounter();
+		assert.equal(adapter.own("energy")?.val, 0);
+		adapter.time += 30_000;
+		meter.onMillPower({ power: 600 });
+		await settle();
+		assert.ok(Math.abs(Number(adapter.own("energy")?.val) - 0.005) < 1e-9);
 		await meter.stop();
 	});
 
