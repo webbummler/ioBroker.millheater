@@ -338,7 +338,8 @@ class Millheater extends utils.Adapter {
 
 	/**
 	 * Marks the last power value of a device tree that is not being read as unavailable without erasing it.
- * The cumulative energy total is intentionally retained.
+	 *
+	 * The cumulative energy total is intentionally retained.
 	 *
 	 * @param deviceId - MAC-based device ID.
 	 */
@@ -348,8 +349,9 @@ class Millheater extends utils.Adapter {
 			return;
 		}
 		const current = await this.getStateAsync(`${deviceId}.${CONSUMPTION_STATES.power}`);
+		const lastValue = typeof current?.val === "number" && Number.isFinite(current.val) ? current.val : null;
 		await this.setState(`${deviceId}.${CONSUMPTION_STATES.power}`, {
-			val: current?.val ?? null,
+			val: lastValue,
 			ack: true,
 			q: QUALITY_BAD,
 		});

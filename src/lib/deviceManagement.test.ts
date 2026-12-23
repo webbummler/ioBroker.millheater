@@ -190,20 +190,20 @@ describe("device manager", () => {
 
 			const defaultItems = itemsFor();
 			assert.deepEqual(defaultItems.power.dependsOnStates, {
-				v: base + ".consumption.power",
-				p: base + ".consumption.power_source",
+				v: `${base}.consumption.power`,
+				p: `${base}.consumption.power_source`,
 			});
 			assert.ok(String(defaultItems.power.hidden).includes("_states.p?.val === 'none'"));
 			assert.deepEqual(defaultItems.powerProblem.dependsOnStates, {
-				s: base + ".consumption.power_status",
-				p: base + ".consumption.power_source",
+				s: `${base}.consumption.power_status`,
+				p: `${base}.consumption.power_source`,
 			});
 			assert.equal(defaultItems.energy, undefined);
 
 			const configuredItems = itemsFor(true);
-			assert.deepEqual(configuredItems.energy.dependsOnStates, { v: base + ".consumption.energy" });
+			assert.deepEqual(configuredItems.energy.dependsOnStates, { v: `${base}.consumption.energy` });
 			assert.deepEqual(configuredItems.energyProblem.dependsOnStates, {
-				s: base + ".consumption.energy_status",
+				s: `${base}.consumption.energy_status`,
 			});
 		});
 

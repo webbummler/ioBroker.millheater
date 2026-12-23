@@ -68,6 +68,7 @@ export class ConsumptionMeter {
 	private stopping = false;
 	private integrationTimer: ioBroker.Timeout | undefined;
 	private externalPower: { value: number; changedAt: number } | undefined;
+	private readonly subscribedStates = new Set<string>();
 
 	/**
 	 * @param adapter - Adapter instance.
@@ -106,7 +107,10 @@ export class ConsumptionMeter {
 			this.updateFailed = false;
 
 			const stored = await this.adapter.getStateAsync(this.stateId(CONSUMPTION_STATES.energy));
-			this.energy = typeof stored?.val === "number" && Number.isFinite(stored.val) && stored.val >= 0 ? stored.val : 0;
+			this.energy =
+				typeof stored?.val === "number" && Number.isFinite(stored.val) && stored.val >= 0
+					? stored.val
+					: 0;
 			await this.readConfiguration();
 			this.integrator = this.createIntegrator();
 			this.integrator.interrupt();
@@ -337,7 +341,12 @@ export class ConsumptionMeter {
 				await this.persistBaseline();
 				await this.writeEnergy(this.energy, QUALITY_BAD);
 				await this.setEnergyStatus("invalid");
-				this.logSourceChange("energy", this.config.energyStateId, "invalid", "the counter value or unit is invalid");
+				this.logSourceChange(
+					"energy",
+					this.config.energyStateId,
+					"invalid",
+					"the counter value or unit is invalid",
+				);
 				return;
 			}
 			this.baseline = { value, ts: this.now() };
@@ -374,7 +383,9 @@ export class ConsumptionMeter {
 		switch (key) {
 			case "powerSource":
 				if (value !== "mill" && value !== "external" && value !== "none") {
-					this.adapter.log.warn(`Invalid power source for ${this.options.name}: ${sanitizeLogMessage(String(value))}.`);
+					this.adapter.log.warn(
+						`Invalid power source for ${this.options.name}: ${sanitizeLogMessage(String(value))}.`,
+					);
 					await this.write(CONSUMPTION_STATES.powerSource, previous.powerSource);
 					return;
 				}
@@ -384,19 +395,26 @@ export class ConsumptionMeter {
 			case "powerStateId":
 			case "energyStateId":
 				if (typeof value !== "string") {
-					this.adapter.log.warn(`Invalid external data point ID for ${this.options.name}.`);
-					await this.write(key === "powerStateId" ? CONSUMPTION_STATES.powerSourceId : CONSUMPTION_STATES.energySourceId,
-						key === "powerStateId" ? previous.powerStateId : previous.energyStateId);
+					this.adapter.log.warn(
+						`Invalid external data point ID for ${this.options.name}.`,
+					);
+					await this.write(
+						key === "powerStateId" ? CONSUMPTION_STATES.powerSourceId : CONSUMPTION_STATES.energySourceId,
+						key === "powerStateId" ? previous.powerStateId : previous.energyStateId,
+					);
 					return;
 				}
 				accepted = value.trim();
-				next = key === "powerStateId"
-					? { ...next, powerStateId: accepted }
-					: { ...next, energyStateId: accepted };
+				next =
+					key === "powerStateId"
+						? { ...next, powerStateId: accepted }
+						: { ...next, energyStateId: accepted };
 				break;
 			case "energySource":
 				if (value !== "power" && value !== "external" && value !== "none") {
-					this.adapter.log.warn(`Invalid energy source for ${this.options.name}: ${sanitizeLogMessage(String(value))}.`);
+					this.adapter.log.warn(
+						`Invalid energy source for ${this.options.name}: ${sanitizeLogMessage(String(value))}.`,
+					);
 					await this.write(CONSUMPTION_STATES.energySource, previous.energySource);
 					return;
 				}
@@ -418,9 +436,9 @@ export class ConsumptionMeter {
 					? CONSUMPTION_STATES.powerSource
 					: key === "powerStateId"
 						? CONSUMPTION_STATES.powerSourceId
-					: key === "energySource"
-						? CONSUMPTION_STATES.energySource
-						: CONSUMPTION_STATES.energySourceId;
+						: key === "energySource"
+							? CONSUMPTION_STATES.energySource
+							: CONSUMPTION_STATES.energySourceId;
 			await this.write(unchangedSourceId, accepted);
 			return;
 		}
@@ -441,6 +459,7 @@ export class ConsumptionMeter {
 						? CONSUMPTION_STATES.energySource
 						: CONSUMPTION_STATES.energySourceId;
 		await this.write(stateId, accepted);
+		await this.subscribeSelectedSources();
 
 		if (powerChanged) {
 			this.clearIntegrationTimer();
@@ -448,7 +467,6 @@ export class ConsumptionMeter {
 			this.integrator.interrupt();
 			this.externalPower = undefined;
 			if (this.usesExternalPower) {
-				await this.subscribeSource(this.config.powerStateId);
 				await this.updateExternalPower();
 			} else {
 				if (this.config.powerSource === "none") {
@@ -472,7 +490,6 @@ export class ConsumptionMeter {
 			this.baseline = undefined;
 			await this.persistBaseline();
 			if (this.usesExternalCounter) {
-				await this.subscribeSource(this.config.energyStateId);
 				await this.updateExternalCounter();
 			} else if (this.config.energySource === "power") {
 				if (this.usesExternalPower) {
@@ -515,9 +532,10 @@ export class ConsumptionMeter {
 			this.integrator.interrupt();
 			this.externalPower = undefined;
 			this.clearIntegrationTimer();
-			const reason = watts === undefined
-				? `the unit "${reading.unit ?? ""}" is missing or is not a power unit`
-				: `${reading.value} ${reading.unit ?? ""} is not a plausible power`;
+			const reason =
+				watts === undefined
+					? `the unit "${reading.unit ?? ""}" is missing or is not a power unit`
+					: `${reading.value} ${reading.unit ?? ""} is not a plausible power`;
 			await this.writePowerUnavailable();
 			if (await this.setPowerStatus("invalid")) {
 				this.logSourceChange("power", id, "invalid", reason);
@@ -602,10 +620,7 @@ export class ConsumptionMeter {
 	/** Restores the selected external counter baseline from the energy state's native metadata. */
 	private async loadBaseline(): Promise<void> {
 		const object = await this.adapter.getObjectAsync(this.stateId(CONSUMPTION_STATES.energy));
-		const native =
-			object && typeof object.native === "object" && object.native !== null
-				? (object.native as Record<string, unknown>)
-				: {};
+		const native = object ? (object.native as Record<string, unknown>) : {};
 		if (
 			this.usesExternalCounter &&
 			native.externalCounterId === this.config.energyStateId &&
@@ -630,10 +645,7 @@ export class ConsumptionMeter {
 		}
 		const stateId = this.stateId(CONSUMPTION_STATES.energy);
 		const object = await this.adapter.getObjectAsync(stateId);
-		const native =
-			object && typeof object.native === "object" && object.native !== null
-				? (object.native as Record<string, unknown>)
-				: {};
+		const native = object ? (object.native as Record<string, unknown>) : {};
 		await this.adapter.extendObject(stateId, {
 			native: {
 				...native,
@@ -644,7 +656,12 @@ export class ConsumptionMeter {
 		});
 	}
 
-	/** Subscribes only to the currently selected external source states. */
+	/**
+	 * Subscribes to the selected external sources.
+	 *
+	 * Subscriptions remain active until adapter shutdown because the same foreign state ID may be
+	 * used by multiple heaters. A meter must not unsubscribe a source that another meter still uses.
+	 */
 	private async subscribeSelectedSources(): Promise<void> {
 		if (this.usesExternalPower) {
 			await this.subscribeSource(this.config.powerStateId);
@@ -654,20 +671,25 @@ export class ConsumptionMeter {
 		}
 	}
 
-	/** Subscribes to one valid external state ID; invalid or local IDs are not subscribed. */
+	/**
+	 * Subscribes to one selected foreign state only once per meter.
+	 *
+	 * @param id - Full foreign state ID.
+	 */
 	private async subscribeSource(id: string): Promise<void> {
-		if (!checkDataPointId(id, this.adapter.namespace)) {
-			try {
-				await this.adapter.subscribeForeignStatesAsync(id);
-			} catch (error) {
-				const reason = error instanceof Error ? error.message : String(error);
-				this.adapter.log.warn(
-					`Could not subscribe to external data point ${sanitizeLogMessage(id)}: ${sanitizeLogMessage(reason)}`,
-				);
-			}
+		if (this.subscribedStates.has(id) || checkDataPointId(id, this.adapter.namespace)) {
+			return;
+		}
+		try {
+			await this.adapter.subscribeForeignStatesAsync(id);
+			this.subscribedStates.add(id);
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : String(error);
+			this.adapter.log.warn(
+				`Could not subscribe to external data point ${sanitizeLogMessage(id)}: ${sanitizeLogMessage(reason)}`,
+			);
 		}
 	}
-
 	/**
 	 * Adds energy from the last accepted external power value without re-reading the foreign state.
 	 * This timer only integrates a known value; it does not check source availability.
@@ -738,21 +760,34 @@ export class ConsumptionMeter {
 		return changed;
 	}
 
-	/** Marks power unavailable while retaining the last numeric value. */
+	/** Marks power unavailable while retaining the last finite numeric value. */
 	private async writePowerUnavailable(): Promise<void> {
 		if (!this.deviceId) {
 			return;
 		}
 		const current = await this.adapter.getStateAsync(this.stateId(CONSUMPTION_STATES.power));
-		await this.write(CONSUMPTION_STATES.power, current?.val ?? null, QUALITY_BAD);
+		const lastValue =
+			typeof current?.val === "number" && Number.isFinite(current.val) ? current.val : null;
+		await this.write(CONSUMPTION_STATES.power, lastValue, QUALITY_BAD);
 	}
 
-	/** Writes the cumulative total rounded to the adapter's storage precision. */
+	/**
+	 * Writes the cumulative total rounded to the adapter's storage precision.
+	 *
+	 * @param value - Total energy in kWh.
+	 * @param quality - ioBroker quality value to persist.
+	 */
 	private async writeEnergy(value: number, quality: 0 | typeof QUALITY_BAD): Promise<void> {
 		await this.write(CONSUMPTION_STATES.energy, roundEnergy(value), quality);
 	}
 
-	/** Writes an acknowledged state only when its value or quality needs to change. */
+	/**
+	 * Writes an acknowledged state only when its value or quality needs to change.
+	 *
+	 * @param id - State ID relative to the device.
+	 * @param value - Acknowledged value to store.
+	 * @param quality - ioBroker quality value to persist.
+	 */
 	private async write(id: string, value: ioBroker.StateValue, quality: 0 | typeof QUALITY_BAD = 0): Promise<void> {
 		if (!this.deviceId) {
 			return;
@@ -764,7 +799,7 @@ export class ConsumptionMeter {
 		}
 		const nextState = { val: value, ack: true, q: quality };
 		if (current?.val !== value) {
-			await this.adapter.setStateChanged(stateId, nextState);
+			this.adapter.setStateChanged(stateId, nextState);
 		} else {
 			// setStateChanged compares values; a quality-only change still needs to be persisted.
 			await this.adapter.setState(stateId, nextState);
@@ -788,19 +823,20 @@ export class ConsumptionMeter {
 		);
 	}
 
-	/** Logs a selected external source only when its usable status changes.
+	/**
+	 * Logs a selected external source only when its usable status changes.
 	 *
 	 * @param kind - Power or energy source.
 	 * @param id - Selected external state ID.
 	 * @param status - Current source status.
 	 * @param reason - Explanation for an unavailable or invalid value.
 	 */
-	private async logSourceChange(
+	private logSourceChange(
 		kind: "power" | "energy",
 		id: string,
 		status: ConsumptionStatus,
 		reason: string,
-	): Promise<void> {
+	): void {
 		if (status === "ok") {
 			this.adapter.log.info(`External ${kind} data point ${id} of ${this.options.name} provides valid values.`);
 			return;

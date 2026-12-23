@@ -1,7 +1,6 @@
 import * as assert from "node:assert/strict";
 import type { ConsumptionConfig } from "./consumption";
 import { ConsumptionMeter } from "./consumptionMeter";
-import type { MillPowerReport } from "./millPowerReport";
 
 const DEVICE = "aabbccddeeff";
 const POWER_ID = "meter.0.plug.power";
@@ -100,8 +99,8 @@ class FakeAdapter {
 	public extendObject(id: string, part: Record<string, unknown>): Promise<void> {
 		const fullId = `${this.namespace}.${id}`;
 		const previous = this.objects.get(fullId) ?? { type: "state", common: {}, native: {} };
-		const oldNative = (previous.native && typeof previous.native === "object" ? previous.native : {}) as object;
-		const newNative = (part.native && typeof part.native === "object" ? part.native : {}) as object;
+		const oldNative = previous.native && typeof previous.native === "object" ? previous.native : {};
+		const newNative = part.native && typeof part.native === "object" ? part.native : {};
 		this.objects.set(fullId, {
 			...previous,
 			...part,
@@ -123,6 +122,13 @@ class FakeAdapter {
 		return Promise.resolve();
 	}
 
+	/**
+	 * Stores a value only when it differs from the currently stored value.
+	 *
+	 * @param id - Full state ID.
+	 * @param state - State value to persist.
+	 * @returns Resolved when the fake write has completed.
+	 */
 	public setStateChanged(id: string, state: unknown): Promise<void> {
 		const item = state as { val: ioBroker.StateValue };
 		const previous = this.states.get(`${this.namespace}.${id}`);
@@ -136,6 +142,7 @@ class FakeAdapter {
 		this.subscriptions.push(id);
 		return Promise.resolve();
 	}
+
 }
 
 /** Waits until queued asynchronous updates have finished. */
@@ -226,7 +233,12 @@ async function changeSetting(
 	await settle();
 }
 
-/** Checks selected consumption values. */
+/**
+ * Checks selected consumption values.
+ *
+ * @param adapter - Fake adapter containing the current states.
+ * @param expected - Expected values keyed by state ID relative to the device.
+ */
 function assertStates(adapter: FakeAdapter, expected: Record<string, ioBroker.StateValue>): void {
 	const actual = Object.fromEntries(Object.keys(expected).map(id => [id, adapter.own(id)?.val]));
 	assert.deepEqual(actual, expected);
@@ -308,7 +320,6 @@ describe("ConsumptionMeter with Mill power", () => {
 		}
 	});
 });
-
 describe("ConsumptionMeter with an external power source", () => {
 	it("integrates an unchanged external value without polling the external state", async () => {
 		const adapter = new FakeAdapter();
@@ -403,7 +414,6 @@ describe("ConsumptionMeter with an external power source", () => {
 		await meter.stop();
 	});
 });
-
 describe("ConsumptionMeter with an external energy counter", () => {
 	it("uses the external counter independently of the power source", async () => {
 		const adapter = new FakeAdapter();
@@ -583,4 +593,19 @@ describe("ConsumptionMeter configuration and reset", () => {
 		await meter.stop();
 	});
 
+	it("keeps foreign subscriptions active when a meter changes source or stops", async () => {
+		const adapter = new FakeAdapter();
+		const nextPowerId = "meter.0.plug.power2";
+		adapter.addSource(POWER_ID, "W", 700);
+		adapter.addSource(nextPowerId, "W", 800);
+		adapter.addSource(ENERGY_ID, "kWh", 4);
+		const meter = await startMeter(adapter, BOTH_EXTERNAL);
+
+		assert.deepEqual(new Set(adapter.subscriptions), new Set([POWER_ID, ENERGY_ID]));
+		await changeSetting(adapter, meter, "power_source_id", nextPowerId);
+		assert.deepEqual(new Set(adapter.subscriptions), new Set([POWER_ID, ENERGY_ID, nextPowerId]));
+
+		await meter.stop();
+		assert.deepEqual(new Set(adapter.subscriptions), new Set([POWER_ID, ENERGY_ID, nextPowerId]));
+	});
 });

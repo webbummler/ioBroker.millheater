@@ -466,7 +466,7 @@ export function buildCard(p: CardParameters): DeviceInfo<string> {
 	}
 	// The card always displays the effective power selected in consumption.power.
 	numberLine("power", S.effectivePower, DM_TEXTS["Heating power"], "W", 0);
-	if (items.power && has(S.powerSource)) {
+	if (has(S.powerSource)) {
 		items.power.dependsOnStates = { v: full(S.effectivePower), p: full(S.powerSource) };
 		items.power.hidden =
 			"_states.p?.val === 'none' || !(typeof _states.v?.val === 'number' && isFinite(_states.v.val))";

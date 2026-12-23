@@ -1604,7 +1604,11 @@ export class MillHeaterDevice {
 		this.adapter.log.debug(`Control status response processed for ${this.host}.`);
 	}
 
-	/** Forwards the unmodified Mill power result to the adapter-level consumer. */
+	/**
+	 * Forwards the unmodified Mill power result to the adapter-level consumer.
+	 *
+	 * @param report - Raw power result from the latest Mill control-status poll.
+	 */
 	private reportPower(report: MillPowerReport): void {
 		if (!this.isUnloading) {
 			this.callbacks.onPowerReported?.(this, report);

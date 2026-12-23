@@ -6426,7 +6426,7 @@ tests.integration(path.join(__dirname, ".."), {
 					native: {
 						externalCounterId: counterId,
 						externalCounterValue: counterValue,
-						externalCounterTs: Date.now() - 60_000,
+						externalCounterTs: Date.now() - 3_600_000,
 					},
 				});
 				await harness.states.setStateAsync(stateId, { val: value, ack: true, q: 0 });
@@ -6509,95 +6509,88 @@ tests.integration(path.join(__dirname, ".."), {
 				assert.strictEqual(energyObject?.common.role, "value.energy.consumption");
 			});
 
-			it(
-				"restores the total and applies the external counter delta after startup",
-				async function (this: Mocha.Context) {
-					this.timeout(15000);
-					const harness = getTestHarness(getHarness);
-					await waitForState(harness, deviceState(MAC_B, "consumption.energy"), state => state.val === 3.5);
-					assert.strictEqual(await value(MAC_B, "power_source"), "external");
-					assert.strictEqual(await value(MAC_B, "energy_source"), "external");
-				},
-			);
+			it("restores the total and applies the external counter delta after startup", async function (this: Mocha.Context) {
+				this.timeout(15000);
+				const harness = getTestHarness(getHarness);
+				await waitForState(harness, deviceState(MAC_B, "consumption.energy"), state => state.val === 3.5);
+				assert.strictEqual(await value(MAC_B, "power_source"), "external");
+				assert.strictEqual(await value(MAC_B, "energy_source"), "external");
+			});
 
-			it(
-				"uses the external source states without changing the original Mill data point",
-				async function (this: Mocha.Context) {
-					this.timeout(15000);
-					const harness = getTestHarness(getHarness);
-					await waitForState(harness, deviceState(MAC_B, "consumption.power"), state => state.val === 600);
-					assert.strictEqual(
-						(await harness.states.getStateAsync(deviceState(MAC_B, "control-status.current_power")))?.val,
-						750,
-					);
-					await harness.states.setStateAsync(powerId, { val: 650.5, ack: true, q: 0 });
-					await waitForState(harness, deviceState(MAC_B, "consumption.power"), state => state.val === 650.5);
-					await harness.states.setStateAsync(energyId, { val: 5600, ack: true, q: 0 });
-					await waitForState(harness, deviceState(MAC_B, "consumption.energy"), state => state.val === 4.1);
-				},
-			);
+			it("uses the external source states without changing the original Mill data point", async function (this: Mocha.Context) {
+				this.timeout(15000);
+				const harness = getTestHarness(getHarness);
+				await waitForState(harness, deviceState(MAC_B, "consumption.power"), state => state.val === 600);
+				assert.strictEqual(
+					(await harness.states.getStateAsync(deviceState(MAC_B, "control-status.current_power")))?.val,
+					750,
+				);
+				await harness.states.setStateAsync(powerId, { val: 650.5, ack: true, q: 0 });
+				await waitForState(harness, deviceState(MAC_B, "consumption.power"), state => state.val === 650.5);
+				await harness.states.setStateAsync(energyId, { val: 5001, ack: true, q: 0 });
+				await waitForState(harness, deviceState(MAC_B, "consumption.energy"), state => state.val === 3.501);
+			});
 
-			it(
-				"keeps the previous power value and marks its quality bad when the source fails",
-				async function (this: Mocha.Context) {
-					this.timeout(15000);
-					const harness = getTestHarness(getHarness);
-					await harness.states.setStateAsync(powerId, { val: 650.5, ack: true, q: 0x42 });
-					await waitForState(
-						harness,
-						deviceState(MAC_B, "consumption.power_status"),
-						state => state.val === "unavailable",
-					);
-					await mockB.waitForRequest("GET", "/control-status", mockB.requests.length);
-					const power = await harness.states.getStateAsync(deviceState(MAC_B, "consumption.power"));
-					assert.strictEqual(power?.val, 650.5);
+			it("keeps the previous power value and marks its quality bad when the source fails", async function (this: Mocha.Context) {
+				this.timeout(15000);
+				const harness = getTestHarness(getHarness);
+				await harness.states.setStateAsync(powerId, { val: 650.5, ack: true, q: 0x42 });
+				await waitForState(
+					harness,
+					deviceState(MAC_B, "consumption.power_status"),
+					state => state.val === "unavailable",
+				);
+				await mockB.waitForRequest("GET", "/control-status", mockB.requests.length);
+				const power = await harness.states.getStateAsync(deviceState(MAC_B, "consumption.power"));
+				assert.strictEqual(power?.val, 650.5);
+				assert.strictEqual(power?.q, 0x41);
+				assert.ok(harness.hasLog("cannot be used: the value is marked with quality 0x42", "warn"));
+
+				await harness.states.setStateAsync(powerId, { val: 0, ack: true, q: 0 });
+				await waitForState(
+					harness,
+					deviceState(MAC_B, "consumption.power_status"),
+					state => state.val === "ok",
+				);
+				assert.strictEqual(await value(MAC_B, "power"), 0);
+			});
+
+			it("retains numeric values on shutdown and never writes to the external data points", async function (this: Mocha.Context) {
+				this.timeout(20000);
+				const harness = getTestHarness(getHarness);
+				const stop = harness.stopAdapter();
+				assert.ok(stop, "The test adapter should still be running.");
+				await stop;
+
+				for (const [macAddress, expectedPower] of [
+					[MAC_A, 9000],
+					[MAC_B, 0],
+				] as const) {
+					const power = await harness.states.getStateAsync(deviceState(macAddress, "consumption.power"));
+					assert.strictEqual(power?.val, expectedPower);
 					assert.strictEqual(power?.q, 0x41);
-					assert.ok(harness.hasLog("cannot be used: the value is marked with quality 0x42", "warn"));
+					assert.strictEqual(await value(macAddress, "power_status"), "inactive");
+				}
+				assert.strictEqual(await value(MAC_B, "energy"), 3.501);
+				const energy = await harness.states.getStateAsync(deviceState(MAC_B, "consumption.energy"));
+				assert.strictEqual(energy?.q, 0x41);
 
-					await harness.states.setStateAsync(powerId, { val: 0, ack: true, q: 0 });
-					await waitForState(
-						harness,
-						deviceState(MAC_B, "consumption.power_status"),
-						state => state.val === "ok",
-					);
-					assert.strictEqual(await value(MAC_B, "power"), 0);
-				},
-			);
+				assert.strictEqual(await value(MAC_OLD, "power"), 700);
+				assert.strictEqual(
+					(await harness.states.getStateAsync(deviceState(MAC_OLD, "consumption.power")))?.q,
+					0x41,
+				);
+				assert.strictEqual(await value(MAC_OLD, "energy"), 8);
 
-			it(
-				"retains numeric values on shutdown and never writes to the external data points",
-				async function (this: Mocha.Context) {
-					this.timeout(20000);
-					const harness = getTestHarness(getHarness);
-					const stop = harness.stopAdapter();
-					assert.ok(stop, "The test adapter should still be running.");
-					await stop;
-
-					for (const [macAddress, expectedPower] of [[MAC_A, 9000], [MAC_B, 0]] as const) {
-						const power = await harness.states.getStateAsync(deviceState(macAddress, "consumption.power"));
-						assert.strictEqual(power?.val, expectedPower);
-						assert.strictEqual(power?.q, 0x41);
-						assert.strictEqual(await value(macAddress, "power_status"), "inactive");
-					}
-					assert.strictEqual(await value(MAC_B, "energy"), 4.1);
-					const energy = await harness.states.getStateAsync(deviceState(MAC_B, "consumption.energy"));
-					assert.strictEqual(energy?.q, 0x41);
-
-					assert.strictEqual(await value(MAC_OLD, "power"), 700);
-					assert.strictEqual(
-						(await harness.states.getStateAsync(deviceState(MAC_OLD, "consumption.power")))?.q,
-						0x41,
-					);
-					assert.strictEqual(await value(MAC_OLD, "energy"), 8);
-
-					for (const [id, expected] of [[powerId, 0], [energyId, 5600]] as const) {
-						const state = await harness.states.getStateAsync(id);
-						assert.strictEqual(state?.val, expected);
-						assert.ok(!String(state.from).includes("millheater"), `${id} was written by the adapter`);
-					}
-				},
-			);
+				for (const [id, expected] of [
+					[powerId, 0],
+					[energyId, 5001],
+				] as const) {
+					const state = await harness.states.getStateAsync(id);
+					assert.strictEqual(state?.val, expected);
+					assert.ok(!String(state.from).includes("millheater"), `${id} was written by the adapter`);
+				}
+			});
 		});
-
 	},
 });

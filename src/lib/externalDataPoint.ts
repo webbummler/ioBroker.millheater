@@ -42,7 +42,7 @@ export function checkDataPointId(
 	if (!id) {
 		return { problem: "not_configured", reason: "no data point selected" };
 	}
-	if (/[*?\[\]\s]/.test(id)) {
+	if (id.includes("*") || id.includes("?") || id.includes("[") || id.includes("]") || /\s/.test(id)) {
 		return { problem: "invalid", reason: "not a valid data point ID" };
 	}
 	if (id.startsWith(`${namespace}.`)) {
@@ -74,16 +74,20 @@ export async function readDataPoint(adapter: DataPointReader, id: string): Promi
 		}
 
 		const state = await adapter.getForeignStateAsync(id);
-		if (!state || state.val === undefined || state.val === null) {
+		if (!state) {
 			return { problem: "unavailable", reason: "the data point has no value" };
 		}
+		const stateValue: unknown = state.val;
 		if (state.ack !== true) {
 			return { problem: "unavailable", reason: "the value is not acknowledged (ack is not true)" };
 		}
 		if (state.q !== 0) {
-			return { problem: "unavailable", reason: `the value is marked with quality 0x${Number(state.q ?? 0).toString(16)}` };
+			return {
+				problem: "unavailable",
+				reason: `the value is marked with quality 0x${Number(state.q ?? 0).toString(16)}`,
+			};
 		}
-		if (typeof state.val !== "number" || !Number.isFinite(state.val)) {
+		if (typeof stateValue !== "number" || !Number.isFinite(stateValue)) {
 			return { problem: "invalid", reason: "the value is not a finite number" };
 		}
 
@@ -98,7 +102,7 @@ export async function readDataPoint(adapter: DataPointReader, id: string): Promi
 		}
 
 		return {
-			value: state.val,
+			value: stateValue,
 			unit: object.common.unit,
 			changedAt,
 		};

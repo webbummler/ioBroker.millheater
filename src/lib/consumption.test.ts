@@ -44,7 +44,7 @@ describe("parseConsumptionConfig", () => {
 				powerStateId: "meter.0.plug.power",
 				energySource: "external",
 				energyStateId: "meter.0.plug.energy",
-				},
+			},
 		);
 	});
 
@@ -62,7 +62,7 @@ describe("parseConsumptionConfig", () => {
 				powerStateId: "",
 				energySource: "power",
 				energyStateId: "",
-				},
+			},
 		);
 	});
 });
