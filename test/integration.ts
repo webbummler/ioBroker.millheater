@@ -6507,6 +6507,13 @@ tests.integration(path.join(__dirname, ".."), {
 				assert.strictEqual(powerObject?.common.unit, "W");
 				const energyObject = await harness.objects.getObjectAsync(deviceState(MAC_A, "consumption.energy"));
 				assert.strictEqual(energyObject?.common.role, "value.energy.consumption");
+				const maxAgeObject = await harness.objects.getObjectAsync(deviceState(MAC_A, "consumption.power_max_age"));
+				assert.strictEqual(maxAgeObject?.common.type, "number");
+				assert.strictEqual(maxAgeObject?.common.write, true);
+				assert.strictEqual(maxAgeObject?.common.unit, "h");
+				assert.strictEqual(maxAgeObject?.common.min, 0);
+				assert.strictEqual(maxAgeObject?.common.max, 8760);
+				assert.strictEqual((await harness.states.getStateAsync(deviceState(MAC_A, "consumption.power_max_age")))?.val, 0);
 			});
 
 			it("restores the total and applies the external counter delta after startup", async function (this: Mocha.Context) {

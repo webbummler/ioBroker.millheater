@@ -309,11 +309,55 @@ describe("ConsumptionMeter with an external power source", () => {
 		adapter.addSource(POWER_ID, "W", 600);
 		const meter = await startMeter(adapter, EXTERNAL);
 		assert.deepEqual(adapter.subscriptions, [POWER_ID]);
-		assertStates(adapter, { power: 600, power_source: "external", power_status: "ok", energy_source: "power" });
+		assertStates(adapter, { power: 600, power_source: "external", power_status: "ok", energy_source: "power", power_max_age: 0 });
 
 		await pass(adapter, 180 * 60);
 		assert.equal(adapter.own("energy")?.val, 1.8);
 		assert.equal(adapter.subscriptions.length, 1);
+		await meter.stop();
+	});
+
+	it("stops counting an unchanged positive external power value after its configured age", async () => {
+		const adapter = new FakeAdapter();
+		adapter.addSource(POWER_ID, "W", 600);
+		const meter = await startMeter(adapter, EXTERNAL);
+		await changeSetting(adapter, meter, "power_max_age", 1);
+
+		await pass(adapter, 3 * 60 * 60);
+
+		assert.equal(adapter.own("power")?.val, 600);
+		assert.equal(adapter.own("power")?.q, 0x41);
+		assert.equal(adapter.own("power_status")?.val, "unavailable");
+		assert.equal(adapter.own("energy_status")?.val, "unavailable");
+		assert.equal(adapter.own("energy")?.q, 0x41);
+		assert.ok(Math.abs(Number(adapter.own("energy")?.val) - 0.6) < 1e-9);
+
+		const energyAtExpiry = adapter.own("energy")?.val;
+		await pass(adapter, 2 * 60 * 60);
+		assert.equal(adapter.own("energy")?.val, energyAtExpiry);
+		await meter.stop();
+	});
+
+	it("refreshes the age limit when an unchanged value is written again", async () => {
+		const adapter = new FakeAdapter();
+		adapter.addSource(POWER_ID, "W", 600);
+		const meter = await startMeter(adapter, EXTERNAL);
+		await changeSetting(adapter, meter, "power_max_age", 1);
+		await pass(adapter, 30 * 60);
+
+		const previous = adapter.states.get(POWER_ID);
+		assert.ok(previous);
+		await changeExternal(adapter, meter, POWER_ID, 600);
+		const refreshed = adapter.states.get(POWER_ID);
+		assert.ok(refreshed);
+		assert.equal(refreshed.lc, previous.lc);
+		assert.ok(refreshed.ts > previous.ts);
+
+		await pass(adapter, 45 * 60);
+		assert.equal(adapter.own("power_status")?.val, "ok");
+		await pass(adapter, 16 * 60);
+		assert.equal(adapter.own("power_status")?.val, "unavailable");
+		assert.ok(Math.abs(Number(adapter.own("energy")?.val) - 0.9) < 1e-9);
 		await meter.stop();
 	});
 

@@ -18,7 +18,7 @@ import {
 	type MeterBaseline,
 } from "./consumption";
 import { checkDataPointId, readDataPoint, type DataPointProblem } from "./externalDataPoint";
-import { sanitizeLogMessage } from "./utils";
+import { isValidNumber, sanitizeLogMessage } from "./utils";
 import type { MillPowerReport } from "./millPowerReport";
 
 /** Values of the status states. */
@@ -32,6 +32,7 @@ export const CONSUMPTION_STATES = {
 	powerStatus: "consumption.power_status",
 	energySource: "consumption.energy_source",
 	energySourceId: "consumption.energy_source_id",
+	powerMaxAge: "consumption.power_max_age",
 	energy: "consumption.energy",
 	energyStatus: "consumption.energy_status",
 	resetEnergyCounter: "consumption.reset_energy_counter",
@@ -39,6 +40,9 @@ export const CONSUMPTION_STATES = {
 
 /** ioBroker state quality "general problem by device". */
 export const QUALITY_BAD = 0x41;
+
+/** Maximum configurable age for an external power value, in hours. */
+const MAX_POWER_MAX_AGE_HOURS = 8760;
 
 /** Settings of a {@link ConsumptionMeter}. */
 export interface ConsumptionMeterOptions {
@@ -50,6 +54,16 @@ export interface ConsumptionMeterOptions {
 	maxPollGapMs: number;
 	/** Current time, replaceable for tests. */
 	now?: () => number;
+}
+
+/** Last accepted external power value and the timestamps used for integration and age checks. */
+interface ExternalPowerReading {
+	/** Power in watts. */
+	value: number;
+	/** Time of the last value change. */
+	changedAt: number;
+	/** Time of the last state write, including writes with an unchanged value. */
+	updatedAt: number | undefined;
 }
 
 /** Calculates and publishes the effective power and total energy of one device. */
@@ -64,10 +78,11 @@ export class ConsumptionMeter {
 	private baseline: MeterBaseline | undefined;
 	private powerStatus: ConsumptionStatus = "waiting";
 	private energyStatus: ConsumptionStatus = "waiting";
+	private powerMaxAgeHours = 0;
 	private updateFailed = false;
 	private stopping = false;
 	private integrationTimer: ioBroker.Timeout | undefined;
-	private externalPower: { value: number; changedAt: number } | undefined;
+	private externalPower: ExternalPowerReading | undefined;
 	private readonly subscribedStates = new Set<string>();
 
 	/**
@@ -126,6 +141,7 @@ export class ConsumptionMeter {
 			await this.write(CONSUMPTION_STATES.powerSourceId, this.config.powerStateId);
 			await this.write(CONSUMPTION_STATES.energySource, this.config.energySource);
 			await this.write(CONSUMPTION_STATES.energySourceId, this.config.energyStateId);
+			await this.write(CONSUMPTION_STATES.powerMaxAge, this.powerMaxAgeHours);
 			await this.write(CONSUMPTION_STATES.resetEnergyCounter, false);
 			await this.writePowerUnavailable();
 			await this.write(CONSUMPTION_STATES.powerStatus, this.powerStatus);
@@ -178,6 +194,7 @@ export class ConsumptionMeter {
 			CONSUMPTION_STATES.powerSourceId,
 			CONSUMPTION_STATES.energySource,
 			CONSUMPTION_STATES.energySourceId,
+			CONSUMPTION_STATES.powerMaxAge,
 			CONSUMPTION_STATES.resetEnergyCounter,
 		].map(state => `${this.adapter.namespace}.${this.stateId(state)}`);
 		return (
@@ -222,6 +239,9 @@ export class ConsumptionMeter {
 						return;
 					case "energy_source_id":
 						await this.changeConfiguration("energyStateId", state.val);
+						return;
+					case "power_max_age":
+						await this.changePowerMaxAge(state.val);
 						return;
 				}
 			}
@@ -370,6 +390,28 @@ export class ConsumptionMeter {
 	}
 
 	/**
+	 * Validates and applies the maximum age of an external power value.
+	 *
+	 * @param value - Unacknowledged value written by the user or a script.
+	 */
+	private async changePowerMaxAge(value: ioBroker.StateValue): Promise<void> {
+		if (!isValidNumber(value, { integer: true, min: 0, max: MAX_POWER_MAX_AGE_HOURS })) {
+			this.adapter.log.warn(
+				`Invalid maximum age of external power for ${this.options.name}; expected an integer from 0 to ${MAX_POWER_MAX_AGE_HOURS} hours.`,
+			);
+			await this.write(CONSUMPTION_STATES.powerMaxAge, this.powerMaxAgeHours);
+			return;
+		}
+		this.powerMaxAgeHours = value;
+		await this.write(CONSUMPTION_STATES.powerMaxAge, value);
+		if (this.isExternalPowerStale(this.now())) {
+			await this.expireExternalPower();
+		} else {
+			this.scheduleIntegration();
+		}
+	}
+
+	/**
 	 * Validates and applies one writable source setting from the consumption channel.
 	 *
 	 * @param key - Setting being changed.
@@ -508,6 +550,9 @@ export class ConsumptionMeter {
 	private async updateExternalPower(): Promise<void> {
 		const id = this.config.powerStateId;
 		const reading = await readDataPoint(this.adapter, id);
+		if (this.isExternalPowerStale(this.now())) {
+			await this.expireExternalPower();
+		}
 		if ("problem" in reading) {
 			this.addExternalPowerToEnergy(this.now());
 			this.integrator.interrupt();
@@ -546,12 +591,18 @@ export class ConsumptionMeter {
 			return;
 		}
 
-		const added = this.integrator.addHeldValue(power, reading.changedAt, this.now());
+		const now = this.now();
+		const ageProblem = this.externalPowerAgeProblem(power, reading.updatedAt, now);
+		if (ageProblem) {
+			await this.markExternalPowerUnavailable(ageProblem);
+			return;
+		}
+		const added = this.integrator.addHeldValue(power, reading.changedAt, now);
 		await this.write(CONSUMPTION_STATES.power, power);
 		if (await this.setPowerStatus("ok")) {
 			this.logSourceChange("power", id, "ok", "");
 		}
-		this.externalPower = { value: power, changedAt: reading.changedAt };
+		this.externalPower = { value: power, changedAt: reading.changedAt, updatedAt: reading.updatedAt ?? now };
 		if (this.config.energySource === "power") {
 			this.energy += added;
 			await this.writeEnergy(this.energy, 0);
@@ -608,6 +659,17 @@ export class ConsumptionMeter {
 		const sourceId = await this.adapter.getStateAsync(this.stateId(CONSUMPTION_STATES.powerSourceId));
 		const energySource = await this.adapter.getStateAsync(this.stateId(CONSUMPTION_STATES.energySource));
 		const energySourceId = await this.adapter.getStateAsync(this.stateId(CONSUMPTION_STATES.energySourceId));
+		const powerMaxAge = await this.adapter.getStateAsync(this.stateId(CONSUMPTION_STATES.powerMaxAge));
+		if (powerMaxAge?.val === undefined || powerMaxAge.val === null) {
+			this.powerMaxAgeHours = 0;
+		} else if (isValidNumber(powerMaxAge.val, { integer: true, min: 0, max: MAX_POWER_MAX_AGE_HOURS })) {
+			this.powerMaxAgeHours = powerMaxAge.val;
+		} else {
+			this.powerMaxAgeHours = 0;
+			this.adapter.log.warn(
+				`Ignoring invalid maximum age of external power for ${this.options.name}; expected an integer from 0 to ${MAX_POWER_MAX_AGE_HOURS} hours.`,
+			);
+		}
 		this.config = parseConsumptionConfig({
 			powerSource: source?.val ?? this.config.powerSource,
 			powerStateId: sourceId?.val ?? this.config.powerStateId,
@@ -691,7 +753,7 @@ export class ConsumptionMeter {
 	}
 	/**
 	 * Adds energy from the last accepted external power value without re-reading the foreign state.
-	 * This timer only integrates a known value; it does not check source availability.
+	 * Integration is capped at the configured age limit, even if a timer or state event is delayed.
 	 *
 	 * @param now - Current time.
 	 */
@@ -699,10 +761,91 @@ export class ConsumptionMeter {
 		if (!this.externalPower || this.config.energySource !== "power") {
 			return;
 		}
-		this.energy += this.integrator.addHeldValue(this.externalPower.value, this.externalPower.changedAt, now);
+		const expiresAt = this.externalPowerExpiresAt(this.externalPower);
+		const integrationEnd = expiresAt === undefined ? now : Math.min(now, expiresAt);
+		this.energy += this.integrator.addHeldValue(
+			this.externalPower.value,
+			this.externalPower.changedAt,
+			integrationEnd,
+		);
 	}
 
-	/** Schedules energy integration for a stable external power value, without polling its source. */
+	/** Returns the expiry time for a positive external power value, if age monitoring applies. */
+	private externalPowerExpiresAt(power: ExternalPowerReading | undefined = this.externalPower): number | undefined {
+		if (
+			!power ||
+			power.value <= 0 ||
+			power.updatedAt === undefined ||
+			this.powerMaxAgeHours <= 0 ||
+			this.config.powerSource !== "external" ||
+			this.config.energySource !== "power"
+		) {
+			return undefined;
+		}
+		return power.updatedAt + this.powerMaxAgeHours * 3_600_000;
+	}
+
+	/** Returns whether the last positive external power value has reached its age limit. */
+	private isExternalPowerStale(now: number): boolean {
+		const expiresAt = this.externalPowerExpiresAt();
+		return expiresAt !== undefined && now >= expiresAt;
+	}
+
+	/** Explains why a newly read external power value exceeds the configured age limit. */
+	private externalPowerAgeProblem(
+		power: number,
+		updatedAt: number | undefined,
+		now: number,
+	): string | undefined {
+		if (
+			power <= 0 ||
+			this.powerMaxAgeHours <= 0 ||
+			this.config.powerSource !== "external" ||
+			this.config.energySource !== "power"
+		) {
+			return undefined;
+		}
+		if (updatedAt === undefined) {
+			return "the data point has no valid update timestamp";
+		}
+		if (now >= updatedAt + this.powerMaxAgeHours * 3_600_000) {
+			return `the last update is older than ${this.powerMaxAgeHours} hours`;
+		}
+		return undefined;
+	}
+
+	/** Marks the external power value unavailable after its configured age limit. */
+	private async expireExternalPower(): Promise<void> {
+		const power = this.externalPower;
+		const expiresAt = this.externalPowerExpiresAt(power);
+		if (!power || expiresAt === undefined || this.now() < expiresAt) {
+			this.scheduleIntegration();
+			return;
+		}
+		this.addExternalPowerToEnergy(expiresAt);
+		this.integrator.interrupt();
+		this.externalPower = undefined;
+		this.clearIntegrationTimer();
+		await this.markExternalPowerUnavailable(`the last update is older than ${this.powerMaxAgeHours} hours`);
+	}
+
+	/** Marks power and energy unavailable and stops integrating the old external value. */
+	private async markExternalPowerUnavailable(reason: string): Promise<void> {
+		this.addExternalPowerToEnergy(this.now());
+		this.integrator.interrupt();
+		this.externalPower = undefined;
+		this.clearIntegrationTimer();
+		await this.writePowerUnavailable();
+		if (await this.setPowerStatus("unavailable")) {
+			this.logSourceChange("power", this.config.powerStateId, "unavailable", reason);
+		}
+		if (this.config.energySource === "power") {
+			await this.writeEnergy(this.energy, QUALITY_BAD);
+			await this.setEnergyStatus("unavailable");
+		}
+	}
+
+	/** Schedules energy integration and the next external-value age check. */
 	private scheduleIntegration(): void {
 		this.clearIntegrationTimer();
 		if (
@@ -714,15 +857,24 @@ export class ConsumptionMeter {
 		) {
 			return;
 		}
+		const expiresAt = this.externalPowerExpiresAt();
+		const delay = expiresAt === undefined
+			? 30_000
+			: Math.max(0, Math.min(30_000, expiresAt - this.now()));
 		this.integrationTimer = this.adapter.setTimeout(() => {
 			this.integrationTimer = undefined;
 			void this.enqueue(async () => {
-				this.addExternalPowerToEnergy(this.now());
+				const now = this.now();
+				if (this.isExternalPowerStale(now)) {
+					await this.expireExternalPower();
+					return;
+				}
+				this.addExternalPowerToEnergy(now);
 				await this.writeEnergy(this.energy, 0);
 				await this.setEnergyStatus("ok");
 				this.scheduleIntegration();
 			});
-		}, 30_000);
+		}, delay);
 	}
 
 	/** Cancels the timer used to integrate an unchanged external power value. */

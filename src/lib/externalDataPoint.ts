@@ -15,8 +15,10 @@ export type DataPointReading =
 			value: number;
 			/** Unit from common.unit. */
 			unit: string | undefined;
-			/** Time of the last value change. */
+			/** Time of the last value change; used to integrate changes accurately. */
 			changedAt: number;
+			/** Time the state was last written, including writes with an unchanged value. */
+			updatedAt: number | undefined;
 	  }
 	| {
 			/** Kind of problem. */
@@ -91,12 +93,10 @@ export async function readDataPoint(adapter: DataPointReader, id: string): Promi
 			return { problem: "invalid", reason: "the value is not a finite number" };
 		}
 
+		const updatedAt =
+			typeof state.ts === "number" && Number.isFinite(state.ts) ? state.ts : undefined;
 		const changedAt =
-			typeof state.lc === "number" && Number.isFinite(state.lc)
-				? state.lc
-				: typeof state.ts === "number" && Number.isFinite(state.ts)
-					? state.ts
-					: undefined;
+			typeof state.lc === "number" && Number.isFinite(state.lc) ? state.lc : updatedAt;
 		if (changedAt === undefined) {
 			return { problem: "unavailable", reason: "the data point has no valid timestamp" };
 		}
@@ -105,6 +105,7 @@ export async function readDataPoint(adapter: DataPointReader, id: string): Promi
 			value: stateValue,
 			unit: object.common.unit,
 			changedAt,
+			updatedAt,
 		};
 	} catch (error) {
 		return {
