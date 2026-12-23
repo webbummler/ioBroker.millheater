@@ -398,6 +398,26 @@ describe("ConsumptionMeter with an external power source", () => {
 	});
 });
 describe("ConsumptionMeter with an external energy counter", () => {
+	it("matches fully qualified consumption and selected external state IDs", async () => {
+		const adapter = new FakeAdapter();
+		adapter.addSource(POWER_ID, "W", 600);
+		adapter.addSource(ENERGY_ID, "kWh", 4);
+		const meter = await startMeter(adapter, BOTH_EXTERNAL);
+		const deviceState = (id: string): string => `${adapter.namespace}.${DEVICE}.${id}`;
+		const ownState = (id: string): string => deviceState(`consumption.${id}`);
+
+		assert.equal(meter.usesState(ownState("power_source")), true);
+		assert.equal(meter.usesState(ownState("power_source_id")), true);
+		assert.equal(meter.usesState(ownState("energy_source")), true);
+		assert.equal(meter.usesState(ownState("energy_source_id")), true);
+		assert.equal(meter.usesState(ownState("reset_energy_counter")), true);
+		assert.equal(meter.usesState(POWER_ID), true);
+		assert.equal(meter.usesState(ENERGY_ID), true);
+		assert.equal(meter.usesState(deviceState("control-status.current_power")), false);
+		assert.equal(meter.usesState("meter.0.plug.unselected"), false);
+		await meter.stop();
+	});
+
 	it("uses the external counter independently of the power source", async () => {
 		const adapter = new FakeAdapter();
 		adapter.addSource(ENERGY_ID, "Wh", 50_000);
