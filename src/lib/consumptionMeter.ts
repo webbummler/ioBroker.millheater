@@ -402,9 +402,7 @@ export class ConsumptionMeter {
 				}
 				accepted = value.trim();
 				next =
-					key === "powerStateId"
-						? { ...next, powerStateId: accepted }
-						: { ...next, energyStateId: accepted };
+					key === "powerStateId" ? { ...next, powerStateId: accepted } : { ...next, energyStateId: accepted };
 				break;
 			case "energySource":
 				if (value !== "power" && value !== "external" && value !== "none") {
