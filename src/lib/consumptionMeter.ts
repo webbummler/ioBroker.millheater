@@ -397,7 +397,8 @@ export class ConsumptionMeter {
 	private async changePowerMaxAge(value: ioBroker.StateValue): Promise<void> {
 		if (!isValidNumber(value, { integer: true, min: 0, max: MAX_POWER_MAX_AGE_HOURS })) {
 			this.adapter.log.warn(
-				`Invalid maximum age of external power for ${this.options.name}; expected an integer from 0 to ${MAX_POWER_MAX_AGE_HOURS} hours.`,
+				`Invalid maximum age of external power for ${this.options.name}; ` +
+					`expected an integer from 0 to ${MAX_POWER_MAX_AGE_HOURS} hours.`,
 			);
 			await this.write(CONSUMPTION_STATES.powerMaxAge, this.powerMaxAgeHours);
 			return;
@@ -555,7 +556,8 @@ export class ConsumptionMeter {
 		const previousExpiry = this.externalPowerExpiresAt(previousPower);
 		if (previousPower && previousExpiry !== undefined && now >= previousExpiry) {
 			const updatedAt = "problem" in reading ? undefined : reading.updatedAt;
-			const wasRefreshed = updatedAt !== undefined && previousPower.updatedAt !== undefined && updatedAt > previousPower.updatedAt;
+			const wasRefreshed =
+				updatedAt !== undefined && previousPower.updatedAt !== undefined && updatedAt > previousPower.updatedAt;
 			if (!wasRefreshed) {
 				this.addExternalPowerToEnergy(previousExpiry);
 				this.integrator.interrupt();
@@ -688,7 +690,8 @@ export class ConsumptionMeter {
 		} else {
 			this.powerMaxAgeHours = 0;
 			this.adapter.log.warn(
-				`Ignoring invalid maximum age of external power for ${this.options.name}; expected an integer from 0 to ${MAX_POWER_MAX_AGE_HOURS} hours.`,
+				`Ignoring invalid maximum age of external power for ${this.options.name}; ` +
+					`expected an integer from 0 to ${MAX_POWER_MAX_AGE_HOURS} hours.`,
 			);
 		}
 		this.config = parseConsumptionConfig({
