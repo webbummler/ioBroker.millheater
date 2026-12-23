@@ -789,13 +789,8 @@ export class ConsumptionMeter {
 		if (current?.val === value && current.ack === true && (current.q ?? 0) === quality) {
 			return;
 		}
-		const nextState = { val: value, ack: true, q: quality };
-		if (current?.val !== value) {
-			this.adapter.setStateChanged(stateId, nextState);
-		} else {
-			// setStateChanged compares values; a quality-only change still needs to be persisted.
-			await this.adapter.setState(stateId, nextState);
-		}
+		// The previous-state check avoids redundant writes; setState lets us await and handle database errors.
+		await this.adapter.setState(stateId, { val: value, ack: true, q: quality });
 	}
 
 	/**

@@ -122,22 +122,6 @@ class FakeAdapter {
 		return Promise.resolve();
 	}
 
-	/**
-	 * Stores a value only when it differs from the currently stored value.
-	 *
-	 * @param id - Full state ID.
-	 * @param state - State value to persist.
-	 * @returns Resolved when the fake write has completed.
-	 */
-	public setStateChanged(id: string, state: unknown): Promise<void> {
-		const item = state as { val: ioBroker.StateValue };
-		const previous = this.states.get(`${this.namespace}.${id}`);
-		if (!previous || previous.val !== item.val) {
-			return this.setState(id, state);
-		}
-		return Promise.resolve();
-	}
-
 	public subscribeForeignStatesAsync(id: string): Promise<void> {
 		this.subscriptions.push(id);
 		return Promise.resolve();
