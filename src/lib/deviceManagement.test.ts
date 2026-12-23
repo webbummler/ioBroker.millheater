@@ -166,34 +166,45 @@ describe("device manager", () => {
 				},
 			});
 		});
-		it("shows the external power, its failure and the energy", () => {
+		it("always shows effective power and displays energy only when enabled", () => {
 			const base = "millheater.0.aabbccddeeff";
 			const objects = {
 				...ALL_OBJECTS,
 				"consumption.power": stateObject(false),
+				"consumption.power_source": stateObject(false),
 				"consumption.power_status": stateObject(false),
 				"consumption.energy": stateObject(false),
+				"consumption.energy_status": stateObject(false),
 			};
-			const itemsFor = (externalPower: boolean): Items => {
+			const itemsFor = (showEnergyInDeviceManager = false): Items => {
 				const card = buildCard({
 					namespace: "millheater.0",
 					deviceId: "aabbccddeeff",
 					objectId: "aabbccddeeff",
 					fallbackName: "",
 					objects,
-					externalPower,
+					showEnergyInDeviceManager,
 				});
 				return (card.customInfo?.schema as unknown as { items: Items }).items;
 			};
 
-			const mill = itemsFor(false);
-			assert.deepEqual(mill.power.dependsOnStates, { v: `${base}.control-status.current_power` });
-			assert.equal(mill.powerProblem, undefined);
-			assert.deepEqual(mill.energy.dependsOnStates, { v: `${base}.consumption.energy` });
+			const defaultItems = itemsFor();
+			assert.deepEqual(defaultItems.power.dependsOnStates, {
+				v: base + ".consumption.power",
+				p: base + ".consumption.power_source",
+			});
+			assert.ok(String(defaultItems.power.hidden).includes("_states.p?.val === 'none'"));
+			assert.deepEqual(defaultItems.powerProblem.dependsOnStates, {
+				s: base + ".consumption.power_status",
+				p: base + ".consumption.power_source",
+			});
+			assert.equal(defaultItems.energy, undefined);
 
-			const external = itemsFor(true);
-			assert.deepEqual(external.power.dependsOnStates, { v: `${base}.consumption.power` });
-			assert.deepEqual(external.powerProblem.dependsOnStates, { s: `${base}.consumption.power_status` });
+			const configuredItems = itemsFor(true);
+			assert.deepEqual(configuredItems.energy.dependsOnStates, { v: base + ".consumption.energy" });
+			assert.deepEqual(configuredItems.energyProblem.dependsOnStates, {
+				s: base + ".consumption.energy_status",
+			});
 		});
 
 		it("has no controls for read-only states", () => {

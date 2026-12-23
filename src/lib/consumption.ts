@@ -7,24 +7,21 @@
 import { isValidNumber } from "./utils";
 
 /** Where the effective power of a device comes from. */
-export type PowerSource = "mill" | "external";
+export type PowerSource = "mill" | "external" | "none";
 
-/** Units an external energy counter can have. */
-const ENERGY_UNITS = ["Wh", "kWh", "MWh"] as const;
-
-/** Unit of an external energy counter; "auto" reads it from the object of the data point. */
-export type EnergyUnit = "auto" | (typeof ENERGY_UNITS)[number];
+/** How the total energy is determined. */
+export type EnergySource = "power" | "external" | "none";
 
 /** Power and energy settings of one configured device. */
 export interface ConsumptionConfig {
 	/** Source of the effective power. */
 	powerSource: PowerSource;
-	/** Data point with the measured power, only used for the external source. */
+	/** External power data point; ignored unless powerSource is "external". */
 	powerStateId: string;
-	/** Optional data point with an energy counter, only used for the external source. */
+	/** Source of the total energy. */
+	energySource: EnergySource;
+	/** External energy counter; ignored unless energySource is "external". */
 	energyStateId: string;
-	/** Unit of the energy counter. */
-	energyUnit: EnergyUnit;
 }
 
 /** Last accepted reading of an external energy counter. */
@@ -62,18 +59,20 @@ const METER_STEP_KWH = 1;
 const MS_PER_HOUR = 3_600_000;
 
 /**
- * Reads the power and energy settings of one row of the device table.
+ * Reads power and energy settings stored in the writable states below the device's consumption channel.
  *
- * @param entry - Configured device entry; entries saved by older versions have none of the settings
+ * @param entry - Current values of the source selectors and data point ID states
  * @returns Complete settings
  */
 export function parseConsumptionConfig(entry: Record<string, unknown>): ConsumptionConfig {
 	const id = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+	const powerSource = entry.powerSource;
+	const energySource = entry.energySource;
 	return {
-		powerSource: entry.externalPower === true ? "external" : "mill",
+		powerSource: powerSource === "external" || powerSource === "none" ? powerSource : "mill",
 		powerStateId: id(entry.powerStateId),
+		energySource: energySource === "external" || energySource === "none" ? energySource : "power",
 		energyStateId: id(entry.energyStateId),
-		energyUnit: ENERGY_UNITS.find(unit => unit === entry.energyUnit) ?? "auto",
 	};
 }
 
@@ -81,12 +80,11 @@ export function parseConsumptionConfig(entry: Record<string, unknown>): Consumpt
  * Converts a power value to watts.
  *
  * @param value - Value of the data point
- * @param unit - common.unit of the data point; watts are assumed if there is none
- * @returns Power in watts, undefined for a unit that is not a power
+ * @param unit - common.unit of the data point
+ * @returns Power in watts, undefined if the unit is missing or is not a power
  */
 export function convertPower(value: number, unit: string | undefined): number | undefined {
 	switch (unit?.trim().toLowerCase() ?? "") {
-		case "":
 		case "w":
 			return value;
 		case "kw":
@@ -101,11 +99,10 @@ export function convertPower(value: number, unit: string | undefined): number | 
  *
  * @param value - Value of the data point
  * @param unit - common.unit of the data point
- * @param selected - Unit from the configuration, which wins over common.unit
  * @returns Energy in kWh, undefined if the unit is missing or not an energy
  */
-export function convertEnergy(value: number, unit: string | undefined, selected: EnergyUnit): number | undefined {
-	switch ((selected === "auto" ? (unit ?? "") : selected).trim().toLowerCase()) {
+export function convertEnergy(value: number, unit: string | undefined): number | undefined {
+	switch ((unit ?? "").trim().toLowerCase()) {
 		case "wh":
 			return value / 1000;
 		case "kwh":
@@ -127,7 +124,7 @@ export function checkPower(value: unknown): number | undefined {
 	if (!isValidNumber(value, { min: -ZERO_NOISE_W, max: MAX_PLAUSIBLE_POWER_W })) {
 		return undefined;
 	}
-	return value > 0 ? value : 0;
+	return value >= 0 ? value : undefined;
 }
 
 /**

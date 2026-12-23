@@ -43,7 +43,7 @@
         childLock: 'settings.child_lock',
         humidity: 'control-status.humidity',
         effectivePower: 'consumption.power',
-        powerSource: 'consumption.power_source',
+        powerStatus: 'consumption.power_status',
     };
     var KINDS = { 'Wi-Fi Socket': 'socket', Panel: 'panel', Storage: 'storage', Oil: 'oil', Convection: 'convection' };
     var SVGNS = 'http://www.w3.org/2000/svg';
@@ -335,15 +335,13 @@
             vis.setValue(d.oid(ID.target), v);
         },
 
-        /** Data point of the power: the device itself, or the external data point selected in the adapter settings */
-        powerId: function (d) {
-            return d.val(ID.powerSource) === 'external' ? ID.effectivePower : ID.power;
-        },
-
-        /** Power with unit; "–" while the external data point has no valid value */
+        /** Power with unit; bad or missing measurements are shown as unavailable, never as zero. */
         powerText: function (d) {
-            var id = b.powerId(d);
-            return (b.num(d.val(id), 0) || (id === ID.power ? '0' : '–')) + ' W';
+            var value = d.val(ID.effectivePower);
+            if (d.val(ID.powerStatus) !== 'ok' || typeof value !== 'number' || !isFinite(value)) {
+                return '– W';
+            }
+            return b.num(value, 0) + ' W';
         },
 
         /** Heating source per device type, matching the Device Manager. */
@@ -745,9 +743,16 @@
                     var p = 0;
                     var incomplete = false;
                     devs.forEach(function (d) {
-                        var id = b.powerId(d);
-                        incomplete = incomplete || (id !== ID.power && d.val(id) === null);
-                        p += Number(d.val(id)) || 0;
+                        var value = d.val(ID.effectivePower);
+                        if (
+                        d.val(ID.powerStatus) !== 'ok' ||
+                        typeof value !== 'number' ||
+                        !isFinite(value)
+                    ) {
+                            incomplete = true;
+                            return;
+                        }
+                        p += value;
                     });
                     $root.html(
                         '<div><span class="mlv-muted">' +
@@ -821,7 +826,7 @@
         historyLoad: function (d, data, range, done) {
             var end = Date.now();
             var start = end - (range === '7d' ? 7 * 86400000 : 86400000);
-            var ids = { temp: ID.temperature, target: ID.target, power: b.powerId(d) };
+            var ids = { temp: ID.temperature, target: ID.target, power: ID.effectivePower };
             // humidity only if the adapter provides it (Wi-Fi socket)
             if (d.has(ID.humidity)) {
                 ids.hum = ID.humidity;

@@ -1,9 +1,8 @@
 /**
- * Effective power and energy of one Mill device.
+ * Effective power and total energy of one Mill device.
  *
- * The power comes either from the Mill device itself or from an external data point. If the selected source fails,
- * the power becomes empty and the status says why. The adapter never switches to the other source on its own and
- * never writes a 0 that was not reported.
+ * Power and energy sources are independent. The selected source is never substituted automatically.
+ * Invalid or unavailable measurements keep the last numeric value and mark its quality as bad.
  */
 
 import { Mutex } from "async-mutex";
@@ -12,6 +11,7 @@ import {
 	checkPower,
 	convertEnergy,
 	convertPower,
+	parseConsumptionConfig,
 	PowerIntegrator,
 	roundEnergy,
 	type ConsumptionConfig,
@@ -19,36 +19,23 @@ import {
 } from "./consumption";
 import { checkDataPointId, readDataPoint, type DataPointProblem } from "./externalDataPoint";
 import { sanitizeLogMessage } from "./utils";
+import type { MillPowerReport } from "./millPowerReport";
 
 /** Values of the status states. */
 export type ConsumptionStatus = "ok" | "waiting" | "inactive" | DataPointProblem;
 
-/** Origin of the energy value. */
-export type EnergySource = "mill_calculated" | "external_calculated" | "external_counter";
-
-/** Power reported by a Mill device with one poll of /control-status. */
-export interface MillPowerReport {
-	/** Reported power in watts, undefined if the response contains none. */
-	power: number | undefined;
-	/** Set if there was no usable response at all. */
-	failed?: boolean;
-	/** Set if the adapter stops polling after this value. */
-	suspended?: boolean;
-}
-
 /** State IDs relative to the device root. */
 export const CONSUMPTION_STATES = {
-	power: "consumption.power",
 	powerSource: "consumption.power_source",
+	powerSourceId: "consumption.power_source_id",
+	power: "consumption.power",
 	powerStatus: "consumption.power_status",
-	energy: "consumption.energy",
 	energySource: "consumption.energy_source",
+	energySourceId: "consumption.energy_source_id",
+	energy: "consumption.energy",
 	energyStatus: "consumption.energy_status",
-	counterReading: "consumption.external_counter_reading",
+	resetEnergyCounter: "consumption.reset_energy_counter",
 } as const;
-
-/** An external source is checked at least this often, because it may fail without any state change. */
-export const EXTERNAL_CHECK_INTERVAL_MS = 30_000;
 
 /** ioBroker state quality "general problem by device". */
 export const QUALITY_BAD = 0x41;
@@ -57,22 +44,19 @@ export const QUALITY_BAD = 0x41;
 export interface ConsumptionMeterOptions {
 	/** Device name for the log. */
 	name: string;
-	/** Power and energy settings of the device. */
-	config: ConsumptionConfig;
-	/** Longest time between two polls of the Mill device that still counts as uninterrupted. */
+	/** Default settings used when the configuration states have not been created yet. */
+	config?: ConsumptionConfig;
+	/** Longest gap between Mill polls that still counts as continuous power. */
 	maxPollGapMs: number;
-	/** Longest time without an update of an external value, 0 for no limit. */
-	maxAgeMs: number;
 	/** Current time, replaceable for tests. */
 	now?: () => number;
 }
 
-/** Calculates and publishes the effective power and the energy of one device. */
+/** Calculates and publishes the effective power and total energy of one device. */
 export class ConsumptionMeter {
 	private readonly mutex = new Mutex();
-	private readonly config: ConsumptionConfig;
-	private readonly external: boolean;
-	private readonly integrator: PowerIntegrator;
+	private config: ConsumptionConfig;
+	private integrator: PowerIntegrator;
 	private readonly now: () => number;
 
 	private deviceId: string | undefined;
@@ -80,86 +64,98 @@ export class ConsumptionMeter {
 	private baseline: MeterBaseline | undefined;
 	private powerStatus: ConsumptionStatus = "waiting";
 	private energyStatus: ConsumptionStatus = "waiting";
-	private checkTimer: ioBroker.Timeout | undefined;
-	private checkPending = false;
-	private isStopping = false;
 	private updateFailed = false;
+	private stopping = false;
+	private integrationTimer: ioBroker.Timeout | undefined;
+	private externalPower: { value: number; changedAt: number } | undefined;
 
 	/**
-	 * @param adapter - Adapter instance
-	 * @param options - Settings of the device
+	 * @param adapter - Adapter instance.
+	 * @param options - Settings of the device.
 	 */
 	public constructor(
 		private readonly adapter: ioBroker.Adapter,
 		private readonly options: ConsumptionMeterOptions,
 	) {
-		this.config = options.config;
-		this.external = options.config.powerSource === "external";
-		this.integrator = new PowerIntegrator(this.external ? 3 * EXTERNAL_CHECK_INTERVAL_MS : options.maxPollGapMs);
+		this.config = options.config ?? parseConsumptionConfig({});
+		this.integrator = this.createIntegrator();
 		this.now = options.now ?? Date.now;
 	}
 
-	private get usesCounter(): boolean {
-		return this.external && this.config.energyStateId !== "";
+	/** @returns Whether an external power data point is selected. */
+	private get usesExternalPower(): boolean {
+		return this.config.powerSource === "external";
+	}
+
+	/** @returns Whether an external cumulative energy counter is selected. */
+	private get usesExternalCounter(): boolean {
+		return this.config.energySource === "external";
 	}
 
 	/**
-	 * Starts the calculation for an identified device and continues its stored energy.
-	 * Rejects if the stored energy cannot be read, because it must not start again at 0 then.
+	 * Starts the meter for an identified device and continues its stored energy.
+	 * A failed start is isolated by the adapter and must not stop the Mill device itself.
 	 *
-	 * @param deviceId - MAC-based device ID whose objects exist
+	 * @param deviceId - MAC-based device ID whose objects exist.
 	 */
 	public async start(deviceId: string): Promise<void> {
 		await this.stop();
 		await this.mutex.runExclusive(async () => {
-			const stored = await this.adapter.getStateAsync(`${deviceId}.${CONSUMPTION_STATES.energy}`);
-			this.energy = typeof stored?.val === "number" && stored.val > 0 ? stored.val : 0;
-			await this.loadBaseline(deviceId);
-
 			this.deviceId = deviceId;
-			this.isStopping = false;
-			this.integrator.interrupt();
-			this.powerStatus = "waiting";
-			this.energyStatus = "waiting";
+			this.stopping = false;
+			this.updateFailed = false;
 
-			const energySource: EnergySource = this.usesCounter
-				? "external_counter"
-				: this.external
-					? "external_calculated"
-					: "mill_calculated";
+			const stored = await this.adapter.getStateAsync(this.stateId(CONSUMPTION_STATES.energy));
+			this.energy = typeof stored?.val === "number" && Number.isFinite(stored.val) && stored.val >= 0 ? stored.val : 0;
+			await this.readConfiguration();
+			this.integrator = this.createIntegrator();
+			this.integrator.interrupt();
+			this.externalPower = undefined;
+			await this.loadBaseline();
+
+			this.powerStatus = this.config.powerSource === "none" ? "inactive" : "waiting";
+			this.energyStatus =
+				this.config.energySource === "none" ||
+				(this.config.energySource === "power" && this.config.powerSource === "none")
+					? "inactive"
+					: "waiting";
+
 			await this.write(CONSUMPTION_STATES.powerSource, this.config.powerSource);
-			await this.write(CONSUMPTION_STATES.energySource, energySource);
-			await this.writePower(undefined);
+			await this.write(CONSUMPTION_STATES.powerSourceId, this.config.powerStateId);
+			await this.write(CONSUMPTION_STATES.energySource, this.config.energySource);
+			await this.write(CONSUMPTION_STATES.energySourceId, this.config.energyStateId);
+			await this.write(CONSUMPTION_STATES.resetEnergyCounter, false);
+			await this.writePowerUnavailable(this.powerStatus);
 			await this.write(CONSUMPTION_STATES.powerStatus, this.powerStatus);
+			await this.writeEnergy(this.energy, QUALITY_BAD);
 			await this.write(CONSUMPTION_STATES.energyStatus, this.energyStatus);
-			await this.write(CONSUMPTION_STATES.energy, roundEnergy(this.energy));
-			await this.write(CONSUMPTION_STATES.counterReading, this.baseline?.value ?? null);
 		});
 
-		if (this.external) {
-			for (const id of new Set([this.config.powerStateId, this.config.energyStateId])) {
-				if (!checkDataPointId(id, this.adapter.namespace)) {
-					await this.adapter.subscribeForeignStatesAsync(id);
-				}
-			}
-			this.checkExternal();
-		}
+		await this.subscribeSelectedSources();
+		await this.refreshSelectedSources();
+		this.scheduleIntegration();
 	}
 
-	/** Stops the calculation. The energy is kept, the power is no longer known. */
+	/** Stops the meter but preserves the last numeric power and total energy values. */
 	public async stop(): Promise<void> {
-		this.isStopping = true;
-		this.clearCheckTimer();
+		this.stopping = true;
+		this.clearIntegrationTimer();
 		await this.mutex.runExclusive(async () => {
-			this.clearCheckTimer();
 			if (!this.deviceId) {
 				return;
 			}
 			try {
-				await this.writePower(undefined);
+				if (this.externalPower && this.config.energySource === "power") {
+					this.addExternalPowerToEnergy(this.now());
+				}
+				await this.writePowerUnavailable();
+				await this.writeEnergy(this.energy, QUALITY_BAD);
 				await this.write(CONSUMPTION_STATES.powerStatus, "inactive");
 				await this.write(CONSUMPTION_STATES.energyStatus, "inactive");
 			} finally {
+				this.powerStatus = "inactive";
+				this.energyStatus = "inactive";
+				this.externalPower = undefined;
 				this.deviceId = undefined;
 			}
 		});
@@ -168,191 +164,560 @@ export class ConsumptionMeter {
 	/**
 	 * Checks whether a changed state belongs to this meter.
 	 *
-	 * @param id - Full state ID
-	 * @returns Whether {@link checkExternal} should be called
+	 * @param id - Full state ID.
+	 * @returns Whether the state should be handled by this meter.
 	 */
 	public usesState(id: string): boolean {
-		return this.external && (id === this.config.powerStateId || id === this.config.energyStateId);
+		if (!this.deviceId) {
+			return false;
+		}
+		const ownStates = [
+			CONSUMPTION_STATES.powerSource,
+			CONSUMPTION_STATES.powerSourceId,
+			CONSUMPTION_STATES.energySource,
+			CONSUMPTION_STATES.energySourceId,
+			CONSUMPTION_STATES.resetEnergyCounter,
+		].map(state => this.stateId(state));
+		return (
+			ownStates.includes(id) ||
+			(this.usesExternalPower && id === this.config.powerStateId) ||
+			(this.usesExternalCounter && id === this.config.energyStateId)
+		);
 	}
 
 	/**
-	 * Processes the power reported by the Mill device. Ignored if an external source is selected.
+	 * Processes a state change from the device configuration or a selected external source.
 	 *
-	 * @param report - Result of one poll
+	 * @param id - Full state ID.
+	 * @param state - New state, or undefined when the source state was deleted.
 	 */
-	public onMillPower(report: MillPowerReport): void {
-		if (this.external) {
-			return;
-		}
-		const now = this.now();
-		this.enqueue(async () => {
-			const power = report.failed ? undefined : checkPower(report.power);
-			if (power === undefined) {
-				this.integrator.interrupt();
-			} else {
-				this.energy += this.integrator.addPolledValue(power, now);
-				await this.write(CONSUMPTION_STATES.energy, roundEnergy(this.energy));
+	public async handleStateChange(id: string, state: ioBroker.State | null | undefined): Promise<void> {
+		await this.enqueue(async () => {
+			if (!this.deviceId) {
+				return;
+			}
+			const ownPrefix = this.stateId("consumption.");
+			const relativeId = id.startsWith(ownPrefix) ? id.slice(ownPrefix.length) : "";
+
+			if (relativeId === "reset_energy_counter") {
+				if (state?.ack === false && state.val === true) {
+					await this.resetEnergyCounterLocked();
+					await this.write(CONSUMPTION_STATES.resetEnergyCounter, false);
+				}
+				return;
 			}
 
-			let status: ConsumptionStatus = "ok";
-			if (report.suspended) {
-				this.integrator.interrupt();
-				status = "inactive";
-			} else if (power === undefined) {
-				status = report.failed ? "unavailable" : "invalid";
+			if (state && state.ack === false) {
+				switch (relativeId) {
+					case "power_source":
+						await this.changeConfiguration("powerSource", state.val);
+						return;
+					case "power_source_id":
+						await this.changeConfiguration("powerStateId", state.val);
+						return;
+					case "energy_source":
+						await this.changeConfiguration("energySource", state.val);
+						return;
+					case "energy_source_id":
+						await this.changeConfiguration("energyStateId", state.val);
+						return;
+				}
 			}
-			await this.writePower(status === "ok" ? power : undefined);
-			// The device itself already logs a lost connection.
-			await this.setPowerStatus(status);
-			await this.setEnergyStatus(status);
+
+			if (state && state.ack !== true) {
+				return;
+			}
+			if (this.usesExternalPower && id === this.config.powerStateId) {
+				await this.updateExternalPower();
+			}
+			if (this.usesExternalCounter && id === this.config.energyStateId) {
+				await this.updateExternalCounter();
+			}
 		});
 	}
 
-	/** Reads the external data points now and schedules the next check. */
-	public checkExternal(): void {
-		// Changes that arrive before a waiting check has started are covered by that check.
-		if (!this.external || this.checkPending) {
+	/**
+	 * Processes the power reported by the Mill device. Ignored unless Mill is the selected source.
+	 *
+	 * @param report - Result of one poll.
+	 */
+	public onMillPower(report: MillPowerReport): void {
+		if (this.config.powerSource !== "mill") {
 			return;
 		}
-		this.checkPending = true;
-		this.enqueue(
-			async () => {
-				this.checkPending = false;
-				this.clearCheckTimer();
-				try {
-					await this.updateExternalPower();
-					if (this.usesCounter) {
-						await this.updateExternalCounter();
-					}
-				} finally {
-					this.scheduleCheck();
+		void this.enqueue(async () => {
+			if (this.config.powerSource !== "mill") {
+				return;
+			}
+			const now = this.now();
+			if (report.failed) {
+				this.integrator.interrupt();
+				await this.writePowerUnavailable();
+				await this.setPowerStatus("unavailable");
+				if (this.config.energySource === "power") {
+					await this.writeEnergy(this.energy, QUALITY_BAD);
+					await this.setEnergyStatus("unavailable");
 				}
-			},
-			() => {
-				this.checkPending = false;
-			},
-		);
-	}
+				return;
+			}
 
-	private async updateExternalPower(): Promise<void> {
-		const id = this.config.powerStateId;
-		const reading = await readDataPoint(this.adapter, id, this.options.maxAgeMs, this.now());
-		let status: ConsumptionStatus = "ok";
-		let reason = "";
-		let power: number | undefined;
-
-		if ("problem" in reading) {
-			status = reading.problem;
-			reason = reading.reason;
-		} else {
-			const watts = convertPower(reading.value, reading.unit);
-			power = checkPower(watts);
+			const power = checkPower(report.power);
 			if (power === undefined) {
-				status = "invalid";
-				reason =
-					watts === undefined
-						? `the unit "${reading.unit}" is not a power`
-						: `${reading.value} ${reading.unit ?? "W"} is not a plausible power`;
+				this.integrator.interrupt();
+				await this.writePowerUnavailable();
+				await this.setPowerStatus("invalid");
+				if (this.config.energySource === "power") {
+					await this.writeEnergy(this.energy, QUALITY_BAD);
+					await this.setEnergyStatus("invalid");
+				}
+				return;
 			}
-		}
 
-		if (power === undefined || "problem" in reading) {
-			this.integrator.interrupt();
-		} else {
-			const added = this.integrator.addHeldValue(power, reading.changedAt, this.now());
-			if (!this.usesCounter) {
-				this.energy += added;
-				await this.write(CONSUMPTION_STATES.energy, roundEnergy(this.energy));
+			await this.write(CONSUMPTION_STATES.power, power);
+			await this.setPowerStatus("ok");
+			if (this.config.energySource === "power") {
+				this.energy += this.integrator.addPolledValue(power, now);
+				await this.writeEnergy(this.energy, 0);
+				await this.setEnergyStatus("ok");
 			}
-		}
-
-		await this.writePower(power);
-		if (await this.setPowerStatus(status)) {
-			this.logSourceChange("power", id, status, reason);
-		}
-		if (!this.usesCounter) {
-			await this.setEnergyStatus(status);
-		}
+		});
 	}
 
-	private async updateExternalCounter(): Promise<void> {
-		const id = this.config.energyStateId;
-		const reading = await readDataPoint(this.adapter, id, this.options.maxAgeMs, this.now());
-		let status: ConsumptionStatus = "ok";
-		let reason = "";
-
-		if ("problem" in reading) {
-			status = reading.problem;
-			reason = reading.reason;
-		} else {
-			const value = convertEnergy(reading.value, reading.unit, this.config.energyUnit);
-			if (value === undefined) {
-				status = "invalid";
-				reason = reading.unit
-					? `the unit "${reading.unit}" is not an energy`
-					: "the data point has no unit, select one in the configuration";
-			} else if (value < 0) {
-				status = "invalid";
-				reason = "the counter reading is negative";
-			} else {
-				await this.addCounterReading(value);
+	/** Reads the currently selected external source or sources once, e.g. after startup. */
+	public async refreshSelectedSources(): Promise<void> {
+		await this.enqueue(async () => {
+			if (this.usesExternalPower) {
+				await this.updateExternalPower();
+			} else if (this.config.powerSource === "none") {
+				await this.writePowerUnavailable();
+				await this.setPowerStatus("inactive");
 			}
-		}
-
-		if (await this.setEnergyStatus(status)) {
-			this.logSourceChange("energy", id, status, reason);
-		}
-	}
-
-	private async addCounterReading(value: number): Promise<void> {
-		const step = advanceMeter(this.baseline, value, this.now());
-		if (step.event) {
-			this.adapter.log.info(
-				`Energy counter ${this.config.energyStateId} of ${this.options.name} ${
-					step.event === "reset" ? "was reset" : "made an implausible jump"
-				} (${this.baseline?.value} -> ${value} kWh). Counting continues from the new reading.`,
-			);
-		}
-		this.baseline = step.baseline;
-		// The reading is stored first: an interruption between the two writes must not count energy twice.
-		await this.write(CONSUMPTION_STATES.counterReading, step.baseline.value);
-		this.energy += step.added;
-		await this.write(CONSUMPTION_STATES.energy, roundEnergy(this.energy));
+			if (this.usesExternalCounter) {
+				await this.updateExternalCounter();
+			} else if (
+				this.config.energySource === "none" ||
+				(this.config.energySource === "power" && this.config.powerSource === "none")
+			) {
+				await this.writeEnergy(this.energy, 0);
+				await this.setEnergyStatus("inactive");
+			}
+		});
 	}
 
 	/**
-	 * Restores the last reading of the external counter, so energy counted while the adapter was stopped is
-	 * included. A reading of another data point is discarded.
-	 *
-	 * @param deviceId - MAC-based device ID
+	 * Resets the internal cumulative energy counter. An external energy counter is only read to establish
+	 * a new baseline; it is never modified.
 	 */
-	private async loadBaseline(deviceId: string): Promise<void> {
+	public async resetEnergyCounter(): Promise<void> {
+		await this.enqueue(async () => this.resetEnergyCounterLocked());
+	}
+
+	/** Resets the total while the meter mutex is held. */
+	private async resetEnergyCounterLocked(): Promise<void> {
+		this.energy = 0;
+		this.integrator.interrupt();
+		if (this.usesExternalPower && this.config.energySource === "power" && this.externalPower) {
+			const now = this.now();
+			this.externalPower = { ...this.externalPower, changedAt: now };
+			this.integrator.addHeldValue(this.externalPower.value, now, now);
+		}
+		if (this.usesExternalCounter) {
+			const reading = await readDataPoint(this.adapter, this.config.energyStateId);
+			if ("problem" in reading) {
+				this.baseline = undefined;
+				await this.persistBaseline();
+				await this.writeEnergy(this.energy, QUALITY_BAD);
+				await this.setEnergyStatus(reading.problem);
+				this.logSourceChange("energy", this.config.energyStateId, reading.problem, reading.reason);
+				return;
+			}
+			const value = convertEnergy(reading.value, reading.unit);
+			if (value === undefined || value < 0 || !Number.isFinite(value)) {
+				this.baseline = undefined;
+				await this.persistBaseline();
+				await this.writeEnergy(this.energy, QUALITY_BAD);
+				await this.setEnergyStatus("invalid");
+				this.logSourceChange("energy", this.config.energyStateId, "invalid", "the counter value or unit is invalid");
+				return;
+			}
+			this.baseline = { value, ts: this.now() };
+			await this.persistBaseline();
+			await this.writeEnergy(this.energy, 0);
+			await this.setEnergyStatus("ok");
+			return;
+		}
+
 		this.baseline = undefined;
-		const stateId = `${deviceId}.${CONSUMPTION_STATES.counterReading}`;
-		const counterId = this.usesCounter ? this.config.energyStateId : "";
-		const object = await this.adapter.getObjectAsync(stateId);
-		if (object?.native.counterId === counterId) {
-			const stored = await this.adapter.getStateAsync(stateId);
-			if (counterId && typeof stored?.val === "number") {
-				this.baseline = { value: stored.val, ts: stored.lc };
+		await this.persistBaseline();
+		await this.writeEnergy(this.energy, 0);
+		if (this.config.energySource === "none" || this.config.powerSource === "none") {
+			await this.setEnergyStatus("inactive");
+		} else {
+			await this.setEnergyStatus("waiting");
+		}
+	}
+
+	/**
+	 * Validates and applies one writable source setting from the consumption channel.
+	 *
+	 * @param key - Setting being changed.
+	 * @param value - Unacknowledged value written by the user or a script.
+	 */
+	private async changeConfiguration(
+		key: "powerSource" | "powerStateId" | "energySource" | "energyStateId",
+		value: ioBroker.StateValue,
+	): Promise<void> {
+		const previous = this.config;
+		let next: ConsumptionConfig = { ...previous };
+		let accepted: string;
+
+		switch (key) {
+			case "powerSource":
+				if (value !== "mill" && value !== "external" && value !== "none") {
+					this.adapter.log.warn(`Invalid power source for ${this.options.name}: ${sanitizeLogMessage(String(value))}.`);
+					await this.write(CONSUMPTION_STATES.powerSource, previous.powerSource);
+					return;
+				}
+				next = { ...next, powerSource: value };
+				accepted = value;
+				break;
+			case "powerStateId":
+			case "energyStateId":
+				if (typeof value !== "string") {
+					this.adapter.log.warn(`Invalid external data point ID for ${this.options.name}.`);
+					await this.write(key === "powerStateId" ? CONSUMPTION_STATES.powerSourceId : CONSUMPTION_STATES.energySourceId,
+						key === "powerStateId" ? previous.powerStateId : previous.energyStateId);
+					return;
+				}
+				accepted = value.trim();
+				next = key === "powerStateId"
+					? { ...next, powerStateId: accepted }
+					: { ...next, energyStateId: accepted };
+				break;
+			case "energySource":
+				if (value !== "power" && value !== "external" && value !== "none") {
+					this.adapter.log.warn(`Invalid energy source for ${this.options.name}: ${sanitizeLogMessage(String(value))}.`);
+					await this.write(CONSUMPTION_STATES.energySource, previous.energySource);
+					return;
+				}
+				next = { ...next, energySource: value };
+				accepted = value;
+				break;
+		}
+
+		const powerChanged =
+			previous.powerSource !== next.powerSource ||
+			(next.powerSource === "external" && previous.powerStateId !== next.powerStateId);
+		const energyChanged =
+			previous.energySource !== next.energySource ||
+			(next.energySource === "external" && previous.energyStateId !== next.energyStateId);
+		if (!powerChanged && !energyChanged) {
+			this.config = next;
+			const unchangedSourceId =
+				key === "powerSource"
+					? CONSUMPTION_STATES.powerSource
+					: key === "powerStateId"
+						? CONSUMPTION_STATES.powerSourceId
+					: key === "energySource"
+						? CONSUMPTION_STATES.energySource
+						: CONSUMPTION_STATES.energySourceId;
+			await this.write(unchangedSourceId, accepted);
+			return;
+		}
+
+		// Finish the previous external-power interval before changing its source or energy mode.
+		if (previous.powerSource === "external" && previous.energySource === "power" && this.externalPower) {
+			this.addExternalPowerToEnergy(this.now());
+			await this.writeEnergy(this.energy, 0);
+		}
+
+		this.config = next;
+		const stateId =
+			key === "powerSource"
+				? CONSUMPTION_STATES.powerSource
+				: key === "powerStateId"
+					? CONSUMPTION_STATES.powerSourceId
+					: key === "energySource"
+						? CONSUMPTION_STATES.energySource
+						: CONSUMPTION_STATES.energySourceId;
+		await this.write(stateId, accepted);
+
+		if (powerChanged) {
+			this.clearIntegrationTimer();
+			this.integrator = this.createIntegrator();
+			this.integrator.interrupt();
+			this.externalPower = undefined;
+			if (this.usesExternalPower) {
+				await this.subscribeSource(this.config.powerStateId);
+				await this.updateExternalPower();
+			} else {
+				if (this.config.powerSource === "none") {
+					await this.writePowerUnavailable();
+					await this.setPowerStatus("inactive");
+				} else {
+					await this.writePowerUnavailable();
+					await this.setPowerStatus("waiting");
+				}
+				if (this.config.energySource === "power") {
+					await this.writeEnergy(this.energy, this.config.powerSource === "none" ? 0 : QUALITY_BAD);
+					await this.setEnergyStatus(this.config.powerSource === "none" ? "inactive" : "waiting");
+				}
+			}
+		}
+
+		if (energyChanged) {
+			this.clearIntegrationTimer();
+			this.integrator = this.createIntegrator();
+			this.integrator.interrupt();
+			this.baseline = undefined;
+			await this.persistBaseline();
+			if (this.usesExternalCounter) {
+				await this.subscribeSource(this.config.energyStateId);
+				await this.updateExternalCounter();
+			} else if (this.config.energySource === "power") {
+				if (this.usesExternalPower) {
+					await this.updateExternalPower();
+				} else {
+					await this.writeEnergy(this.energy, 0);
+					await this.setEnergyStatus(this.config.powerSource === "none" ? "inactive" : "waiting");
+				}
+			} else {
+				await this.writeEnergy(this.energy, 0);
+				await this.setEnergyStatus("inactive");
+			}
+		}
+	}
+
+	/** Reads, validates and publishes the selected external power source. */
+	private async updateExternalPower(): Promise<void> {
+		const id = this.config.powerStateId;
+		const reading = await readDataPoint(this.adapter, id);
+		if ("problem" in reading) {
+			this.addExternalPowerToEnergy(this.now());
+			this.integrator.interrupt();
+			this.externalPower = undefined;
+			this.clearIntegrationTimer();
+			await this.writePowerUnavailable(reading.problem);
+			if (await this.setPowerStatus(reading.problem)) {
+				this.logSourceChange("power", id, reading.problem, reading.reason);
+			}
+			if (this.config.energySource === "power") {
+				await this.writeEnergy(this.energy, QUALITY_BAD);
+				await this.setEnergyStatus(reading.problem);
 			}
 			return;
 		}
-		// Remove the old reading before the new counter is recorded; the opposite order could mix them up.
-		await this.adapter.setState(stateId, null, true);
-		await this.adapter.extendObject(stateId, { native: { counterId } });
-	}
 
-	private logSourceChange(kind: "power" | "energy", id: string, status: ConsumptionStatus, reason: string): void {
-		if (status === "ok") {
-			this.adapter.log.info(`External ${kind} data point ${id} of ${this.options.name} provides valid values.`);
+		const watts = convertPower(reading.value, reading.unit);
+		const power = checkPower(watts);
+		if (power === undefined) {
+			this.addExternalPowerToEnergy(this.now());
+			this.integrator.interrupt();
+			this.externalPower = undefined;
+			this.clearIntegrationTimer();
+			const reason = watts === undefined
+				? `the unit "${reading.unit ?? ""}" is missing or is not a power unit`
+				: `${reading.value} ${reading.unit ?? ""} is not a plausible power`;
+			await this.writePowerUnavailable();
+			if (await this.setPowerStatus("invalid")) {
+				this.logSourceChange("power", id, "invalid", reason);
+			}
+			if (this.config.energySource === "power") {
+				await this.writeEnergy(this.energy, QUALITY_BAD);
+				await this.setEnergyStatus("invalid");
+			}
 			return;
 		}
-		this.adapter.log.warn(
-			`External ${kind} data point${id ? ` ${sanitizeLogMessage(id)}` : ""} of ${this.options.name} cannot be used: ${sanitizeLogMessage(reason)}. The Mill value is not used as a substitute.`,
-		);
+
+		const added = this.integrator.addHeldValue(power, reading.changedAt, this.now());
+		await this.write(CONSUMPTION_STATES.power, power);
+		if (await this.setPowerStatus("ok")) {
+			this.logSourceChange("power", id, "ok", "");
+		}
+		this.externalPower = { value: power, changedAt: reading.changedAt };
+		if (this.config.energySource === "power") {
+			this.energy += added;
+			await this.writeEnergy(this.energy, 0);
+			await this.setEnergyStatus("ok");
+		}
+		this.scheduleIntegration();
 	}
 
+	/** Reads the selected cumulative energy counter and adds only its new delta. */
+	private async updateExternalCounter(): Promise<void> {
+		const id = this.config.energyStateId;
+		const reading = await readDataPoint(this.adapter, id);
+		if ("problem" in reading) {
+			await this.writeEnergy(this.energy, QUALITY_BAD);
+			if (await this.setEnergyStatus(reading.problem)) {
+				this.logSourceChange("energy", id, reading.problem, reading.reason);
+			}
+			return;
+		}
+
+		const value = convertEnergy(reading.value, reading.unit);
+		if (value === undefined || value < 0 || !Number.isFinite(value)) {
+			const reason = reading.unit
+				? `the unit "${reading.unit}" is not an energy unit or the reading is negative`
+				: "the data point has no energy unit";
+			await this.writeEnergy(this.energy, QUALITY_BAD);
+			if (await this.setEnergyStatus("invalid")) {
+				this.logSourceChange("energy", id, "invalid", reason);
+			}
+			return;
+		}
+
+		const step = advanceMeter(this.baseline, value, this.now());
+		if (step.event) {
+			const event = step.event === "reset" ? "was reset" : "made an implausible jump";
+			this.adapter.log.info(
+				`Energy counter ${id} of ${this.options.name} ${event} ` +
+					`(${this.baseline?.value} -> ${value} kWh). Counting continues from the new reading.`,
+			);
+		}
+		this.baseline = step.baseline;
+		// Store the baseline first. An interruption between writes can lose one increment, but never count it twice.
+		await this.persistBaseline();
+		this.energy += step.added;
+		await this.writeEnergy(this.energy, 0);
+		if (await this.setEnergyStatus("ok")) {
+			this.logSourceChange("energy", id, "ok", "");
+		}
+	}
+
+	/** Loads the writable source selectors and data point IDs from the device object tree. */
+	private async readConfiguration(): Promise<void> {
+		const source = await this.adapter.getStateAsync(this.stateId(CONSUMPTION_STATES.powerSource));
+		const sourceId = await this.adapter.getStateAsync(this.stateId(CONSUMPTION_STATES.powerSourceId));
+		const energySource = await this.adapter.getStateAsync(this.stateId(CONSUMPTION_STATES.energySource));
+		const energySourceId = await this.adapter.getStateAsync(this.stateId(CONSUMPTION_STATES.energySourceId));
+		this.config = parseConsumptionConfig({
+			powerSource: source?.val ?? this.config.powerSource,
+			powerStateId: sourceId?.val ?? this.config.powerStateId,
+			energySource: energySource?.val ?? this.config.energySource,
+			energyStateId: energySourceId?.val ?? this.config.energyStateId,
+		});
+	}
+
+	/** Restores the selected external counter baseline from the energy state's native metadata. */
+	private async loadBaseline(): Promise<void> {
+		const object = await this.adapter.getObjectAsync(this.stateId(CONSUMPTION_STATES.energy));
+		const native =
+			object && typeof object.native === "object" && object.native !== null
+				? (object.native as Record<string, unknown>)
+				: {};
+		if (
+			this.usesExternalCounter &&
+			native.externalCounterId === this.config.energyStateId &&
+			typeof native.externalCounterValue === "number" &&
+			Number.isFinite(native.externalCounterValue) &&
+			typeof native.externalCounterTs === "number"
+		) {
+			this.baseline = {
+				value: native.externalCounterValue,
+				ts: native.externalCounterTs,
+			};
+		} else {
+			this.baseline = undefined;
+			await this.persistBaseline();
+		}
+	}
+
+	/** Persists the external counter baseline without changing the cumulative energy value. */
+	private async persistBaseline(): Promise<void> {
+		if (!this.deviceId) {
+			return;
+		}
+		const stateId = this.stateId(CONSUMPTION_STATES.energy);
+		const object = await this.adapter.getObjectAsync(stateId);
+		const native =
+			object && typeof object.native === "object" && object.native !== null
+				? (object.native as Record<string, unknown>)
+				: {};
+		await this.adapter.extendObject(stateId, {
+			native: {
+				...native,
+				externalCounterId: this.usesExternalCounter ? this.config.energyStateId : "",
+				externalCounterValue: this.baseline?.value ?? null,
+				externalCounterTs: this.baseline?.ts ?? 0,
+			},
+		});
+	}
+
+	/** Subscribes only to the currently selected external source states. */
+	private async subscribeSelectedSources(): Promise<void> {
+		if (this.usesExternalPower) {
+			await this.subscribeSource(this.config.powerStateId);
+		}
+		if (this.usesExternalCounter) {
+			await this.subscribeSource(this.config.energyStateId);
+		}
+	}
+
+	/** Subscribes to one valid external state ID; invalid or local IDs are not subscribed. */
+	private async subscribeSource(id: string): Promise<void> {
+		if (!checkDataPointId(id, this.adapter.namespace)) {
+			try {
+				await this.adapter.subscribeForeignStatesAsync(id);
+			} catch (error) {
+				const reason = error instanceof Error ? error.message : String(error);
+				this.adapter.log.warn(
+					`Could not subscribe to external data point ${sanitizeLogMessage(id)}: ${sanitizeLogMessage(reason)}`,
+				);
+			}
+		}
+	}
+
+	/**
+	 * Adds energy from the last accepted external power value without re-reading the foreign state.
+	 * This timer only integrates a known value; it does not check source availability.
+	 *
+	 * @param now - Current time.
+	 */
+	private addExternalPowerToEnergy(now: number): void {
+		if (!this.externalPower || this.config.energySource !== "power") {
+			return;
+		}
+		this.energy += this.integrator.addHeldValue(this.externalPower.value, this.externalPower.changedAt, now);
+	}
+
+	/** Schedules energy integration for a stable external power value, without polling its source. */
+	private scheduleIntegration(): void {
+		this.clearIntegrationTimer();
+		if (
+			this.stopping ||
+			!this.deviceId ||
+			!this.externalPower ||
+			this.config.powerSource !== "external" ||
+			this.config.energySource !== "power"
+		) {
+			return;
+		}
+		this.integrationTimer = this.adapter.setTimeout(() => {
+			this.integrationTimer = undefined;
+			void this.enqueue(async () => {
+				this.addExternalPowerToEnergy(this.now());
+				await this.writeEnergy(this.energy, 0);
+				await this.setEnergyStatus("ok");
+				this.scheduleIntegration();
+			});
+		}, 30_000);
+	}
+
+	/** Cancels the timer used to integrate an unchanged external power value. */
+	private clearIntegrationTimer(): void {
+		if (this.integrationTimer !== undefined) {
+			this.adapter.clearTimeout(this.integrationTimer);
+			this.integrationTimer = undefined;
+		}
+	}
+
+	/**
+	 * Writes the power status state.
+	 *
+	 * @param status - New status.
+	 * @returns Whether the status changed.
+	 */
 	private async setPowerStatus(status: ConsumptionStatus): Promise<boolean> {
 		const changed = status !== this.powerStatus;
 		this.powerStatus = status;
@@ -360,6 +725,12 @@ export class ConsumptionMeter {
 		return changed;
 	}
 
+	/**
+	 * Writes the energy status state.
+	 *
+	 * @param status - New status.
+	 * @returns Whether the status changed.
+	 */
 	private async setEnergyStatus(status: ConsumptionStatus): Promise<boolean> {
 		const changed = status !== this.energyStatus;
 		this.energyStatus = status;
@@ -367,27 +738,86 @@ export class ConsumptionMeter {
 		return changed;
 	}
 
-	private async writePower(power: number | undefined): Promise<void> {
-		await this.write(CONSUMPTION_STATES.power, power ?? null, power === undefined ? QUALITY_BAD : 0);
+	/** Marks power unavailable while retaining the last numeric value. */
+	private async writePowerUnavailable(): Promise<void> {
+		if (!this.deviceId) {
+			return;
+		}
+		const current = await this.adapter.getStateAsync(this.stateId(CONSUMPTION_STATES.power));
+		await this.write(CONSUMPTION_STATES.power, current?.val ?? null, QUALITY_BAD);
 	}
 
+	/** Writes the cumulative total rounded to the adapter's storage precision. */
+	private async writeEnergy(value: number, quality: 0 | typeof QUALITY_BAD): Promise<void> {
+		await this.write(CONSUMPTION_STATES.energy, roundEnergy(value), quality);
+	}
+
+	/** Writes an acknowledged state only when its value or quality needs to change. */
 	private async write(id: string, value: ioBroker.StateValue, quality: 0 | typeof QUALITY_BAD = 0): Promise<void> {
-		if (this.deviceId) {
-			await this.adapter.setStateChangedAsync(`${this.deviceId}.${id}`, { val: value, ack: true, q: quality });
+		if (!this.deviceId) {
+			return;
+		}
+		const stateId = this.stateId(id);
+		const current = await this.adapter.getStateAsync(stateId);
+		if (current?.val === value && current.ack === true && (current.q ?? 0) === quality) {
+			return;
+		}
+		const nextState = { val: value, ack: true, q: quality };
+		if (current?.val !== value) {
+			await this.adapter.setStateChanged(stateId, nextState);
+		} else {
+			// setStateChanged compares values; a quality-only change still needs to be persisted.
+			await this.adapter.setState(stateId, nextState);
 		}
 	}
 
 	/**
-	 * Runs updates one after the other. A failing database is logged once until an update succeeds again.
+	 * Builds a state ID relative to this adapter instance.
 	 *
-	 * @param update - Update to run while the meter is started
-	 * @param skipped - Called instead if the meter has been stopped
+	 * @param id - State ID relative to the device root.
+	 * @returns Full adapter state ID.
 	 */
-	private enqueue(update: () => Promise<void>, skipped?: () => void): void {
-		void this.mutex
+	private stateId(id: string): string {
+		return `${this.deviceId ? `${this.deviceId}.` : ""}${id}`;
+	}
+
+	/** Creates an integrator with the gap limit appropriate for the selected power source. */
+	private createIntegrator(): PowerIntegrator {
+		return new PowerIntegrator(
+			this.config.powerSource === "external" ? Number.MAX_SAFE_INTEGER : this.options.maxPollGapMs,
+		);
+	}
+
+	/** Logs a selected external source only when its usable status changes.
+	 *
+	 * @param kind - Power or energy source.
+	 * @param id - Selected external state ID.
+	 * @param status - Current source status.
+	 * @param reason - Explanation for an unavailable or invalid value.
+	 */
+	private async logSourceChange(
+		kind: "power" | "energy",
+		id: string,
+		status: ConsumptionStatus,
+		reason: string,
+	): Promise<void> {
+		if (status === "ok") {
+			this.adapter.log.info(`External ${kind} data point ${id} of ${this.options.name} provides valid values.`);
+			return;
+		}
+		const source = `External ${kind} data point${id ? ` ${sanitizeLogMessage(id)}` : ""} of ${this.options.name}`;
+		this.adapter.log.warn(`${source} cannot be used: ${sanitizeLogMessage(reason)}.`);
+	}
+
+	/**
+	 * Runs updates one after another. A failing state database is logged once until an update succeeds again.
+	 *
+	 * @param update - Update to run while the meter is started.
+	 */
+	private enqueue(update: () => Promise<void>): Promise<void> {
+		return this.mutex
 			.runExclusive(async () => {
-				if (!this.deviceId) {
-					skipped?.();
+				if (!this.deviceId || this.stopping) {
 					return;
 				}
 				await update();
@@ -397,27 +827,11 @@ export class ConsumptionMeter {
 				this.integrator.interrupt();
 				if (!this.updateFailed) {
 					this.updateFailed = true;
+					const reason = error instanceof Error ? error.message : String(error);
 					this.adapter.log.warn(
-						`Could not update the consumption of ${this.options.name}: ${sanitizeLogMessage(error instanceof Error ? error.message : String(error))}`,
+						`Could not update the consumption of ${this.options.name}: ${sanitizeLogMessage(reason)}`,
 					);
 				}
 			});
-	}
-
-	private scheduleCheck(): void {
-		if (this.isStopping) {
-			return;
-		}
-		this.checkTimer = this.adapter.setTimeout(() => {
-			this.checkTimer = undefined;
-			this.checkExternal();
-		}, EXTERNAL_CHECK_INTERVAL_MS);
-	}
-
-	private clearCheckTimer(): void {
-		if (this.checkTimer !== undefined) {
-			this.adapter.clearTimeout(this.checkTimer);
-			this.checkTimer = undefined;
-		}
 	}
 }

@@ -262,8 +262,8 @@ export interface CardParameters {
 	modelName?: string;
 	/** Current value of control-status.control_signal, if known */
 	controlSignal?: ioBroker.StateValue;
-	/** Whether the power is measured by an external data point instead of the device */
-	externalPower?: boolean;
+	/** Whether the total energy line is enabled for this device. */
+	showEnergyInDeviceManager?: boolean;
 	/** Existing states of the device: relative ID -> object */
 	objects: Record<string, ioBroker.Object | undefined>;
 	/** Handler of the on/off toggle */
@@ -461,18 +461,34 @@ export function buildCard(p: CardParameters): DeviceInfo<string> {
 			xs: 12,
 		};
 	}
-	numberLine("power", p.externalPower ? S.effectivePower : S.currentPower, DM_TEXTS["Heating power"], "W", 0);
-	if (p.externalPower && has(S.powerStatus)) {
-		// The power line is empty while the external data point fails: say so instead of just hiding it.
+	// The card always displays the effective power selected in consumption.power.
+	numberLine("power", S.effectivePower, DM_TEXTS["Heating power"], "W", 0);
+	if (items.power && has(S.powerSource)) {
+		items.power.dependsOnStates = { v: full(S.effectivePower), p: full(S.powerSource) };
+		items.power.hidden =
+			"_states.p?.val === 'none' || !(typeof _states.v?.val === 'number' && isFinite(_states.v.val))";
+	}
+	if (has(S.powerStatus)) {
 		items.powerProblem = {
 			type: "staticText",
 			text: DM_TEXTS["Power measurement not available"],
-			dependsOnStates: { s: full(S.powerStatus) },
-			hidden: "!_states.s?.val || _states.s.val === 'ok' || _states.s.val === 'waiting'",
+			dependsOnStates: { s: full(S.powerStatus), p: full(S.powerSource) },
+			hidden: "!_states.s?.val || _states.s.val === 'ok' || _states.s.val === 'waiting' || _states.p?.val === 'none'",
 			xs: 12,
 		};
 	}
-	numberLine("energy", S.energy, DM_TEXTS["Energy consumed"], "kWh", 2);
+	if (p.showEnergyInDeviceManager) {
+		numberLine("energy", S.energy, DM_TEXTS["Energy consumed"], "kWh", 2);
+		if (has(S.energyStatus)) {
+			items.energyProblem = {
+				type: "staticText",
+				text: DM_TEXTS["Energy measurement not available"],
+				dependsOnStates: { s: full(S.energyStatus) },
+				hidden: "!_states.s?.val || _states.s.val === 'ok' || _states.s.val === 'waiting' || _states.s.val === 'inactive'",
+				xs: 12,
+			};
+		}
+	}
 	if (source === "power") {
 		// Oil heaters: the set heating level (40/60/100 % of the rated power), a setting, not a live value
 		numberLine("heatingLevel", S.heatingLevel, DM_TEXTS["Heating level"], "%", 0);
@@ -522,7 +538,6 @@ export class MillDeviceManagement extends DeviceManagement {
 			let deviceType: string | undefined;
 			let modelName: string | undefined;
 			let controlSignal: ioBroker.StateValue | undefined;
-			let externalPower = false;
 			if (objectId) {
 				const prefix = `${ns}.${objectId}.`;
 				const own = await this.adapter.getForeignObjectsAsync(`${prefix}*`, "state");
@@ -535,8 +550,6 @@ export class MillDeviceManagement extends DeviceManagement {
 				modelName = typeof nameState?.val === "string" ? nameState.val : undefined;
 				const signalState = await this.adapter.getForeignStateAsync(`${prefix}${S.controlSignal}`);
 				controlSignal = signalState?.val ?? null;
-				const sourceState = await this.adapter.getForeignStateAsync(`${prefix}${S.powerSource}`);
-				externalPower = sourceState?.val === "external";
 			}
 			const exists = Object.keys(objects).length > 0;
 			context.addDevice(
@@ -548,7 +561,7 @@ export class MillDeviceManagement extends DeviceManagement {
 					deviceType,
 					modelName,
 					controlSignal,
-					externalPower,
+					showEnergyInDeviceManager: device.showEnergyInDeviceManager,
 					objects,
 					toggle: ctx => this.togglePower(device, ctx),
 				}),

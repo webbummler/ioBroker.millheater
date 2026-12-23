@@ -9,7 +9,7 @@ import { StringDecoder } from "node:string_decoder";
 import { E_ALREADY_LOCKED, E_CANCELED, Mutex, tryAcquire } from "async-mutex";
 import { sanitizeLogMessage, formatTimestamp, parseLocalDateTime, isValidNumber } from "./utils";
 import { isThermostatMode, MODE_OFF } from "./deviceManagement";
-import type { MillPowerReport } from "./consumptionMeter";
+import type { MillPowerReport } from "./millPowerReport";
 
 /**
  * Configuration settings for a Mill heater device.
@@ -21,6 +21,8 @@ export interface MillHeaterDeviceConfig {
 	host: string;
 	/** Whether polling should continue while the heater is switched off. */
 	pollWhenOff: boolean;
+	/** Whether total energy is shown on this device's Device Manager card. */
+	showEnergyInDeviceManager?: boolean;
 }
 
 /**
@@ -327,6 +329,7 @@ export class MillHeaterDevice {
 		//falling back to the host
 		this.userDefinedName = config.userDefinedName?.trim() || this.host;
 		this.pollWhenOff = config.pollWhenOff !== false;
+		this.showEnergyInDeviceManagerValue = config.showEnergyInDeviceManager === true;
 		this.apiTimeout = apiTimeout;
 		this.pollInterval1 = pollInterval1;
 		this.pollInterval2 = pollInterval2;
@@ -345,6 +348,11 @@ export class MillHeaterDevice {
 	/** Configured host, either an IP address or a hostname. */
 	public get configuredHost(): string {
 		return this.host;
+	}
+
+	/** Whether the Device Manager card should include the total energy line. */
+	public get showEnergyInDeviceManager(): boolean {
+		return this.showEnergyInDeviceManagerValue;
 	}
 
 	/**
@@ -1595,6 +1603,7 @@ export class MillHeaterDevice {
 		this.adapter.log.debug(`Control status response processed for ${this.host}.`);
 	}
 
+	/** Forwards the unmodified Mill power result to the adapter-level consumer. */
 	private reportPower(report: MillPowerReport): void {
 		if (!this.isUnloading) {
 			this.callbacks.onPowerReported?.(this, report);

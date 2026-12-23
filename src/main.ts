@@ -11,7 +11,6 @@ import * as utils from "@iobroker/adapter-core";
 import { MillHeaterDevice, type MillHeaterDeviceCallbacks, type MillHeaterDeviceConfig } from "./lib/millHeaterDevice";
 import { DEVICE_CHANNELS, DEVICE_STATES } from "./lib/deviceStates";
 import { MillDeviceManagement } from "./lib/deviceManagement";
-import { parseConsumptionConfig, type ConsumptionConfig } from "./lib/consumption";
 import { CONSUMPTION_STATES, ConsumptionMeter, QUALITY_BAD } from "./lib/consumptionMeter";
 import { getConfiguredMillDeviceMacAddresses } from "./lib/millDeviceIdentity";
 import { MillMdnsDiscovery } from "./lib/millMdnsDiscovery";
@@ -26,11 +25,10 @@ import {
 	mergePendingDiscoveryHosts,
 	verifyAndMergeMillDevices,
 } from "./lib/millDiscoveryWorkflow";
-import { isValidDeviceHost, isValidNumber, normalizeHost, normalizeHostIfValid, sanitizeLogMessage } from "./lib/utils";
+import { isValidDeviceHost, normalizeHost, normalizeHostIfValid, sanitizeLogMessage } from "./lib/utils";
 
 interface ConfiguredMillDevice extends MillHeaterDeviceConfig {
 	host: string;
-	consumption: ConsumptionConfig;
 }
 
 class Millheater extends utils.Adapter {
@@ -63,7 +61,6 @@ class Millheater extends utils.Adapter {
 
 	// Must match the limits in admin/jsonConfig.json
 	private readonly pollInterval2Max = 86400;
-	private readonly externalValueMaxAgeMax = 10080;
 
 	public constructor(options: Partial<utils.AdapterOptions> = {}) {
 		super({
@@ -161,14 +158,21 @@ class Millheater extends utils.Adapter {
 			createObjects: async device => {
 				await this.createDeviceObjects(device);
 				if (device.id && !this.isUnloading) {
-					await this.consumptionMeters.get(device)?.start(device.id);
+					try {
+						await this.consumptionMeters.get(device)?.start(device.id);
+					} catch (error) {
+						const reason = error instanceof Error ? error.message : String(error);
+						this.log.warn(
+							`Consumption measurement could not be started for ${device.userDefinedName}: ${reason}. ` +
+								"The Mill device will continue to work.",
+						);
+					}
 				}
 			},
 			onConnectionChanged: () => this.updateInstanceConnectionState(),
 			onPowerReported: (device, report) => this.consumptionMeters.get(device)?.onMillPower(report),
 		};
 
-		const maxAgeMs = this.readExternalValueMaxAge() * 60_000;
 		// One skipped poll cycle, including the requests that run between two polls, is not a gap yet.
 		const maxPollGapMs = (2 * this.pollInterval1 + 4 * this.apiTimeout) * 1000;
 
@@ -186,9 +190,7 @@ class Millheater extends utils.Adapter {
 				device,
 				new ConsumptionMeter(this, {
 					name: device.userDefinedName,
-					config: config.consumption,
 					maxPollGapMs,
-					maxAgeMs,
 				}),
 			);
 		}
@@ -208,25 +210,6 @@ class Millheater extends utils.Adapter {
 				}
 			}),
 		);
-	}
-
-	/**
-	 * Reads the optional age limit of external values. Configurations of older versions do not contain it.
-	 *
-	 * @returns Age limit in minutes, 0 for no limit
-	 */
-	private readExternalValueMaxAge(): number {
-		const maxAge: unknown = this.config.externalValueMaxAge;
-		if (maxAge === undefined || maxAge === null) {
-			return 0;
-		}
-		if (!isValidNumber(maxAge, { integer: true, min: 0, max: this.externalValueMaxAgeMax })) {
-			this.log.warn(
-				`Ignoring the maximum age of external values: it must be between 0 and ${this.externalValueMaxAgeMax} minutes.`,
-			);
-			return 0;
-		}
-		return maxAge;
 	}
 
 	/** Read and validate the configured device table. */
@@ -269,7 +252,7 @@ class Millheater extends utils.Adapter {
 					userDefinedName,
 					host,
 					pollWhenOff: candidate.pollWhenOff !== false,
-					consumption: parseConsumptionConfig(candidate),
+					showEnergyInDeviceManager: candidate.showEnergyInDeviceManager === true,
 				});
 			}
 		}
@@ -354,7 +337,8 @@ class Millheater extends utils.Adapter {
 	}
 
 	/**
-	 * Clears the power of a device tree that is not being read. After a crash it would otherwise keep the last value.
+	 * Marks the last power value of a device tree that is not being read as unavailable without erasing it.
+ * The cumulative energy total is intentionally retained.
 	 *
 	 * @param deviceId - MAC-based device ID.
 	 */
@@ -363,9 +347,18 @@ class Millheater extends utils.Adapter {
 		if (!(await this.getObjectAsync(`${deviceId}.${CONSUMPTION_STATES.power}`))) {
 			return;
 		}
-		await this.setState(`${deviceId}.${CONSUMPTION_STATES.power}`, { val: null, ack: true, q: QUALITY_BAD });
-		await this.setState(`${deviceId}.${CONSUMPTION_STATES.powerStatus}`, "inactive", true);
-		await this.setState(`${deviceId}.${CONSUMPTION_STATES.energyStatus}`, "inactive", true);
+		const current = await this.getStateAsync(`${deviceId}.${CONSUMPTION_STATES.power}`);
+		await this.setState(`${deviceId}.${CONSUMPTION_STATES.power}`, {
+			val: current?.val ?? null,
+			ack: true,
+			q: QUALITY_BAD,
+		});
+		if (await this.getObjectAsync(`${deviceId}.${CONSUMPTION_STATES.powerStatus}`)) {
+			await this.setState(`${deviceId}.${CONSUMPTION_STATES.powerStatus}`, "inactive", true);
+		}
+		if (await this.getObjectAsync(`${deviceId}.${CONSUMPTION_STATES.energyStatus}`)) {
+			await this.setState(`${deviceId}.${CONSUMPTION_STATES.energyStatus}`, "inactive", true);
+		}
 	}
 
 	/**
@@ -1166,11 +1159,19 @@ class Millheater extends utils.Adapter {
 		if (this.isUnloading) {
 			return;
 		}
-		// External data points are read again on every change, whether or not their adapter acknowledges values.
+		// Consumption settings and subscribed external data points are handled independently of Mill commands.
 		for (const meter of this.consumptionMeters.values()) {
 			if (meter.usesState(id)) {
-				meter.checkExternal();
+				void meter.handleStateChange(id, state).catch(error => {
+					this.log.warn(
+						`Failed to handle consumption state change ${id}: ${error instanceof Error ? error.message : String(error)}`,
+					);
+				});
 			}
+		}
+		// No state below the consumption channel is a Mill API command, including read-only outputs.
+		if (id.startsWith(`${this.namespace}.`) && id.includes(".consumption.")) {
+			return;
 		}
 		if (!state || state.ack !== false) {
 			return;

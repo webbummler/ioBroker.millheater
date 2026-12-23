@@ -141,9 +141,6 @@ interface DeviceConfiguration {
 	userDefinedName: string;
 	host: string;
 	pollWhenOff: boolean;
-	externalPower?: boolean;
-	powerStateId?: string;
-	energyStateId?: string;
 	energyUnit?: "" | "Wh" | "kWh" | "MWh";
 }
 
@@ -6340,11 +6337,11 @@ tests.integration(path.join(__dirname, ".."), {
 			let mockB: TrackedServer;
 
 			/**
-			 * Creates one external data point.
+			 * Creates one external numeric data point.
 			 *
-			 * @param id Full state ID
-			 * @param unit Unit of the value
-			 * @param val Initial value
+			 * @param id Full state ID.
+			 * @param unit Unit of the value.
+			 * @param val Initial value.
 			 */
 			async function createExternalState(id: string, unit: string, val: number): Promise<void> {
 				const harness = getTestHarness(getHarness);
@@ -6353,33 +6350,95 @@ tests.integration(path.join(__dirname, ".."), {
 					common: { name: id, type: "number", role: "value", unit, read: true, write: false },
 					native: {},
 				});
-				await harness.states.setStateAsync(id, { val, ack: true });
+				await harness.states.setStateAsync(id, { val, ack: true, q: 0 });
 			}
 
 			/**
-			 * Creates one consumption state as a previous adapter run would have left it.
+			 * Creates a writable consumption setting before the adapter starts.
 			 *
-			 * @param macAddress Device MAC
-			 * @param id State ID below consumption
-			 * @param val Stored value
-			 * @param native Native part of the object
+			 * @param macAddress Device MAC.
+			 * @param id State ID below consumption.
+			 * @param val Initial setting.
 			 */
-			async function seedConsumption(
-				macAddress: string,
-				id: string,
-				val: number,
-				native: Record<string, unknown> = {},
-			): Promise<void> {
+			async function seedConsumptionSetting(macAddress: string, id: string, val: string): Promise<void> {
 				const harness = getTestHarness(getHarness);
 				const stateId = deviceState(macAddress, `consumption.${id}`);
 				await harness.objects.setObjectAsync(stateId, {
 					type: "state",
-					common: { name: id, type: "number", role: "value", read: true, write: false },
-					native,
+					common: { name: id, type: "string", role: "text", read: true, write: true },
+					native: {},
 				});
-				await harness.states.setStateAsync(stateId, { val, ack: true });
+				await harness.states.setStateAsync(stateId, { val, ack: true, q: 0 });
 			}
 
+			/**
+			 * Seeds a numeric consumption state retained from a previous adapter run.
+			 *
+			 * @param macAddress Device MAC.
+			 * @param id State ID below consumption.
+			 * @param val Stored numeric value.
+			 */
+			async function seedConsumption(macAddress: string, id: string, val: number): Promise<void> {
+				const harness = getTestHarness(getHarness);
+				const stateId = deviceState(macAddress, `consumption.${id}`);
+				const isEnergy = id === "energy";
+				await harness.objects.setObjectAsync(stateId, {
+					type: "state",
+					common: {
+						name: id,
+						type: "number",
+						role: isEnergy ? "value.energy.consumption" : "value.power",
+						unit: isEnergy ? "kWh" : "W",
+						read: true,
+						write: false,
+					},
+					native: {},
+				});
+				await harness.states.setStateAsync(stateId, { val, ack: true, q: 0 });
+			}
+
+			/**
+			 * Seeds a stored total and its matching external-counter baseline.
+			 *
+			 * @param macAddress Device MAC.
+			 * @param value Stored cumulative energy in kWh.
+			 * @param counterValue Last external reading in kWh.
+			 * @param counterId External state ID.
+			 */
+			async function seedEnergy(
+				macAddress: string,
+				value: number,
+				counterValue: number,
+				counterId: string,
+			): Promise<void> {
+				const harness = getTestHarness(getHarness);
+				const stateId = deviceState(macAddress, "consumption.energy");
+				await harness.objects.setObjectAsync(stateId, {
+					type: "state",
+					common: {
+					name: "Total consumed energy",
+					type: "number",
+					role: "value.energy.consumption",
+					unit: "kWh",
+					read: true,
+					write: false,
+				},
+					native: {
+						externalCounterId: counterId,
+						externalCounterValue: counterValue,
+						externalCounterTs: Date.now() - 60_000,
+					},
+				});
+				await harness.states.setStateAsync(stateId, { val: value, ack: true, q: 0 });
+			}
+
+			/**
+			 * Reads a consumption state from one device tree.
+			 *
+			 * @param macAddress Device MAC.
+			 * @param id State ID below consumption.
+			 * @returns Current state value, if available.
+			 */
 			async function value(macAddress: string, id: string): Promise<ioBroker.StateValue | undefined> {
 				const harness = getTestHarness(getHarness);
 				return (await harness.states.getStateAsync(deviceState(macAddress, `consumption.${id}`)))?.val;
@@ -6397,27 +6456,25 @@ tests.integration(path.join(__dirname, ".."), {
 
 				await createExternalState(powerId, "W", 600);
 				await createExternalState(energyId, "Wh", 5000);
-				// Values left behind by a previous run, for a retired device by one that crashed
+
 				await seedDeviceTree(harness, MAC_A, { host: `127.0.0.1:${portA}` });
 				await seedConsumption(MAC_A, "energy", 12.5);
+
 				await seedDeviceTree(harness, MAC_B, { host: `127.0.0.1:${portB}` });
-				await seedConsumption(MAC_B, "energy", 3);
-				await seedConsumption(MAC_B, "external_counter_reading", 4.5, { counterId: energyId });
+				await seedEnergy(MAC_B, 3, 4.5, energyId);
+				await seedConsumptionSetting(MAC_B, "power_source", "external");
+				await seedConsumptionSetting(MAC_B, "power_source_id", powerId);
+				await seedConsumptionSetting(MAC_B, "energy_source", "external");
+				await seedConsumptionSetting(MAC_B, "energy_source_id", energyId);
+
+				// A device tree that is no longer configured keeps its last numeric values but marks power as unavailable.
 				await seedDeviceTree(harness, MAC_OLD);
 				await seedConsumption(MAC_OLD, "power", 700);
 				await seedConsumption(MAC_OLD, "energy", 8);
+
 				await configureHarness(
 					harness,
-					[
-						deviceConfig("Mill power", portA),
-						{
-							...deviceConfig("External power", portB),
-							externalPower: true,
-							powerStateId: powerId,
-							energyStateId: energyId,
-							energyUnit: "Wh",
-						},
-					],
+					[deviceConfig("Mill power", portA), deviceConfig("External measurement", portB)],
 					{ apiTimeout: 1, pollInterval1: 2, pollInterval2: 60 },
 				);
 				await harness.startAdapterAndWait();
@@ -6431,11 +6488,10 @@ tests.integration(path.join(__dirname, ".."), {
 				await Promise.all(servers.map(server => closeTestServer(server)));
 			});
 
-			it("calculates the energy from the power of the Mill device", async function (this: Mocha.Context) {
+			it("publishes Mill power and integrates it into the retained total", async function (this: Mocha.Context) {
 				this.timeout(20000);
 				const harness = getTestHarness(getHarness);
 				await waitForState(harness, deviceState(MAC_A, "consumption.power"), state => state.val === 9000);
-				// 9000 W are 0.005 kWh in 2 seconds.
 				await waitForState(
 					harness,
 					deviceState(MAC_A, "consumption.energy"),
@@ -6444,89 +6500,104 @@ tests.integration(path.join(__dirname, ".."), {
 				);
 				assert.strictEqual(await value(MAC_A, "power_source"), "mill");
 				assert.strictEqual(await value(MAC_A, "power_status"), "ok");
-				assert.strictEqual(await value(MAC_A, "energy_source"), "mill_calculated");
+				assert.strictEqual(await value(MAC_A, "energy_source"), "power");
 
 				const powerObject = await harness.objects.getObjectAsync(deviceState(MAC_A, "consumption.power"));
 				assert.strictEqual(powerObject?.common.role, "value.power");
-				assert.strictEqual(powerObject.common.unit, "W");
+				assert.strictEqual(powerObject?.common.unit, "W");
 				const energyObject = await harness.objects.getObjectAsync(deviceState(MAC_A, "consumption.energy"));
 				assert.strictEqual(energyObject?.common.role, "value.energy.consumption");
 			});
 
-			it("continues the stored energy and includes what the counter measured in the meantime", async function (this: Mocha.Context) {
-				this.timeout(15000);
-				const harness = getTestHarness(getHarness);
-				await waitForState(harness, deviceState(MAC_B, "consumption.energy"), state => state.val === 3.5);
-				assert.strictEqual(await value(MAC_B, "external_counter_reading"), 5);
-			});
+			it(
+				"restores the total and applies the external counter delta after startup",
+				async function (this: Mocha.Context) {
+					this.timeout(15000);
+					const harness = getTestHarness(getHarness);
+					await waitForState(harness, deviceState(MAC_B, "consumption.energy"), state => state.val === 3.5);
+					assert.strictEqual(await value(MAC_B, "power_source"), "external");
+					assert.strictEqual(await value(MAC_B, "energy_source"), "external");
+				},
+			);
 
-			it("clears a leftover power of a device that is not read, but keeps its energy", async () => {
-				assert.strictEqual(await value(MAC_OLD, "power"), null);
-				assert.strictEqual(await value(MAC_OLD, "energy"), 8);
-			});
+			it(
+				"uses the external source states without changing the original Mill data point",
+				async function (this: Mocha.Context) {
+					this.timeout(15000);
+					const harness = getTestHarness(getHarness);
+					await waitForState(harness, deviceState(MAC_B, "consumption.power"), state => state.val === 600);
+					assert.strictEqual(
+						(await harness.states.getStateAsync(deviceState(MAC_B, "control-status.current_power")))?.val,
+						750,
+					);
+					await harness.states.setStateAsync(powerId, { val: 650.5, ack: true, q: 0 });
+					await waitForState(harness, deviceState(MAC_B, "consumption.power"), state => state.val === 650.5);
+					await harness.states.setStateAsync(energyId, { val: 5600, ack: true, q: 0 });
+					await waitForState(harness, deviceState(MAC_B, "consumption.energy"), state => state.val === 4.1);
+				},
+			);
 
-			it("uses the external data points and leaves the value of the device unchanged", async function (this: Mocha.Context) {
-				this.timeout(15000);
-				const harness = getTestHarness(getHarness);
-				await waitForState(harness, deviceState(MAC_B, "consumption.power"), state => state.val === 600);
-				assert.strictEqual(await value(MAC_B, "power_source"), "external");
-				assert.strictEqual(await value(MAC_B, "energy_source"), "external_counter");
-				assert.strictEqual(
-					(await harness.states.getStateAsync(deviceState(MAC_B, "control-status.current_power")))?.val,
-					750,
-				);
+			it(
+				"keeps the previous power value and marks its quality bad when the source fails",
+				async function (this: Mocha.Context) {
+					this.timeout(15000);
+					const harness = getTestHarness(getHarness);
+					await harness.states.setStateAsync(powerId, { val: 650.5, ack: true, q: 0x42 });
+					await waitForState(
+						harness,
+						deviceState(MAC_B, "consumption.power_status"),
+						state => state.val === "unavailable",
+					);
+					await mockB.waitForRequest("GET", "/control-status", mockB.requests.length);
+					const power = await harness.states.getStateAsync(deviceState(MAC_B, "consumption.power"));
+					assert.strictEqual(power?.val, 650.5);
+					assert.strictEqual(power?.q, 0x41);
+					assert.ok(harness.hasLog("cannot be used: the value is marked with quality 0x42", "warn"));
 
-				await harness.states.setStateAsync(powerId, { val: 650.5, ack: true });
-				await waitForState(harness, deviceState(MAC_B, "consumption.power"), state => state.val === 650.5);
-				await harness.states.setStateAsync(energyId, { val: 5600, ack: true });
-				await waitForState(harness, deviceState(MAC_B, "consumption.energy"), state => state.val === 4.1);
-			});
+					await harness.states.setStateAsync(powerId, { val: 0, ack: true, q: 0 });
+					await waitForState(
+						harness,
+						deviceState(MAC_B, "consumption.power_status"),
+						state => state.val === "ok",
+					);
+					assert.strictEqual(await value(MAC_B, "power"), 0);
+				},
+			);
 
-			it("shows a failed external data point instead of using another value", async function (this: Mocha.Context) {
-				this.timeout(15000);
-				const harness = getTestHarness(getHarness);
-				await harness.states.setStateAsync(powerId, { val: 650.5, ack: true, q: 0x42 });
-				await waitForState(
-					harness,
-					deviceState(MAC_B, "consumption.power_status"),
-					state => state.val === "unavailable",
-				);
-				const polls = mockB.requests.length;
-				await mockB.waitForRequest("GET", "/control-status", polls);
-				assert.strictEqual(await value(MAC_B, "power"), null);
-				assert.ok(harness.hasLog("cannot be used: the value is marked with quality 0x42", "warn"));
+			it(
+				"retains numeric values on shutdown and never writes to the external data points",
+				async function (this: Mocha.Context) {
+					this.timeout(20000);
+					const harness = getTestHarness(getHarness);
+					const stop = harness.stopAdapter();
+					assert.ok(stop, "The test adapter should still be running.");
+					await stop;
 
-				await harness.states.setStateAsync(powerId, { val: 0, ack: true });
-				await waitForState(
-					harness,
-					deviceState(MAC_B, "consumption.power_status"),
-					state => state.val === "ok",
-				);
-				assert.strictEqual(await value(MAC_B, "power"), 0);
-			});
+					for (const [macAddress, expectedPower] of [[MAC_A, 9000], [MAC_B, 0]] as const) {
+						const power = await harness.states.getStateAsync(deviceState(macAddress, "consumption.power"));
+						assert.strictEqual(power?.val, expectedPower);
+						assert.strictEqual(power?.q, 0x41);
+						assert.strictEqual(await value(macAddress, "power_status"), "inactive");
+					}
+					assert.strictEqual(await value(MAC_B, "energy"), 4.1);
+					const energy = await harness.states.getStateAsync(deviceState(MAC_B, "consumption.energy"));
+					assert.strictEqual(energy?.q, 0x41);
 
-			it("marks the power as unknown on shutdown and never writes to the external data points", async function (this: Mocha.Context) {
-				this.timeout(20000);
-				const harness = getTestHarness(getHarness);
-				const stop = harness.stopAdapter();
-				assert.ok(stop, "The test adapter should still be running.");
-				await stop;
+					assert.strictEqual(await value(MAC_OLD, "power"), 700);
+					assert.strictEqual(
+						(await harness.states.getStateAsync(deviceState(MAC_OLD, "consumption.power")))?.q,
+						0x41,
+					);
+					assert.strictEqual(await value(MAC_OLD, "energy"), 8);
 
-				for (const macAddress of [MAC_A, MAC_B]) {
-					assert.strictEqual(await value(macAddress, "power"), null);
-					assert.strictEqual(await value(macAddress, "power_status"), "inactive");
-				}
-				assert.strictEqual(await value(MAC_B, "energy"), 4.1);
-
-				for (const [id, expected] of [
-					[powerId, 0],
-					[energyId, 5600],
-				] as const) {
-					const state = await harness.states.getStateAsync(id);
-					assert.strictEqual(state?.val, expected);
-					assert.ok(!String(state.from).includes("millheater"), `${id} was written by the adapter`);
-				}
-			});
+					for (const [id, expected] of [[powerId, 0], [energyId, 5600]] as const) {
+						const state = await harness.states.getStateAsync(id);
+						assert.strictEqual(state?.val, expected);
+						assert.ok(!String(state.from).includes("millheater"), `${id} was written by the adapter`);
+					}
+				},
+			);
 		});
+
 	},
 });

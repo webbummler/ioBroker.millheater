@@ -1,22 +1,21 @@
 /**
- * Reads a data point of another adapter, e.g. the power measured by a smart plug, and checks whether its value
- * can be trusted. Read-only: nothing is ever written to the other adapter.
+ * Reads one configured ioBroker data point and validates the value itself.
  *
- * Many sensors report changes only, so an old value alone says nothing. The quality of the state and the
- * connection of its device and adapter are checked first; an age limit applies only if one is configured.
+ * External points are deliberately treated as plain sources: no adapter or device connection state is
+ * inspected. A value is usable only when it is a confirmed, good-quality numeric state with a compatible unit.
  */
 
 /** Why a data point currently provides no usable value. */
-export type DataPointProblem = "not_configured" | "missing" | "unavailable" | "outdated" | "invalid";
+export type DataPointProblem = "not_configured" | "missing" | "unavailable" | "invalid";
 
 /** Result of reading an external data point. */
 export type DataPointReading =
 	| {
-			/** Current value, not yet converted or range checked. */
+			/** Current numeric value, before unit conversion. */
 			value: number;
-			/** Unit of the data point, if it has one. */
+			/** Unit from common.unit. */
 			unit: string | undefined;
-			/** Time of the last change of the value. */
+			/** Time of the last value change. */
 			changedAt: number;
 	  }
 	| {
@@ -26,15 +25,15 @@ export type DataPointReading =
 			reason: string;
 	  };
 
-/** Part of the adapter that is needed for reading. */
+/** Part of the adapter required to read a foreign data point. */
 export type DataPointReader = Pick<ioBroker.Adapter, "namespace" | "getForeignObjectAsync" | "getForeignStateAsync">;
 
 /**
- * Checks an ID from the configuration before it is used for reading or subscribing.
+ * Validates an external state ID before reading or subscribing to it.
  *
- * @param id - ID of the data point
- * @param namespace - Namespace of this adapter instance, whose own states cannot be a source
- * @returns The problem, undefined if the ID can be used
+ * @param id - Full state ID.
+ * @param namespace - Namespace of this adapter instance.
+ * @returns The problem, or undefined if the ID is syntactically usable.
  */
 export function checkDataPointId(
 	id: string,
@@ -43,8 +42,7 @@ export function checkDataPointId(
 	if (!id) {
 		return { problem: "not_configured", reason: "no data point selected" };
 	}
-	// Wildcards would subscribe to more than one state.
-	if (/[*?[\]\s]/.test(id)) {
+	if (/[*?\[\]\s]/.test(id)) {
 		return { problem: "invalid", reason: "not a valid data point ID" };
 	}
 	if (id.startsWith(`${namespace}.`)) {
@@ -54,123 +52,60 @@ export function checkDataPointId(
 }
 
 /**
- * Finds the source state of an alias.
+ * Reads and validates a numeric external data point.
  *
- * @param object - Object of the data point
- * @returns ID the value is read from, undefined if the object is not an alias
+ * @param adapter - Adapter used for reading.
+ * @param id - Full state ID.
+ * @returns Value and unit, or a reason why the source cannot be used.
  */
-function getAliasTarget(object: ioBroker.StateObject): string | undefined {
-	const target = object.common.alias?.id;
-	return typeof target === "object" ? target.read : target;
-}
-
-/**
- * Checks the connection of the adapter and the device a data point belongs to, as far as they report it.
- *
- * @param adapter - Adapter used for reading
- * @param id - ID of the data point
- * @returns Reason why the value cannot be current, undefined if nothing speaks against it
- */
-async function findDisconnection(adapter: DataPointReader, id: string): Promise<string | undefined> {
-	const parts = id.split(".");
-	const instance = parts.slice(0, 2).join(".");
-
-	// Instances with another mode, e.g. schedule, are not running between two readings.
-	const instanceObject = await adapter.getForeignObjectAsync(`system.adapter.${instance}`);
-	if (instanceObject && (instanceObject.common as Partial<ioBroker.InstanceCommon>).mode === "daemon") {
-		const alive = await adapter.getForeignStateAsync(`system.adapter.${instance}.alive`);
-		if (alive?.val !== true) {
-			return `instance ${instance} is not running`;
+export async function readDataPoint(adapter: DataPointReader, id: string): Promise<DataPointReading> {
+	try {
+		const idProblem = checkDataPointId(id, adapter.namespace);
+		if (idProblem) {
+			return idProblem;
 		}
-	}
 
-	// Some adapters use a text here, e.g. a list of clients. Only a clear "false" counts.
-	const connection = await adapter.getForeignStateAsync(`${instance}.info.connection`);
-	if (connection?.val === false) {
-		return `instance ${instance} is not connected`;
-	}
-
-	// The closest parent object that names a connection state describes the device.
-	for (let length = parts.length - 1; length > 2; length--) {
-		const parentId = parts.slice(0, length).join(".");
-		const parent = await adapter.getForeignObjectAsync(parentId);
-		const statusStates = (parent?.common as ioBroker.DeviceCommon | undefined)?.statusStates;
-		if (!statusStates?.onlineId && !statusStates?.offlineId) {
-			continue;
+		const object = await adapter.getForeignObjectAsync(id);
+		if (!object || object.type !== "state") {
+			return { problem: "missing", reason: "the data point does not exist" };
 		}
-		const isState = async (stateId: string | undefined, expected: boolean): Promise<boolean> => {
-			if (!stateId) {
-				return false;
-			}
-			// The ID may be absolute or relative to the device object.
-			const fullId = stateId.startsWith(`${instance}.`) ? stateId : `${parentId}.${stateId}`;
-			const state = await adapter.getForeignStateAsync(fullId);
-			return state?.val === expected || state?.val === Number(expected);
+		if (object.common.type !== "number") {
+			return { problem: "invalid", reason: "the data point is not a numeric state" };
+		}
+
+		const state = await adapter.getForeignStateAsync(id);
+		if (!state || state.val === undefined || state.val === null) {
+			return { problem: "unavailable", reason: "the data point has no value" };
+		}
+		if (state.ack !== true) {
+			return { problem: "unavailable", reason: "the value is not acknowledged (ack is not true)" };
+		}
+		if (state.q !== 0) {
+			return { problem: "unavailable", reason: `the value is marked with quality 0x${Number(state.q ?? 0).toString(16)}` };
+		}
+		if (typeof state.val !== "number" || !Number.isFinite(state.val)) {
+			return { problem: "invalid", reason: "the value is not a finite number" };
+		}
+
+		const changedAt =
+			typeof state.lc === "number" && Number.isFinite(state.lc)
+				? state.lc
+				: typeof state.ts === "number" && Number.isFinite(state.ts)
+					? state.ts
+					: undefined;
+		if (changedAt === undefined) {
+			return { problem: "unavailable", reason: "the data point has no valid timestamp" };
+		}
+
+		return {
+			value: state.val,
+			unit: object.common.unit,
+			changedAt,
 		};
-		if ((await isState(statusStates.onlineId, false)) || (await isState(statusStates.offlineId, true))) {
-			return `device ${parentId} is offline`;
-		}
-		return undefined;
+	} catch (error) {
+		return {
+			problem: "unavailable",
+			reason: error instanceof Error ? error.message : String(error),
+		};
 	}
-	return undefined;
-}
-
-/**
- * Reads a data point and checks whether its value is current.
- *
- * @param adapter - Adapter used for reading
- * @param id - ID of the data point
- * @param maxAgeMs - Longest time since the last update of the value, 0 for no limit
- * @param now - Current time
- * @returns Value or problem
- */
-export async function readDataPoint(
-	adapter: DataPointReader,
-	id: string,
-	maxAgeMs: number,
-	now: number,
-): Promise<DataPointReading> {
-	const idProblem = checkDataPointId(id, adapter.namespace);
-	if (idProblem) {
-		return idProblem;
-	}
-
-	const object = await adapter.getForeignObjectAsync(id);
-	if (object?.type !== "state") {
-		return { problem: "missing", reason: "the data point does not exist" };
-	}
-
-	const target = getAliasTarget(object);
-	if (target) {
-		if (target.startsWith(`${adapter.namespace}.`)) {
-			return { problem: "invalid", reason: "data points of this adapter instance cannot be used" };
-		}
-		if (!(await adapter.getForeignObjectAsync(target))) {
-			return { problem: "missing", reason: `the alias target ${target} does not exist` };
-		}
-	}
-
-	const disconnection = await findDisconnection(adapter, target ?? id);
-	if (disconnection) {
-		return { problem: "unavailable", reason: disconnection };
-	}
-
-	const state = await adapter.getForeignStateAsync(id);
-	if (state?.val === undefined || state.val === null) {
-		return { problem: "unavailable", reason: "the data point has no value" };
-	}
-	// Any quality other than 0 marks an error or a substitute value, i.e. not a measurement.
-	if (state.q) {
-		return { problem: "unavailable", reason: `the value is marked with quality 0x${state.q.toString(16)}` };
-	}
-
-	const value = typeof state.val === "string" && state.val.trim() ? Number(state.val) : state.val;
-	if (typeof value !== "number" || !Number.isFinite(value)) {
-		return { problem: "invalid", reason: "the value is not a number" };
-	}
-	if (maxAgeMs > 0 && now - state.ts > maxAgeMs) {
-		return { problem: "outdated", reason: `no update for more than ${Math.round(maxAgeMs / 60_000)} minute(s)` };
-	}
-
-	return { value, unit: object.common.unit, changedAt: state.lc };
 }
