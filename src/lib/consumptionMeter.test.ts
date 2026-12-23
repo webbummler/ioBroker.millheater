@@ -466,7 +466,7 @@ describe("ConsumptionMeter with an external energy counter", () => {
 		assert.equal(adapter.own("energy")?.val, 0.5);
 		await first.stop();
 
-		adapter.time += 10 * MINUTE;
+		adapter.time += 15 * MINUTE;
 		adapter.set(ENERGY_ID, 54_000);
 		const second = await startMeter(adapter, EXTERNAL_COUNTER);
 		assert.equal(adapter.own("energy")?.val, 4);

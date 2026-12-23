@@ -179,7 +179,7 @@ export class ConsumptionMeter {
 			CONSUMPTION_STATES.energySource,
 			CONSUMPTION_STATES.energySourceId,
 			CONSUMPTION_STATES.resetEnergyCounter,
-		].map(state => this.stateId(state));
+		].map(state => `${this.adapter.namespace}.${this.stateId(state)}`);
 		return (
 			ownStates.includes(id) ||
 			(this.usesExternalPower && id === this.config.powerStateId) ||
@@ -198,7 +198,7 @@ export class ConsumptionMeter {
 			if (!this.deviceId) {
 				return;
 			}
-			const ownPrefix = this.stateId("consumption.");
+			const ownPrefix = `${this.adapter.namespace}.${this.stateId("consumption.")}`;
 			const relativeId = id.startsWith(ownPrefix) ? id.slice(ownPrefix.length) : "";
 
 			if (relativeId === "reset_energy_counter") {
@@ -226,9 +226,6 @@ export class ConsumptionMeter {
 				}
 			}
 
-			if (state && state.ack !== true) {
-				return;
-			}
 			if (this.usesExternalPower && id === this.config.powerStateId) {
 				await this.updateExternalPower();
 			}
