@@ -108,9 +108,7 @@ export class ConsumptionMeter {
 
 			const stored = await this.adapter.getStateAsync(this.stateId(CONSUMPTION_STATES.energy));
 			this.energy =
-				typeof stored?.val === "number" && Number.isFinite(stored.val) && stored.val >= 0
-					? stored.val
-					: 0;
+				typeof stored?.val === "number" && Number.isFinite(stored.val) && stored.val >= 0 ? stored.val : 0;
 			await this.readConfiguration();
 			this.integrator = this.createIntegrator();
 			this.integrator.interrupt();
@@ -395,9 +393,7 @@ export class ConsumptionMeter {
 			case "powerStateId":
 			case "energyStateId":
 				if (typeof value !== "string") {
-					this.adapter.log.warn(
-						`Invalid external data point ID for ${this.options.name}.`,
-					);
+					this.adapter.log.warn(`Invalid external data point ID for ${this.options.name}.`);
 					await this.write(
 						key === "powerStateId" ? CONSUMPTION_STATES.powerSourceId : CONSUMPTION_STATES.energySourceId,
 						key === "powerStateId" ? previous.powerStateId : previous.energyStateId,
@@ -405,10 +401,7 @@ export class ConsumptionMeter {
 					return;
 				}
 				accepted = value.trim();
-				next =
-					key === "powerStateId"
-						? { ...next, powerStateId: accepted }
-						: { ...next, energyStateId: accepted };
+				next = key === "powerStateId" ? { ...next, powerStateId: accepted } : { ...next, energyStateId: accepted };
 				break;
 			case "energySource":
 				if (value !== "power" && value !== "external" && value !== "none") {
@@ -766,8 +759,7 @@ export class ConsumptionMeter {
 			return;
 		}
 		const current = await this.adapter.getStateAsync(this.stateId(CONSUMPTION_STATES.power));
-		const lastValue =
-			typeof current?.val === "number" && Number.isFinite(current.val) ? current.val : null;
+		const lastValue = typeof current?.val === "number" && Number.isFinite(current.val) ? current.val : null;
 		await this.write(CONSUMPTION_STATES.power, lastValue, QUALITY_BAD);
 	}
 
@@ -831,12 +823,7 @@ export class ConsumptionMeter {
 	 * @param status - Current source status.
 	 * @param reason - Explanation for an unavailable or invalid value.
 	 */
-	private logSourceChange(
-		kind: "power" | "energy",
-		id: string,
-		status: ConsumptionStatus,
-		reason: string,
-	): void {
+	private logSourceChange(kind: "power" | "energy", id: string, status: ConsumptionStatus, reason: string): void {
 		if (status === "ok") {
 			this.adapter.log.info(`External ${kind} data point ${id} of ${this.options.name} provides valid values.`);
 			return;
