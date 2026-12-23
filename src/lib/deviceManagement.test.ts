@@ -138,7 +138,16 @@ describe("device manager", () => {
 				"targetTemperature",
 				"targetSlider",
 				"power",
+				"powerProblem",
 			]);
+			assert.deepEqual(items.power.dependsOnStates, {
+				v: `${base}.consumption.power`,
+				p: `${base}.consumption.power_source`,
+			});
+			assert.deepEqual(items.powerProblem.dependsOnStates, {
+				s: `${base}.consumption.power_status`,
+				p: `${base}.consumption.power_source`,
+			});
 			assert.equal(items.operationMode.oid, `${base}.control-status.operation_mode`);
 			assert.deepEqual(
 				(items.operationMode.options as Array<{ value: string }>).map(o => o.value),
