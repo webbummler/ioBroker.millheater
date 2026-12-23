@@ -59,7 +59,7 @@
                     "type": "staticText",
                     "attr": "discoveryStatus",
                     "title": "Status",
-                    "width": "6%",
+                    "width": "8%",
                     "text": "New",
                     "hidden": "!((Array.isArray(globalData._newlyDiscoveredHosts) && globalData._newlyDiscoveredHosts.includes(data.host)) && !(Array.isArray(originalData.devices) && originalData.devices.some(row => row && row.host === data.host)))",
                     "controlStyle": {
@@ -75,14 +75,14 @@
                     "type": "text",
                     "attr": "userDefinedName",
                     "title": "Name",
-                    "width": "18%",
+                    "width": "20%",
                     "default": ""
                 },
                 {
                     "type": "text",
                     "attr": "host",
                     "title": "IP address or hostname",
-                    "width": "31%",
+                    "width": "30%",
                     "default": "",
                     "validator": "!!data.host && /^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(?::(?:[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5]))?$/.test(data.host)",
                     "validatorErrorText": "A valid IP address or hostname, optionally followed by a port from 1 to 65535, is required.",
@@ -92,7 +92,7 @@
                     "type": "checkbox",
                     "attr": "pollWhenOff",
                     "title": "Poll when device is switched off",
-                    "width": "19%",
+                    "width": "22%",
                     "default": true
                 },
                 {
@@ -108,10 +108,7 @@
             ],
             "compact": true,
             "useCardFor": [
-                "xs",
-                "sm",
-                "md",
-                "lg"
+                "xs"
             ],
             "titleAttribute": "userDefinedName",
             "xs": 12,
