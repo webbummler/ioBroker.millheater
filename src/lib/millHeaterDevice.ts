@@ -291,6 +291,7 @@ export class MillHeaterDevice {
 	private lastThermostatModeValue: string | undefined;
 	/** Value of native.lastThermostatMode in the device object, to write it only when it changes. */
 	private storedThermostatMode: string | undefined;
+	private readonly showEnergyInDeviceManagerValue: boolean;
 	private isInitialized = false;
 	private isObjectsCreated = false;
 	private modelName = "";

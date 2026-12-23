@@ -125,7 +125,7 @@ export class ConsumptionMeter {
 			await this.write(CONSUMPTION_STATES.energySource, this.config.energySource);
 			await this.write(CONSUMPTION_STATES.energySourceId, this.config.energyStateId);
 			await this.write(CONSUMPTION_STATES.resetEnergyCounter, false);
-			await this.writePowerUnavailable(this.powerStatus);
+			await this.writePowerUnavailable();
 			await this.write(CONSUMPTION_STATES.powerStatus, this.powerStatus);
 			await this.writeEnergy(this.energy, QUALITY_BAD);
 			await this.write(CONSUMPTION_STATES.energyStatus, this.energyStatus);
@@ -497,7 +497,7 @@ export class ConsumptionMeter {
 			this.integrator.interrupt();
 			this.externalPower = undefined;
 			this.clearIntegrationTimer();
-			await this.writePowerUnavailable(reading.problem);
+			await this.writePowerUnavailable();
 			if (await this.setPowerStatus(reading.problem)) {
 				this.logSourceChange("power", id, reading.problem, reading.reason);
 			}

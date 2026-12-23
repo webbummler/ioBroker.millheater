@@ -36,6 +36,8 @@ export interface DmDevice {
 	readonly configuredHost: string;
 	/** Last thermostat mode that was reported by or written to the device, kept across restarts. */
 	readonly lastThermostatMode: string | undefined;
+	/** Whether to show the cumulative energy on this device's card. */
+	readonly showEnergyInDeviceManager: boolean;
 }
 
 /** Operation mode that switches the heater off. */
@@ -87,6 +89,7 @@ const S = {
 	powerSource: "consumption.power_source",
 	powerStatus: "consumption.power_status",
 	energy: "consumption.energy",
+	energyStatus: "consumption.energy_status",
 } as const;
 
 /**

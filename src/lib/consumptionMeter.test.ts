@@ -1,6 +1,7 @@
 import * as assert from "node:assert/strict";
 import type { ConsumptionConfig } from "./consumption";
-import { ConsumptionMeter, type MillPowerReport } from "./consumptionMeter";
+import { ConsumptionMeter } from "./consumptionMeter";
+import type { MillPowerReport } from "./millPowerReport";
 
 const DEVICE = "aabbccddeeff";
 const POWER_ID = "meter.0.plug.power";
