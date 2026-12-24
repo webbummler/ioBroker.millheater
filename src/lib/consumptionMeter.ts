@@ -412,10 +412,9 @@ export class ConsumptionMeter {
 		}
 		this.powerMaxAgeMinutes = value;
 		await this.write(CONSUMPTION_STATES.powerMaxAge, value);
-		if (this.externalPower) {
+		if (this.usesExternalPower) {
+			// Re-read even after expiry, when the last accepted reading has already been discarded.
 			await this.updateExternalPower();
-		} else {
-			this.scheduleIntegration();
 		}
 	}
 
@@ -747,11 +746,8 @@ export class ConsumptionMeter {
 			return;
 		}
 		const stateId = this.stateId(CONSUMPTION_STATES.energy);
-		const object = await this.adapter.getObjectAsync(stateId);
-		const native = object ? (object.native as Record<string, unknown>) : {};
 		await this.adapter.extendObject(stateId, {
 			native: {
-				...native,
 				externalCounterId: this.usesExternalCounter ? this.config.energyStateId : "",
 				externalCounterValue: this.baseline?.value ?? null,
 				externalCounterTs: this.baseline?.ts ?? 0,

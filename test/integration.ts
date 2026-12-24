@@ -6386,7 +6386,8 @@ tests.integration(path.join(__dirname, ".."), {
 					common: {
 						name: id,
 						type: "number",
-						role: isEnergy ? "value.energy.consumed" : "value.power",
+						// Existing state fixtures are not a test of adapter metadata.
+						role: isEnergy ? "value" : "value.power",
 						unit: isEnergy ? "kWh" : "W",
 						read: true,
 						write: false,
@@ -6417,7 +6418,8 @@ tests.integration(path.join(__dirname, ".."), {
 					common: {
 						name: "Total consumed energy",
 						type: "number",
-						role: "value.energy.consumed",
+						// Metadata is tested independently from this persisted-state fixture.
+						role: "value",
 						unit: "kWh",
 						read: true,
 						write: false,

@@ -372,6 +372,76 @@ describe("ConsumptionMeter with an external power source", () => {
 		await meter.stop();
 	});
 
+	it("does not count the gap when an expired external power source returns", async () => {
+		const adapter = new FakeAdapter();
+		adapter.addSource(POWER_ID, "W", 600);
+		const meter = await startMeter(adapter, EXTERNAL);
+		await changeSetting(adapter, meter, "power_max_age", 60);
+
+		await pass(adapter, 60 * 60);
+		assert.equal(adapter.own("power_status")?.val, "unavailable");
+		assert.equal(adapter.own("energy_status")?.val, "unavailable");
+		const energyAtExpiry = adapter.own("energy")?.val;
+		assert.ok(Math.abs(Number(energyAtExpiry) - 0.6) < 1e-9);
+
+		await changeExternal(adapter, meter, POWER_ID, 600);
+		assert.equal(adapter.own("power_status")?.val, "ok");
+		assert.equal(adapter.own("energy_status")?.val, "ok");
+		assert.equal(adapter.own("energy")?.val, energyAtExpiry);
+
+		await pass(adapter, 30 * 60);
+		assert.ok(Math.abs(Number(adapter.own("energy")?.val) - 0.9) < 1e-9);
+		await meter.stop();
+	});
+
+	it("re-reads an expired value when the age limit changes and rejects invalid limits", async () => {
+		const adapter = new FakeAdapter();
+		adapter.addSource(POWER_ID, "W", 600);
+		const meter = await startMeter(adapter, EXTERNAL);
+		await changeSetting(adapter, meter, "power_max_age", 60);
+
+		await pass(adapter, 60 * 60);
+		assert.equal(adapter.own("power_status")?.val, "unavailable");
+		const energyAtExpiry = adapter.own("energy")?.val;
+		assert.ok(Math.abs(Number(energyAtExpiry) - 0.6) < 1e-9);
+
+		// The old source timestamp is valid under the increased limit; re-reading restarts from now.
+		await changeSetting(adapter, meter, "power_max_age", 120);
+		assert.equal(adapter.own("power_max_age")?.val, 120);
+		assert.equal(adapter.own("power_status")?.val, "ok");
+		assert.equal(adapter.own("energy_status")?.val, "ok");
+		assert.equal(adapter.own("energy")?.val, energyAtExpiry);
+
+		for (const invalid of [-1, 1.5, 1441, "30"]) {
+			await changeSetting(adapter, meter, "power_max_age", invalid);
+			assert.equal(adapter.own("power_max_age")?.val, 120);
+			assert.equal(adapter.own("power_max_age")?.ack, true);
+		}
+		assert.ok(adapter.logs.some(message => message.includes("Invalid maximum age of external power")));
+
+		await pass(adapter, 30 * 60);
+		assert.equal(adapter.own("power_status")?.val, "ok");
+		assert.ok(Math.abs(Number(adapter.own("energy")?.val) - 0.9) < 1e-9);
+		await meter.stop();
+	});
+
+	it("does not expire an external power source that remains at zero watts", async () => {
+		const adapter = new FakeAdapter();
+		adapter.addSource(POWER_ID, "W", 0);
+		const meter = await startMeter(adapter, EXTERNAL);
+		await changeSetting(adapter, meter, "power_max_age", 1);
+
+		await pass(adapter, 3 * 60 * 60);
+
+		assert.equal(adapter.own("power")?.val, 0);
+		assert.equal(adapter.own("power")?.q, 0);
+		assert.equal(adapter.own("power_status")?.val, "ok");
+		assert.equal(adapter.own("energy")?.val, 0);
+		assert.equal(adapter.own("energy")?.q, 0);
+		assert.equal(adapter.own("energy_status")?.val, "ok");
+		await meter.stop();
+	});
+
 	it("converts kW to W and integrates the selected external power", async () => {
 		const adapter = new FakeAdapter();
 		adapter.addSource(POWER_ID, "kW", 1.2);
@@ -546,6 +616,27 @@ describe("ConsumptionMeter with an external energy counter", () => {
 		const second = await startMeter(adapter, EXTERNAL_COUNTER);
 		assert.equal(adapter.own("energy")?.val, 4);
 		await second.stop();
+	});
+
+	it("updates the external baseline without a separate read and preserves native metadata", async () => {
+		const adapter = new FakeAdapter();
+		const energyObjectId = `${adapter.namespace}.${DEVICE}.consumption.energy`;
+		adapter.objects.set(energyObjectId, {
+			type: "state",
+			common: { type: "number", unit: "kWh" },
+			native: { customMetadata: "preserve" },
+		});
+		adapter.addSource(ENERGY_ID, "Wh", 50_000);
+		const meter = await startMeter(adapter, EXTERNAL_COUNTER);
+		const readsAtStart = adapter.objectReads.filter(id => id === energyObjectId).length;
+
+		await changeExternal(adapter, meter, ENERGY_ID, 50_500);
+
+		assert.equal(adapter.objectReads.filter(id => id === energyObjectId).length, readsAtStart);
+		const native = adapter.objects.get(energyObjectId)?.native as Record<string, unknown> | undefined;
+		assert.equal(native?.customMetadata, "preserve");
+		assert.equal(native?.externalCounterValue, 50.5);
+		await meter.stop();
 	});
 
 	it("does not read or write the energy object for an unchanged external counter", async () => {
