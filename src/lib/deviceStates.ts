@@ -284,7 +284,8 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 				es: "Un valor positivo de potencia externa puede seguir marcado como válido sin nuevas actualizaciones cuando el límite de antigüedad está desactivado o no es aplicable. El límite solo se aplica cuando la energía se calcula a partir de este valor de potencia.",
 				pl: "Dodatnia wartość mocy zewnętrznej może pozostać oznaczona jako prawidłowa bez nowych aktualizacji, gdy limit wieku jest wyłączony lub nie ma zastosowania. Limit obowiązuje tylko wtedy, gdy energia jest obliczana na podstawie tej wartości mocy.",
 				uk: "Додатне значення зовнішньої потужності може залишатися позначеним як дійсне без нових оновлень, коли обмеження часу вимкнене або не застосовується. Обмеження діє лише тоді, коли енергія обчислюється за цим значенням потужності.",
-				"zh-cn": "当时效限制已关闭或不适用时，外部正功率值即使没有新更新，也可能继续被标记为有效。该限制仅在根据此功率值计算电能时生效。",
+				"zh-cn":
+					"当时效限制已关闭或不适用时，外部正功率值即使没有新更新，也可能继续被标记为有效。该限制仅在根据此功率值计算电能时生效。",
 			},
 			type: "number",
 			role: "value.power",

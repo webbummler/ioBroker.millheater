@@ -633,9 +633,11 @@ describe("ConsumptionMeter with an external energy counter", () => {
 		await changeExternal(adapter, meter, ENERGY_ID, 50_500);
 
 		assert.equal(adapter.objectReads.filter(id => id === energyObjectId).length, readsAtStart);
-		const native = adapter.objects.get(energyObjectId)?.native as Record<string, unknown> | undefined;
-		assert.equal(native?.customMetadata, "preserve");
-		assert.equal(native?.externalCounterValue, 50.5);
+		const energyObject = adapter.objects.get(energyObjectId);
+		assert.ok(energyObject);
+		const native = energyObject.native as Record<string, unknown>;
+		assert.equal(native.customMetadata, "preserve");
+		assert.equal(native.externalCounterValue, 50.5);
 		await meter.stop();
 	});
 
