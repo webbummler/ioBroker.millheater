@@ -630,6 +630,32 @@ describe("ConsumptionMeter with an external energy counter", () => {
 		await second.stop();
 	});
 
+	it("replaces the baseline when the selected external counter ID changes at runtime", async () => {
+		const adapter = new FakeAdapter();
+		const nextEnergyId = "meter.0.plug.energy2";
+		adapter.addSource(ENERGY_ID, "kWh", 100);
+		adapter.addSource(nextEnergyId, "kWh", 200);
+		const meter = await startMeter(adapter, EXTERNAL_COUNTER);
+
+		await changeExternal(adapter, meter, ENERGY_ID, 101);
+		assert.equal(adapter.own("energy")?.val, 1);
+
+		await changeSetting(adapter, meter, "energy_source_id", nextEnergyId);
+		assert.equal(adapter.own("energy")?.val, 1);
+		let stored = JSON.parse(String(adapter.own("energy_baseline")?.val)) as Record<string, unknown>;
+		assert.equal(stored.counterId, nextEnergyId);
+		assert.equal(stored.value, 200);
+
+		await changeExternal(adapter, meter, ENERGY_ID, 103);
+		assert.equal(adapter.own("energy")?.val, 1);
+		await changeExternal(adapter, meter, nextEnergyId, 200.5);
+		assert.equal(adapter.own("energy")?.val, 1.5);
+		stored = JSON.parse(String(adapter.own("energy_baseline")?.val)) as Record<string, unknown>;
+		assert.equal(stored.counterId, nextEnergyId);
+		assert.equal(stored.value, 200.5);
+		await meter.stop();
+	});
+
 	it("discards a stored baseline that belongs to a different external counter", async () => {
 		const adapter = new FakeAdapter();
 		const nextEnergyId = "meter.0.plug.energy2";
