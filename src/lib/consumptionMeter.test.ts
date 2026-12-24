@@ -321,7 +321,7 @@ describe("ConsumptionMeter with an external power source", () => {
 		const adapter = new FakeAdapter();
 		adapter.addSource(POWER_ID, "W", 600);
 		const meter = await startMeter(adapter, EXTERNAL);
-		await changeSetting(adapter, meter, "power_max_age", 1);
+		await changeSetting(adapter, meter, "power_max_age", 60);
 
 		await pass(adapter, 3 * 60 * 60);
 
@@ -342,7 +342,7 @@ describe("ConsumptionMeter with an external power source", () => {
 		const adapter = new FakeAdapter();
 		adapter.addSource(POWER_ID, "W", 600);
 		const meter = await startMeter(adapter, EXTERNAL);
-		await changeSetting(adapter, meter, "power_max_age", 1);
+		await changeSetting(adapter, meter, "power_max_age", 60);
 		await pass(adapter, 30 * 60);
 
 		const previous = adapter.states.get(POWER_ID);

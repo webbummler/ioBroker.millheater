@@ -104,7 +104,7 @@ The sources are selected independently through the writable states `consumption.
 
 The state IDs are configured directly in the object tree or by script. An ID is ignored unless its corresponding source is set to `external`. External power values must have unit W or kW; external energy counters must have unit Wh, kWh or MWh. Values are used only when the state is acknowledged (`ack=true`), has good quality (`q=0`), is numeric and within the supported range. The adapter reads selected states once at startup and subscribes to subsequent changes. It never writes to external data points or checks their adapter/device connection status. By default, it does not apply an age timeout: a source that stops updating while retaining good-quality state metadata remains accepted until its value or quality changes.
 
-`consumption.power_max_age` optionally limits the age of a positive external power value when `power_source=external` and `energy_source=power`. The value is configured per device in hours; `0` (default) disables the limit. The age is measured from the data point update timestamp, so writing the same value again refreshes it. When the limit is reached, the last power value is retained with bad quality and energy integration stops. It resumes only after a fresh, valid update. Without this limit, an external source that freezes while reporting a positive value can continue adding energy indefinitely.
+`consumption.power_max_age` optionally limits the age of a positive external power value when `power_source=external` and `energy_source=power`. The value is configured per device in minutes; `0` (default) disables the limit, and the maximum is 1440 minutes (24 hours). The age is measured from the data point update timestamp, so writing the same value again refreshes it. When the limit is reached, the last power value is retained with bad quality and energy integration stops. It resumes only after a fresh, valid update. Without this limit, an external source that freezes while reporting a positive value can continue adding energy indefinitely.
 
 When a selected source cannot provide a valid value, the last numeric value is retained and its quality is marked as bad. The associated status state explains the problem. The adapter does not replace a failed source with another one. Energy calculated from power is paused while power is invalid; an external energy counter is used exclusively when selected. A selected external energy counter is never combined with energy calculated from power.
 
@@ -296,7 +296,7 @@ The source selectors, external state IDs and reset button are writable. Measured
 | --- | --- | --- | :---: | :---: |
 | `power_source` | `mill`, `external` or `none`; selects the effective power source | | ✓ | ✓ |
 | `power_source_id` | External power state ID; used only when `power_source=external` | | ✓ | ✓ |
-| `power_max_age` | Maximum age in hours of a positive external power value used for energy calculation; `0` disables the limit | h | ✓ | ✓ |
+| `power_max_age` | Maximum age in minutes of a positive external power value used for energy calculation; `0` disables the limit (max. 1440 min) | min | ✓ | ✓ |
 | `power` | Effective power from the selected source; retains its last numeric value on errors | W | ✓ | |
 | `power_status` | `ok`, `waiting`, `inactive`, `not_configured`, `missing`, `unavailable` or `invalid` | | ✓ | |
 | `energy_source` | `power`, `external` or `none`; selects how total energy is counted | | ✓ | ✓ |

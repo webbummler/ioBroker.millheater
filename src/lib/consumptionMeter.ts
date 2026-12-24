@@ -41,8 +41,8 @@ export const CONSUMPTION_STATES = {
 /** ioBroker state quality "general problem by device". */
 export const QUALITY_BAD = 0x41;
 
-/** Maximum configurable age for an external power value, in hours. */
-const MAX_POWER_MAX_AGE_HOURS = 8760;
+/** Maximum configurable age for an external power value, in minutes (24 hours). */
+const MAX_POWER_MAX_AGE_MINUTES = 24 * 60;
 
 /** Settings of a {@link ConsumptionMeter}. */
 export interface ConsumptionMeterOptions {
@@ -78,7 +78,7 @@ export class ConsumptionMeter {
 	private baseline: MeterBaseline | undefined;
 	private powerStatus: ConsumptionStatus = "waiting";
 	private energyStatus: ConsumptionStatus = "waiting";
-	private powerMaxAgeHours = 0;
+	private powerMaxAgeMinutes = 0;
 	private updateFailed = false;
 	private stopping = false;
 	private integrationTimer: ioBroker.Timeout | undefined;
@@ -141,7 +141,7 @@ export class ConsumptionMeter {
 			await this.write(CONSUMPTION_STATES.powerSourceId, this.config.powerStateId);
 			await this.write(CONSUMPTION_STATES.energySource, this.config.energySource);
 			await this.write(CONSUMPTION_STATES.energySourceId, this.config.energyStateId);
-			await this.write(CONSUMPTION_STATES.powerMaxAge, this.powerMaxAgeHours);
+			await this.write(CONSUMPTION_STATES.powerMaxAge, this.powerMaxAgeMinutes);
 			await this.write(CONSUMPTION_STATES.resetEnergyCounter, false);
 			await this.writePowerUnavailable();
 			await this.write(CONSUMPTION_STATES.powerStatus, this.powerStatus);
@@ -395,15 +395,15 @@ export class ConsumptionMeter {
 	 * @param value - Unacknowledged value written by the user or a script.
 	 */
 	private async changePowerMaxAge(value: ioBroker.StateValue): Promise<void> {
-		if (!isValidNumber(value, { integer: true, min: 0, max: MAX_POWER_MAX_AGE_HOURS })) {
+		if (!isValidNumber(value, { integer: true, min: 0, max: MAX_POWER_MAX_AGE_MINUTES })) {
 			this.adapter.log.warn(
 				`Invalid maximum age of external power for ${this.options.name}; ` +
-					`expected an integer from 0 to ${MAX_POWER_MAX_AGE_HOURS} hours.`,
+					`expected an integer from 0 to ${MAX_POWER_MAX_AGE_MINUTES} minutes.`,
 			);
-			await this.write(CONSUMPTION_STATES.powerMaxAge, this.powerMaxAgeHours);
+			await this.write(CONSUMPTION_STATES.powerMaxAge, this.powerMaxAgeMinutes);
 			return;
 		}
-		this.powerMaxAgeHours = value;
+		this.powerMaxAgeMinutes = value;
 		await this.write(CONSUMPTION_STATES.powerMaxAge, value);
 		if (this.externalPower) {
 			await this.updateExternalPower();
@@ -565,7 +565,7 @@ export class ConsumptionMeter {
 				this.clearIntegrationTimer();
 				if (!("problem" in reading)) {
 					await this.markExternalPowerUnavailable(
-						`the last update is older than ${this.powerMaxAgeHours} hours`,
+						`the last update is older than ${this.powerMaxAgeMinutes} minutes`,
 					);
 					return;
 				}
@@ -684,14 +684,14 @@ export class ConsumptionMeter {
 		const energySourceId = await this.adapter.getStateAsync(this.stateId(CONSUMPTION_STATES.energySourceId));
 		const powerMaxAge = await this.adapter.getStateAsync(this.stateId(CONSUMPTION_STATES.powerMaxAge));
 		if (powerMaxAge?.val === undefined || powerMaxAge.val === null) {
-			this.powerMaxAgeHours = 0;
-		} else if (isValidNumber(powerMaxAge.val, { integer: true, min: 0, max: MAX_POWER_MAX_AGE_HOURS })) {
-			this.powerMaxAgeHours = powerMaxAge.val;
+			this.powerMaxAgeMinutes = 0;
+		} else if (isValidNumber(powerMaxAge.val, { integer: true, min: 0, max: MAX_POWER_MAX_AGE_MINUTES })) {
+			this.powerMaxAgeMinutes = powerMaxAge.val;
 		} else {
-			this.powerMaxAgeHours = 0;
+			this.powerMaxAgeMinutes = 0;
 			this.adapter.log.warn(
 				`Ignoring invalid maximum age of external power for ${this.options.name}; ` +
-					`expected an integer from 0 to ${MAX_POWER_MAX_AGE_HOURS} hours.`,
+					`expected an integer from 0 to ${MAX_POWER_MAX_AGE_MINUTES} minutes.`,
 			);
 		}
 		this.config = parseConsumptionConfig({
@@ -800,13 +800,13 @@ export class ConsumptionMeter {
 			!power ||
 			power.value <= 0 ||
 			power.updatedAt === undefined ||
-			this.powerMaxAgeHours <= 0 ||
+			this.powerMaxAgeMinutes <= 0 ||
 			this.config.powerSource !== "external" ||
 			this.config.energySource !== "power"
 		) {
 			return undefined;
 		}
-		return power.updatedAt + this.powerMaxAgeHours * 3_600_000;
+		return power.updatedAt + this.powerMaxAgeMinutes * 60_000;
 	}
 
 	/** Returns whether the last positive external power value has reached its age limit. */
@@ -823,7 +823,7 @@ export class ConsumptionMeter {
 	): string | undefined {
 		if (
 			power <= 0 ||
-			this.powerMaxAgeHours <= 0 ||
+			this.powerMaxAgeMinutes <= 0 ||
 			this.config.powerSource !== "external" ||
 			this.config.energySource !== "power"
 		) {
@@ -832,8 +832,8 @@ export class ConsumptionMeter {
 		if (updatedAt === undefined) {
 			return "the data point has no valid update timestamp";
 		}
-		if (now >= updatedAt + this.powerMaxAgeHours * 3_600_000) {
-			return `the last update is older than ${this.powerMaxAgeHours} hours`;
+		if (now >= updatedAt + this.powerMaxAgeMinutes * 60_000) {
+			return `the last update is older than ${this.powerMaxAgeMinutes} minutes`;
 		}
 		return undefined;
 	}
