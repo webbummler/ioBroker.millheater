@@ -93,10 +93,8 @@ export async function readDataPoint(adapter: DataPointReader, id: string): Promi
 			return { problem: "invalid", reason: "the value is not a finite number" };
 		}
 
-		const updatedAt =
-			typeof state.ts === "number" && Number.isFinite(state.ts) ? state.ts : undefined;
-		const changedAt =
-			typeof state.lc === "number" && Number.isFinite(state.lc) ? state.lc : updatedAt;
+		const updatedAt = typeof state.ts === "number" && Number.isFinite(state.ts) ? state.ts : undefined;
+		const changedAt = typeof state.lc === "number" && Number.isFinite(state.lc) ? state.lc : updatedAt;
 		if (changedAt === undefined) {
 			return { problem: "unavailable", reason: "the data point has no valid timestamp" };
 		}

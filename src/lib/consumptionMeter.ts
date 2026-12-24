@@ -794,7 +794,11 @@ export class ConsumptionMeter {
 		);
 	}
 
-	/** Returns the expiry time for a positive external power value, if age monitoring applies. */
+	/**
+	 * Returns the expiry time for a positive external power value, if age monitoring applies.
+	 *
+	 * @param power - External power reading to evaluate; defaults to the current reading.
+	 */
 	private externalPowerExpiresAt(power: ExternalPowerReading | undefined = this.externalPower): number | undefined {
 		if (
 			!power ||
@@ -809,18 +813,24 @@ export class ConsumptionMeter {
 		return power.updatedAt + this.powerMaxAgeMinutes * 60_000;
 	}
 
-	/** Returns whether the last positive external power value has reached its age limit. */
+	/**
+	 * Returns whether the last positive external power value has reached its age limit.
+	 *
+	 * @param now - Current time in milliseconds.
+	 */
 	private isExternalPowerStale(now: number): boolean {
 		const expiresAt = this.externalPowerExpiresAt();
 		return expiresAt !== undefined && now >= expiresAt;
 	}
 
-	/** Explains why a newly read external power value exceeds the configured age limit. */
-	private externalPowerAgeProblem(
-		power: number,
-		updatedAt: number | undefined,
-		now: number,
-	): string | undefined {
+	/**
+	 * Explains why a newly read external power value exceeds the configured age limit.
+	 *
+	 * @param power - External power value in watts.
+	 * @param updatedAt - Last update timestamp in milliseconds, if available.
+	 * @param now - Current time in milliseconds.
+	 */
+	private externalPowerAgeProblem(power: number, updatedAt: number | undefined, now: number): string | undefined {
 		if (
 			power <= 0 ||
 			this.powerMaxAgeMinutes <= 0 ||
@@ -838,7 +848,11 @@ export class ConsumptionMeter {
 		return undefined;
 	}
 
-	/** Marks power and energy unavailable and stops integrating the old external value. */
+	/**
+	 * Marks power and energy unavailable and stops integrating the old external value.
+	 *
+	 * @param reason - Explanation for marking the external source unavailable.
+	 */
 	private async markExternalPowerUnavailable(reason: string): Promise<void> {
 		this.addExternalPowerToEnergy(this.now());
 		this.integrator.interrupt();
@@ -867,9 +881,7 @@ export class ConsumptionMeter {
 			return;
 		}
 		const expiresAt = this.externalPowerExpiresAt();
-		const delay = expiresAt === undefined
-			? 30_000
-			: Math.max(0, Math.min(30_000, expiresAt - this.now()));
+		const delay = expiresAt === undefined ? 30_000 : Math.max(0, Math.min(30_000, expiresAt - this.now()));
 		this.integrationTimer = this.adapter.setTimeout(() => {
 			this.integrationTimer = undefined;
 			void this.enqueue(async () => {

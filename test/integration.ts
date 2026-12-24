@@ -6387,7 +6387,7 @@ tests.integration(path.join(__dirname, ".."), {
 					common: {
 						name: id,
 						type: "number",
-						role: isEnergy ? "value.energy.consumption" : "value.power",
+						role: isEnergy ? "value.energy.consumed" : "value.power",
 						unit: isEnergy ? "kWh" : "W",
 						read: true,
 						write: false,
@@ -6418,7 +6418,7 @@ tests.integration(path.join(__dirname, ".."), {
 					common: {
 						name: "Total consumed energy",
 						type: "number",
-						role: "value.energy.consumption",
+						role: "value.energy.consumed",
 						unit: "kWh",
 						read: true,
 						write: false,
@@ -6506,14 +6506,26 @@ tests.integration(path.join(__dirname, ".."), {
 				assert.strictEqual(powerObject?.common.role, "value.power");
 				assert.strictEqual(powerObject?.common.unit, "W");
 				const energyObject = await harness.objects.getObjectAsync(deviceState(MAC_A, "consumption.energy"));
-				assert.strictEqual(energyObject?.common.role, "value.energy.consumption");
-				const maxAgeObject = await harness.objects.getObjectAsync(deviceState(MAC_A, "consumption.power_max_age"));
+				assert.strictEqual(energyObject?.common.role, "value.energy.consumed");
+				const resetEnergyCounterObject = await harness.objects.getObjectAsync(
+					deviceState(MAC_A, "consumption.reset_energy_counter"),
+				);
+				assert.strictEqual(resetEnergyCounterObject?.common.type, "boolean");
+				assert.strictEqual(resetEnergyCounterObject?.common.role, "button");
+				assert.strictEqual(resetEnergyCounterObject?.common.read, false);
+				assert.strictEqual(resetEnergyCounterObject?.common.write, true);
+				const maxAgeObject = await harness.objects.getObjectAsync(
+					deviceState(MAC_A, "consumption.power_max_age"),
+				);
 				assert.strictEqual(maxAgeObject?.common.type, "number");
 				assert.strictEqual(maxAgeObject?.common.write, true);
 				assert.strictEqual(maxAgeObject?.common.unit, "min");
 				assert.strictEqual(maxAgeObject?.common.min, 0);
 				assert.strictEqual(maxAgeObject?.common.max, 1440);
-				assert.strictEqual((await harness.states.getStateAsync(deviceState(MAC_A, "consumption.power_max_age")))?.val, 0);
+				assert.strictEqual(
+					(await harness.states.getStateAsync(deviceState(MAC_A, "consumption.power_max_age")))?.val,
+					0,
+				);
 			});
 
 			it("restores the total and applies the external counter delta after startup", async function (this: Mocha.Context) {

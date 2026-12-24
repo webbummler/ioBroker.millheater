@@ -309,7 +309,13 @@ describe("ConsumptionMeter with an external power source", () => {
 		adapter.addSource(POWER_ID, "W", 600);
 		const meter = await startMeter(adapter, EXTERNAL);
 		assert.deepEqual(adapter.subscriptions, [POWER_ID]);
-		assertStates(adapter, { power: 600, power_source: "external", power_status: "ok", energy_source: "power", power_max_age: 0 });
+		assertStates(adapter, {
+			power: 600,
+			power_source: "external",
+			power_status: "ok",
+			energy_source: "power",
+			power_max_age: 0,
+		});
 
 		await pass(adapter, 180 * 60);
 		assert.equal(adapter.own("energy")?.val, 1.8);
