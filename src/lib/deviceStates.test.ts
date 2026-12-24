@@ -15,7 +15,7 @@ describe("Consumption state metadata", () => {
 	it("defines the external energy counter baseline as a read-only JSON helper state", () => {
 		const state = DEVICE_STATES.find(item => item.id === "consumption.energy_baseline");
 		assert.ok(state);
-		assert.equal(state.common.type, "json");
+		assert.equal(state.common.type, "string");
 		assert.equal(state.common.role, "json");
 		assert.equal(state.common.read, true);
 		assert.equal(state.common.write, false);

@@ -7,7 +7,7 @@ interface DeviceStateDefinition {
 	common: {
 		name: string | ({ en: string } & Record<string, string>);
 		desc?: string | ({ en: string } & Record<string, string>);
-		type: "string" | "number" | "boolean" | "json";
+		type: "string" | "number" | "boolean";
 		role: string;
 		read: boolean;
 		write: boolean;
@@ -421,7 +421,7 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 				uk: "Внутрішнє опорне значення вибраного зовнішнього лічильника енергії. Не змінюйте вручну.",
 				"zh-cn": "所选外部电能计数器的内部基准值。请勿手动修改。",
 			},
-			type: "json",
+			type: "string",
 			role: "json",
 			read: true,
 			write: false,

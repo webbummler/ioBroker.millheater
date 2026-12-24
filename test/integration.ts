@@ -6433,7 +6433,7 @@ tests.integration(path.join(__dirname, ".."), {
 					type: "state",
 					common: {
 						name: "External energy counter baseline",
-						type: "json",
+						type: "string",
 						role: "json",
 						read: true,
 						write: false,
