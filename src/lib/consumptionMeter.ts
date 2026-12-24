@@ -364,7 +364,6 @@ export class ConsumptionMeter {
 			}
 		}
 
-
 		if (this.usesExternalCounter) {
 			const reading = await readDataPoint(this.adapter, this.config.energyStateId);
 			if ("problem" in reading) {
@@ -399,7 +398,7 @@ export class ConsumptionMeter {
 	 * @param status - Reason the selected external counter could not be used.
 	 * @param reason - Explanation for the failed reset.
 	 */
-	private async markExternalCounterResetFailed(status: ConsumptionStatus, reason: string): Promise<void> {
+	private async markExternalCounterResetFailed(status: DataPointProblem, reason: string): Promise<void> {
 		this.baseline = undefined;
 		await this.persistBaseline();
 		await this.writeEnergy(this.energy, QUALITY_BAD);
@@ -878,7 +877,7 @@ export class ConsumptionMeter {
 	 * @param status - Reason the external power value cannot be used.
 	 * @param reason - Explanation for the failed reading.
 	 */
-	private async markExternalPowerProblem(status: ConsumptionStatus, reason: string): Promise<void> {
+	private async markExternalPowerProblem(status: DataPointProblem, reason: string): Promise<void> {
 		this.addExternalPowerToEnergy(this.now());
 		this.integrator.interrupt();
 		this.externalPower = undefined;
