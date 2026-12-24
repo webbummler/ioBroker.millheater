@@ -95,7 +95,7 @@ class Millheater extends utils.Adapter {
 		this.pollInterval2 = this.config.pollInterval2;
 
 		const systemConfig = await this.getForeignObjectAsync("system.config");
-		const configuredLanguage = systemConfig.common.language;
+		const configuredLanguage = systemConfig?.common.language;
 		this.systemLanguage = typeof configuredLanguage === "string" ? configuredLanguage : "en";
 
 		if (
