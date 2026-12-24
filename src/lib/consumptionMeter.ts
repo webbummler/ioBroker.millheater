@@ -495,7 +495,6 @@ export class ConsumptionMeter {
 		if (!powerChanged && !energyChanged) {
 			this.config = next;
 			await this.write(CONFIGURATION_STATE_IDS[key], accepted);
-			await this.write(unchangedSourceId, accepted);
 			return;
 		}
 
@@ -507,7 +506,6 @@ export class ConsumptionMeter {
 
 		this.config = next;
 		await this.write(CONFIGURATION_STATE_IDS[key], accepted);
-		await this.write(stateId, accepted);
 		await this.subscribeSelectedSources();
 
 		if (powerChanged) {
