@@ -20,18 +20,7 @@ interface DeviceStateDefinition {
 	};
 }
 
-type SupportedLanguage =
-	| "en"
-	| "de"
-	| "ru"
-	| "pt"
-	| "nl"
-	| "fr"
-	| "it"
-	| "es"
-	| "pl"
-	| "uk"
-	| "zh-cn";
+type SupportedLanguage = "en" | "de" | "ru" | "pt" | "nl" | "fr" | "it" | "es" | "pl" | "uk" | "zh-cn";
 
 type LocalizedStateText = Record<SupportedLanguage, string>;
 type LocalizedStateLabels = Record<string, LocalizedStateText>;
@@ -502,7 +491,6 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 			role: "text",
 			read: true,
 			write: false,
-			
 		},
 	},
 	{

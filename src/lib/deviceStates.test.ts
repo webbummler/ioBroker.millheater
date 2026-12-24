@@ -12,7 +12,7 @@ const SUPPORTED_LANGUAGES = ["en", "de", "ru", "pt", "nl", "fr", "it", "es", "pl
  */
 function getStateLabels(language: string, id: string): Record<string, string> {
 	const labels = getLocalizedDeviceStates(language).find(candidate => candidate.id === id)?.common.states;
-	assert.ok(labels, "Missing enum labels for " + id + " in " + language);
+	assert.ok(labels, `Missing enum labels for ${id} in ${language}`);
 	return labels;
 }
 
@@ -44,10 +44,10 @@ describe("getLocalizedDeviceStates", () => {
 		for (const language of SUPPORTED_LANGUAGES) {
 			for (const [id, keys] of Object.entries(expectedKeys)) {
 				const labels = getStateLabels(language, id);
-				assert.deepEqual(Object.keys(labels).sort(), [...keys].sort(), language + ": " + id);
+				assert.deepEqual(Object.keys(labels).sort(), [...keys].sort(), `${language}: ${id}`);
 				assert.ok(
 					Object.values(labels).every(label => typeof label === "string" && label.length > 0),
-					language + ": " + id + " contains an empty label",
+					`${language}: ${id} contains an empty label`,
 				);
 			}
 		}

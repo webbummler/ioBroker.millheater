@@ -95,7 +95,7 @@ class Millheater extends utils.Adapter {
 		this.pollInterval2 = this.config.pollInterval2;
 
 		const systemConfig = await this.getForeignObjectAsync("system.config");
-		const configuredLanguage = systemConfig?.common?.language;
+		const configuredLanguage = systemConfig.common.language;
 		this.systemLanguage = typeof configuredLanguage === "string" ? configuredLanguage : "en";
 
 		if (
@@ -755,10 +755,10 @@ class Millheater extends utils.Adapter {
 	 * @returns A promise that resolves when all required metadata updates have been attempted.
 	 */
 	private async migrateExistingDeviceStateMetadata(): Promise<void> {
-		const namespacePrefix = this.namespace + ".";
+		const namespacePrefix = `${this.namespace}.`;
 		const result = await this.getObjectViewAsync("system", "state", {
 			startkey: namespacePrefix,
-			endkey: namespacePrefix + "\u9999",
+			endkey: `${namespacePrefix}\u9999`,
 		});
 		const stateDefinitions = getLocalizedDeviceStates(this.systemLanguage);
 		const expectedRoles = new Map(stateDefinitions.map(state => [state.id, state.common.role]));
@@ -813,10 +813,7 @@ class Millheater extends utils.Adapter {
 				});
 			} catch (error) {
 				this.log.warn(
-					"Could not update metadata for existing Mill state " +
-						relativeId +
-						": " +
-						(error instanceof Error ? error.message : String(error)),
+					`Could not update metadata for existing Mill state ${relativeId}: ${error instanceof Error ? error.message : String(error)}`,
 				);
 			}
 		}
