@@ -7,7 +7,7 @@ interface DeviceStateDefinition {
 	common: {
 		name: string | ({ en: string } & Record<string, string>);
 		desc?: string | ({ en: string } & Record<string, string>);
-		type: "string" | "number" | "boolean";
+		type: "string" | "number" | "boolean" | "json";
 		role: string;
 		read: boolean;
 		write: boolean;
@@ -390,6 +390,41 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 			write: false,
 			unit: "kWh",
 			def: 0,
+		},
+	},
+	{
+		id: "consumption.energy_baseline",
+		common: {
+			name: {
+				en: "External energy counter baseline",
+				de: "Basisstand des externen Energiezählers",
+				ru: "Базовое значение внешнего счетчика энергии",
+				pt: "Valor de referência do contador de energia externo",
+				nl: "Referentiewaarde externe energiemeter",
+				fr: "Valeur de référence du compteur d'énergie externe",
+				it: "Valore di riferimento del contatore di energia esterno",
+				es: "Valor de referencia del contador de energía externo",
+				pl: "Wartość bazowa zewnętrznego licznika energii",
+				uk: "Базове значення зовнішнього лічильника енергії",
+				"zh-cn": "外部电能计数器基准值",
+			},
+			desc: {
+				en: "Internal reference for the selected external energy counter. Do not edit manually.",
+				de: "Interner Vergleichsstand des ausgewählten externen Energiezählers. Nicht manuell bearbeiten.",
+				ru: "Внутреннее базовое значение выбранного внешнего счетчика энергии. Не изменяйте вручную.",
+				pt: "Valor de referência interno do contador de energia externo selecionado. Não edite manualmente.",
+				nl: "Interne referentiewaarde voor de geselecteerde externe energiemeter. Niet handmatig wijzigen.",
+				fr: "Référence interne du compteur d'énergie externe sélectionné. Ne pas modifier manuellement.",
+				it: "Riferimento interno per il contatore di energia esterno selezionato. Non modificare manualmente.",
+				es: "Referencia interna del contador de energía externo seleccionado. No editar manualmente.",
+				pl: "Wewnętrzna wartość odniesienia wybranego zewnętrznego licznika energii. Nie edytować ręcznie.",
+				uk: "Внутрішнє опорне значення вибраного зовнішнього лічильника енергії. Не змінюйте вручну.",
+				"zh-cn": "所选外部电能计数器的内部基准值。请勿手动修改。",
+			},
+			type: "json",
+			role: "json",
+			read: true,
+			write: false,
 		},
 	},
 	{

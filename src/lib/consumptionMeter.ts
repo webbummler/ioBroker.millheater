@@ -34,10 +34,12 @@ export const CONSUMPTION_STATES = {
 	energySourceId: "consumption.energy_source_id",
 	powerMaxAge: "consumption.power_max_age",
 	energy: "consumption.energy",
+	energyBaseline: "consumption.energy_baseline",
 	energyStatus: "consumption.energy_status",
 	resetEnergyCounter: "consumption.reset_energy_counter",
 } as const;
 
+// energyBaseline is deliberately excluded: it is an internal output, not a configuration input.
 const OWN_STATE_SUFFIXES = [
 	CONSUMPTION_STATES.powerSource,
 	CONSUMPTION_STATES.powerSourceId,
@@ -73,6 +75,12 @@ interface ExternalPowerReading {
 	changedAt: number;
 	/** Time of the last state write, including writes with an unchanged value. */
 	updatedAt: number | undefined;
+}
+
+/** External energy-counter baseline persisted in the dedicated JSON state. */
+interface StoredMeterBaseline extends MeterBaseline {
+	/** Full state ID of the external counter this baseline belongs to. */
+	counterId: string;
 }
 
 /** Calculates and publishes the effective power and total energy of one device. */
@@ -715,44 +723,66 @@ export class ConsumptionMeter {
 		});
 	}
 
-	/** Restores the selected external counter baseline from the energy state's native metadata. */
+	/** Restores the selected external counter baseline from its dedicated JSON state. */
 	private async loadBaseline(): Promise<void> {
-		const object = await this.adapter.getObjectAsync(this.stateId(CONSUMPTION_STATES.energy));
-		const native = object ? (object.native as Record<string, unknown>) : {};
+		const stored = await this.adapter.getStateAsync(this.stateId(CONSUMPTION_STATES.energyBaseline));
+		let persisted: unknown;
+		if (typeof stored?.val === "string") {
+			try {
+				persisted = JSON.parse(stored.val) as unknown;
+			} catch {
+				persisted = undefined;
+			}
+		}
+
+		this.baseline = undefined;
 		if (
 			this.usesExternalCounter &&
-			native.externalCounterId === this.config.energyStateId &&
-			typeof native.externalCounterValue === "number" &&
-			Number.isFinite(native.externalCounterValue) &&
-			typeof native.externalCounterTs === "number"
+			this.config.energyStateId !== "" &&
+			persisted !== null &&
+			typeof persisted === "object" &&
+			!Array.isArray(persisted)
 		) {
-			const beforeReset = native.externalCounterBeforeReset;
-			this.baseline = {
-				value: native.externalCounterValue,
-				ts: native.externalCounterTs,
-				...(typeof beforeReset === "number" && Number.isFinite(beforeReset) && beforeReset >= 0
-					? { beforeReset }
-					: {}),
-			};
-		} else {
-			this.baseline = undefined;
+			const candidate = persisted as Record<string, unknown>;
+			if (
+				candidate.counterId === this.config.energyStateId &&
+				typeof candidate.value === "number" &&
+				Number.isFinite(candidate.value) &&
+				candidate.value >= 0 &&
+				typeof candidate.ts === "number" &&
+				Number.isFinite(candidate.ts) &&
+				candidate.ts >= 0
+			) {
+				const beforeReset = candidate.beforeReset;
+				this.baseline = {
+					value: candidate.value,
+					ts: candidate.ts,
+					...(typeof beforeReset === "number" && Number.isFinite(beforeReset) && beforeReset >= 0
+						? { beforeReset }
+						: {}),
+				};
+			}
+		}
+
+		if (this.baseline === undefined) {
 			await this.persistBaseline();
 		}
 	}
 
-	/** Persists the external counter baseline without changing the cumulative energy value. */
+	/** Persists the external counter baseline as JSON without changing the cumulative energy value. */
 	private async persistBaseline(): Promise<void> {
 		if (!this.deviceId) {
 			return;
 		}
-		const stateId = this.stateId(CONSUMPTION_STATES.energy);
-		await this.adapter.extendObject(stateId, {
-			native: {
-				externalCounterId: this.usesExternalCounter ? this.config.energyStateId : "",
-				externalCounterValue: this.baseline?.value ?? null,
-				externalCounterTs: this.baseline?.ts ?? 0,
-				externalCounterBeforeReset: this.baseline?.beforeReset ?? null,
-			},
+		const baseline: StoredMeterBaseline | null =
+			this.usesExternalCounter && this.baseline
+				? { counterId: this.config.energyStateId, ...this.baseline }
+				: null;
+		// The baseline changes only when persistBaseline is called, so no previous-state read is needed.
+		await this.adapter.setState(this.stateId(CONSUMPTION_STATES.energyBaseline), {
+			val: JSON.stringify(baseline),
+			ack: true,
+			q: 0,
 		});
 	}
 

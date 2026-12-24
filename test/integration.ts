@@ -6424,13 +6424,27 @@ tests.integration(path.join(__dirname, ".."), {
 						read: true,
 						write: false,
 					},
-					native: {
-						externalCounterId: counterId,
-						externalCounterValue: counterValue,
-						externalCounterTs: Date.now() - 3_600_000,
-					},
+					native: {},
 				});
 				await harness.states.setStateAsync(stateId, { val: value, ack: true, q: 0 });
+
+				const baselineId = deviceState(macAddress, "consumption.energy_baseline");
+				await harness.objects.setObjectAsync(baselineId, {
+					type: "state",
+					common: {
+						name: "External energy counter baseline",
+						type: "json",
+						role: "json",
+						read: true,
+						write: false,
+					},
+					native: {},
+				});
+				await harness.states.setStateAsync(baselineId, {
+					val: JSON.stringify({ counterId, value: counterValue, ts: Date.now() - 3_600_000 }),
+					ack: true,
+					q: 0,
+				});
 			}
 
 			/**
@@ -6513,6 +6527,9 @@ tests.integration(path.join(__dirname, ".."), {
 				this.timeout(15000);
 				const harness = getTestHarness(getHarness);
 				await waitForState(harness, deviceState(MAC_B, "consumption.energy"), state => state.val === 3.5);
+				const baseline = JSON.parse(String(await value(MAC_B, "energy_baseline"))) as Record<string, unknown>;
+				assert.strictEqual(baseline.counterId, energyId);
+				assert.strictEqual(baseline.value, 5);
 				assert.strictEqual(await value(MAC_B, "power_source"), "external");
 				assert.strictEqual(await value(MAC_B, "energy_source"), "external");
 			});

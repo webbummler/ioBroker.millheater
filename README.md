@@ -104,7 +104,7 @@ The sources are selected independently through the writable states `consumption.
 
 The state IDs are configured directly in the object tree or by script. An ID is ignored unless its corresponding source is set to `external`.
 
-These settings, the cumulative energy value and the external energy counter baseline are stored in ioBroker's state and object databases. A full backup must include both databases; for a selective backup or restore, include the corresponding states and objects as well. External power values must have unit W or kW; external energy counters must have unit Wh, kWh or MWh. Values are used only when the state is acknowledged (`ack=true`), has good quality (`q=0`), is numeric and within the supported range. The adapter reads selected states once at startup and subscribes to subsequent changes. It never writes to external data points or checks their adapter/device connection status. By default, it does not apply an age timeout: a source that stops updating while retaining good-quality state metadata remains accepted until its value or quality changes.
+The source settings, cumulative energy value and external energy counter baseline are stored as states; their object definitions are stored in ioBroker's Objects database. A full backup must include both States and Objects; for a selective backup or restore, include the corresponding states and objects as well. External power values must have unit W or kW; external energy counters must have unit Wh, kWh or MWh. Values are used only when the state is acknowledged (`ack=true`), has good quality (`q=0`), is numeric and within the supported range. The adapter reads selected states once at startup and subscribes to subsequent changes. It never writes to external data points or checks their adapter/device connection status. By default, it does not apply an age timeout: a source that stops updating while retaining good-quality state metadata remains accepted until its value or quality changes.
 
 `consumption.power_max_age` optionally limits the age of a positive external power value when `power_source=external` and `energy_source=power`. The value is configured per device in minutes; `0` (default) disables the limit, and the maximum is 1440 minutes (24 hours). The age is measured from the data point update timestamp, so writing the same value again refreshes it. When the limit is reached, the last power value is retained with bad quality and energy integration stops. It resumes only after a fresh, valid update. Without this limit, an external source that freezes while reporting a positive value can continue adding energy indefinitely.
 
@@ -200,6 +200,7 @@ millheater.0
 └── <device MAC address>
     ├── consumption
     │   ├── energy
+    │   ├── energy_baseline
     │   ├── energy_source
     │   ├── energy_source_id
     │   ├── energy_status
@@ -306,6 +307,7 @@ The source selectors, external state IDs and reset button are writable. Measured
 | `energy_source` | `power`, `external` or `none`; selects how total energy is counted | | ✓ | ✓ |
 | `energy_source_id` | External energy counter state ID; used only when `energy_source=external` | | ✓ | ✓ |
 | `energy` | Cumulative total energy; retained across restarts | kWh | ✓ | |
+| `energy_baseline` | Internal JSON baseline for the selected external energy counter; do not edit manually | JSON | ✓ | |
 | `energy_status` | Status of the selected energy source | | ✓ | |
 | `reset_energy_counter` | Resets the internal cumulative energy total; the external counter is never modified | Button | | ✓ |
 

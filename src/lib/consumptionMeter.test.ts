@@ -28,6 +28,7 @@ class FakeAdapter {
 	public readonly objects = new Map<string, Record<string, unknown>>();
 	public readonly objectReads: string[] = [];
 	public readonly objectWrites: string[] = [];
+	public readonly stateWrites: string[] = [];
 	public readonly states = new Map<string, ioBroker.State>();
 	public readonly logs: string[] = [];
 	public readonly subscriptions: string[] = [];
@@ -50,6 +51,11 @@ class FakeAdapter {
 				native: {},
 			});
 		}
+		this.objects.set(`${this.namespace}.${DEVICE}.consumption.energy_baseline`, {
+			type: "state",
+			common: { type: "json", role: "json" },
+			native: {},
+		});
 	}
 
 	public setTimeout(callback: () => void): number {
@@ -117,11 +123,13 @@ class FakeAdapter {
 		if (this.failWrites) {
 			return Promise.reject(new Error("temporary state database failure"));
 		}
+		const fullId = `${this.namespace}.${id}`;
+		this.stateWrites.push(fullId);
 		if (state && typeof state === "object" && "val" in state) {
 			const item = state as { val: ioBroker.StateValue; ack?: boolean; q?: number };
-			this.set(`${this.namespace}.${id}`, item.val, item.q ?? 0, item.ack ?? true);
+			this.set(fullId, item.val, item.q ?? 0, item.ack ?? true);
 		} else {
-			this.set(`${this.namespace}.${id}`, state as ioBroker.StateValue);
+			this.set(fullId, state as ioBroker.StateValue);
 		}
 		return Promise.resolve();
 	}
@@ -609,6 +617,10 @@ describe("ConsumptionMeter with an external energy counter", () => {
 		const first = await startMeter(adapter, EXTERNAL_COUNTER);
 		await changeExternal(adapter, first, ENERGY_ID, 50_500);
 		assert.equal(adapter.own("energy")?.val, 0.5);
+		const stored = JSON.parse(String(adapter.own("energy_baseline")?.val)) as Record<string, unknown>;
+		assert.equal(stored.counterId, ENERGY_ID);
+		assert.equal(stored.value, 50.5);
+		assert.equal(stored.ts, adapter.time);
 		await first.stop();
 
 		adapter.time += 15 * MINUTE;
@@ -618,64 +630,95 @@ describe("ConsumptionMeter with an external energy counter", () => {
 		await second.stop();
 	});
 
-	it("updates the external baseline without a separate read and preserves native metadata", async () => {
+	it("discards a stored baseline that belongs to a different external counter", async () => {
 		const adapter = new FakeAdapter();
-		const energyObjectId = `${adapter.namespace}.${DEVICE}.consumption.energy`;
-		adapter.objects.set(energyObjectId, {
-			type: "state",
-			common: { type: "number", unit: "kWh" },
-			native: { customMetadata: "preserve" },
-		});
+		const nextEnergyId = "meter.0.plug.energy2";
 		adapter.addSource(ENERGY_ID, "Wh", 50_000);
-		const meter = await startMeter(adapter, EXTERNAL_COUNTER);
-		const readsAtStart = adapter.objectReads.filter(id => id === energyObjectId).length;
+		adapter.addSource(nextEnergyId, "Wh", 100_000);
+		adapter.set(
+			`${adapter.namespace}.${DEVICE}.consumption.energy_baseline`,
+			JSON.stringify({ counterId: ENERGY_ID, value: 49, ts: adapter.time - MINUTE }),
+		);
+		const meter = await startMeter(adapter, { ...EXTERNAL_COUNTER, energyStateId: nextEnergyId });
 
-		await changeExternal(adapter, meter, ENERGY_ID, 50_500);
-
-		assert.equal(adapter.objectReads.filter(id => id === energyObjectId).length, readsAtStart);
-		const energyObject = adapter.objects.get(energyObjectId);
-		assert.ok(energyObject);
-		const native = energyObject.native as Record<string, unknown>;
-		assert.equal(native.customMetadata, "preserve");
-		assert.equal(native.externalCounterValue, 50.5);
+		assert.equal(adapter.own("energy")?.val, 0);
+		const stored = JSON.parse(String(adapter.own("energy_baseline")?.val)) as Record<string, unknown>;
+		assert.equal(stored.counterId, nextEnergyId);
+		assert.equal(stored.value, 100);
+		await changeExternal(adapter, meter, nextEnergyId, 100_500);
+		assert.equal(adapter.own("energy")?.val, 0.5);
 		await meter.stop();
 	});
 
-	it("does not read or write the energy object for an unchanged external counter", async () => {
+	it("does not route its own baseline state as a configuration input", async () => {
 		const adapter = new FakeAdapter();
 		adapter.addSource(ENERGY_ID, "Wh", 50_000);
 		const meter = await startMeter(adapter, EXTERNAL_COUNTER);
-		const energyObjectId = `${adapter.namespace}.${DEVICE}.consumption.energy`;
-		const readsBefore = adapter.objectReads.filter(id => id === energyObjectId).length;
-		const writesBefore = adapter.objectWrites.filter(id => id === energyObjectId).length;
+		const baselineId = `${adapter.namespace}.${DEVICE}.consumption.energy_baseline`;
+		assert.equal(meter.usesState(baselineId), false);
+		await meter.stop();
+	});
+
+	it("stores the changed baseline in its JSON state before updating total energy", async () => {
+		const adapter = new FakeAdapter();
+		adapter.addSource(ENERGY_ID, "Wh", 50_000);
+		const meter = await startMeter(adapter, EXTERNAL_COUNTER);
+		const baselineId = `${adapter.namespace}.${DEVICE}.consumption.energy_baseline`;
+		const energyId = `${adapter.namespace}.${DEVICE}.consumption.energy`;
+		const baselineWritesBefore = adapter.stateWrites.filter(id => id === baselineId).length;
+		const energyWritesBefore = adapter.stateWrites.filter(id => id === energyId).length;
+		const writesBefore = adapter.stateWrites.length;
+
+		await changeExternal(adapter, meter, ENERGY_ID, 50_500);
+
+		const stored = JSON.parse(String(adapter.own("energy_baseline")?.val)) as Record<string, unknown>;
+		assert.deepEqual(stored, { counterId: ENERGY_ID, value: 50.5, ts: adapter.time });
+		const newWrites = adapter.stateWrites.slice(writesBefore);
+		const baselineWrite = newWrites.indexOf(baselineId);
+		const energyWrite = newWrites.indexOf(energyId);
+		assert.ok(baselineWrite >= 0, "The changed baseline should be written.");
+		assert.ok(energyWrite > baselineWrite, "The baseline must be persisted before the total energy.");
+		assert.equal(adapter.stateWrites.filter(id => id === baselineId).length, baselineWritesBefore + 1);
+		assert.equal(adapter.stateWrites.filter(id => id === energyId).length, energyWritesBefore + 1);
+		assert.ok(!adapter.objectReads.includes(baselineId));
+		assert.ok(!adapter.objectWrites.includes(baselineId));
+		await meter.stop();
+	});
+
+	it("does not write the baseline state when the external counter has not advanced", async () => {
+		const adapter = new FakeAdapter();
+		adapter.addSource(ENERGY_ID, "Wh", 50_000);
+		const meter = await startMeter(adapter, EXTERNAL_COUNTER);
+		const baselineId = `${adapter.namespace}.${DEVICE}.consumption.energy_baseline`;
+		const writesBefore = adapter.stateWrites.filter(id => id === baselineId).length;
 
 		adapter.time += MINUTE;
 		await changeExternal(adapter, meter, ENERGY_ID, 50_000);
 		await changeExternal(adapter, meter, ENERGY_ID, 49_995);
 
-		assert.equal(adapter.objectReads.filter(id => id === energyObjectId).length, readsBefore);
-		assert.equal(adapter.objectWrites.filter(id => id === energyObjectId).length, writesBefore);
+		assert.equal(adapter.stateWrites.filter(id => id === baselineId).length, writesBefore);
 		await meter.stop();
 	});
 
 	it("restores temporary counter-reset recovery information after a restart", async () => {
 		const adapter = new FakeAdapter();
 		adapter.addSource(ENERGY_ID, "Wh", 50_000);
-		const energyObjectId = `${adapter.namespace}.${DEVICE}.consumption.energy`;
 		const first = await startMeter(adapter, EXTERNAL_COUNTER);
 		await changeExternal(adapter, first, ENERGY_ID, 51_000);
 		await changeExternal(adapter, first, ENERGY_ID, 0);
 		assert.equal(adapter.own("energy")?.val, 1);
-		const native = adapter.objects.get(energyObjectId)?.native as Record<string, unknown> | undefined;
-		assert.equal(native?.externalCounterBeforeReset, 51);
+		const stored = JSON.parse(String(adapter.own("energy_baseline")?.val)) as Record<string, unknown>;
+		assert.equal(stored.beforeReset, 51);
+		assert.equal(stored.counterId, ENERGY_ID);
 		await first.stop();
 
 		adapter.time += MINUTE;
 		const second = await startMeter(adapter, EXTERNAL_COUNTER);
 		await changeExternal(adapter, second, ENERGY_ID, 51_200);
 		assert.equal(adapter.own("energy")?.val, 1.2);
-		const recoveredNative = adapter.objects.get(energyObjectId)?.native as Record<string, unknown> | undefined;
-		assert.equal(recoveredNative?.externalCounterBeforeReset, null);
+		const recovered = JSON.parse(String(adapter.own("energy_baseline")?.val)) as Record<string, unknown>;
+		assert.equal(recovered.beforeReset, undefined);
+		assert.equal(recovered.counterId, ENERGY_ID);
 		await second.stop();
 	});
 
@@ -744,6 +787,9 @@ describe("ConsumptionMeter configuration and reset", () => {
 		assert.equal(adapter.own("energy")?.val, 0);
 		assert.equal(adapter.own("energy_status")?.val, "ok");
 		assert.equal(adapter.states.get(ENERGY_ID)?.val, 101);
+		const baseline = JSON.parse(String(adapter.own("energy_baseline")?.val)) as Record<string, unknown>;
+		assert.equal(baseline.counterId, ENERGY_ID);
+		assert.equal(baseline.value, 101);
 		assert.deepEqual(adapter.foreignWrites, []);
 		await changeExternal(adapter, meter, ENERGY_ID, 101.5);
 		assert.equal(adapter.own("energy")?.val, 0.5);

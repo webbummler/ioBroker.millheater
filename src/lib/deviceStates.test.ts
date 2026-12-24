@@ -12,6 +12,18 @@ describe("Consumption state metadata", () => {
 		assert.equal(state.common.write, false);
 	});
 
+	it("defines the external energy counter baseline as a read-only JSON helper state", () => {
+		const state = DEVICE_STATES.find(item => item.id === "consumption.energy_baseline");
+		assert.ok(state);
+		assert.equal(state.common.type, "json");
+		assert.equal(state.common.role, "json");
+		assert.equal(state.common.read, true);
+		assert.equal(state.common.write, false);
+		const description = state.common.desc;
+		assert.ok(description && typeof description === "object");
+		assert.match(description.en, /Do not edit manually/);
+	});
+
 	it("defines total consumed energy with the consumed-energy role and kWh unit", () => {
 		const state = DEVICE_STATES.find(item => item.id === "consumption.energy");
 		assert.ok(state);
