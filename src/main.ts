@@ -40,6 +40,7 @@ class Millheater extends utils.Adapter {
 	private readonly deviceManagement: MillDeviceManagement;
 
 	private isUnloading = false;
+	private systemLanguage = "en";
 	private configuredDeviceHosts = new Set<string>();
 	private mdnsDiscovery: MillMdnsDiscovery<NonNullable<ReturnType<Millheater["setTimeout"]>>> | undefined;
 	private mdnsAbortController: AbortController | undefined;
@@ -66,7 +67,6 @@ class Millheater extends utils.Adapter {
 		super({
 			...options,
 			name: "millheater",
-			useFormatDate: true,
 			// The controller invokes the ready callback but does not await its promise.
 			ready: () => this.onReady(),
 		});
@@ -93,6 +93,10 @@ class Millheater extends utils.Adapter {
 		this.apiTimeout = this.config.apiTimeout;
 		this.pollInterval1 = this.config.pollInterval1;
 		this.pollInterval2 = this.config.pollInterval2;
+
+		const systemConfig = await this.getForeignObjectAsync("system.config");
+		const configuredLanguage = systemConfig?.common?.language;
+		this.systemLanguage = typeof configuredLanguage === "string" ? configuredLanguage : "en";
 
 		if (
 			!Number.isInteger(this.apiTimeout) ||
@@ -472,7 +476,7 @@ class Millheater extends utils.Adapter {
 				});
 			}
 
-			const localizedDeviceStates = getLocalizedDeviceStates(this.language);
+			const localizedDeviceStates = getLocalizedDeviceStates(this.systemLanguage);
 			for (const state of localizedDeviceStates) {
 				if (!device.isStateSupported(state.id)) {
 					continue;
@@ -756,7 +760,7 @@ class Millheater extends utils.Adapter {
 			startkey: namespacePrefix,
 			endkey: namespacePrefix + "\u9999",
 		});
-		const stateDefinitions = getLocalizedDeviceStates(this.language);
+		const stateDefinitions = getLocalizedDeviceStates(this.systemLanguage);
 		const expectedRoles = new Map(stateDefinitions.map(state => [state.id, state.common.role]));
 		const expectedStateLabels = new Map(
 			stateDefinitions
