@@ -835,6 +835,28 @@ describe("ConsumptionMeter configuration and reset", () => {
 		await meter.stop();
 	});
 
+	it("clears the previous external baseline when a reset cannot read the counter", async () => {
+		const adapter = new FakeAdapter();
+		adapter.addSource(ENERGY_ID, "kWh", 100);
+		const meter = await startMeter(adapter, EXTERNAL_COUNTER);
+		await changeExternal(adapter, meter, ENERGY_ID, 101);
+		assert.equal(adapter.own("energy")?.val, 1);
+
+		adapter.objects.delete(ENERGY_ID);
+		await meter.resetEnergyCounter();
+		assert.equal(adapter.own("energy")?.val, 0);
+		assert.equal(adapter.own("energy_status")?.val, "missing");
+		assert.equal(adapter.own("energy")?.q, 0x41);
+		assert.equal(adapter.own("energy_baseline")?.val, "null");
+
+		adapter.addSource(ENERGY_ID, "kWh", 102);
+		await changeExternal(adapter, meter, ENERGY_ID, 102);
+		assert.equal(adapter.own("energy")?.val, 0);
+		await changeExternal(adapter, meter, ENERGY_ID, 102.5);
+		assert.equal(adapter.own("energy")?.val, 0.5);
+		await meter.stop();
+	});
+
 	it("handles the reset button as a writable state and restores it to false", async () => {
 		const adapter = new FakeAdapter();
 		const meter = await startMeter(adapter, MILL);

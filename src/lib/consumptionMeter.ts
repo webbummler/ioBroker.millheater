@@ -363,28 +363,30 @@ export class ConsumptionMeter {
 				}
 			}
 		}
+
+	/**
+	 * Clears the old external-counter baseline when a reset cannot establish a new one.
+	 *
+	 * @param status - Reason the selected external counter could not be used.
+	 * @param reason - Explanation for the failed reset.
+	 */
+	private async markExternalCounterResetFailed(status: ConsumptionStatus, reason: string): Promise<void> {
+		this.baseline = undefined;
+		await this.persistBaseline();
+		await this.writeEnergy(this.energy, QUALITY_BAD);
+		await this.setEnergyStatus(status);
+		this.logSourceChange("energy", this.config.energyStateId, status, reason);
+	}
+
 		if (this.usesExternalCounter) {
 			const reading = await readDataPoint(this.adapter, this.config.energyStateId);
 			if ("problem" in reading) {
-				this.baseline = undefined;
-				await this.persistBaseline();
-				await this.writeEnergy(this.energy, QUALITY_BAD);
-				await this.setEnergyStatus(reading.problem);
-				this.logSourceChange("energy", this.config.energyStateId, reading.problem, reading.reason);
+				await this.markExternalCounterResetFailed(reading.problem, reading.reason);
 				return;
 			}
 			const value = convertEnergy(reading.value, reading.unit);
 			if (value === undefined || value < 0 || !Number.isFinite(value)) {
-				this.baseline = undefined;
-				await this.persistBaseline();
-				await this.writeEnergy(this.energy, QUALITY_BAD);
-				await this.setEnergyStatus("invalid");
-				this.logSourceChange(
-					"energy",
-					this.config.energyStateId,
-					"invalid",
-					"the counter value or unit is invalid",
-				);
+				await this.markExternalCounterResetFailed("invalid", "the counter value or unit is invalid");
 				return;
 			}
 			this.baseline = { value, ts: this.now() };
@@ -572,18 +574,14 @@ export class ConsumptionMeter {
 			const updatedAt = "problem" in reading ? undefined : reading.updatedAt;
 			const wasRefreshed =
 				updatedAt !== undefined && previousPower.updatedAt !== undefined && updatedAt > previousPower.updatedAt;
-			if (!wasRefreshed) {
-				this.addExternalPowerToEnergy(previousExpiry);
-				this.integrator.interrupt();
-				this.externalPower = undefined;
-				this.clearIntegrationTimer();
-				if (!("problem" in reading)) {
-					await this.markExternalPowerUnavailable(
-						`the last update is older than ${this.powerMaxAgeMinutes} minutes`,
-					);
-					return;
-				}
-			} else if (updatedAt >= previousExpiry) {
+			if (!wasRefreshed && !("problem" in reading)) {
+				await this.markExternalPowerProblem(
+					"unavailable",
+					`the last update is older than ${this.powerMaxAgeMinutes} minutes`,
+				);
+				return;
+			}
+			if (updatedAt !== undefined && updatedAt >= previousExpiry) {
 				// The source recovered after the previous value expired. Do not count the gap.
 				this.addExternalPowerToEnergy(previousExpiry);
 				this.integrator.interrupt();
@@ -592,46 +590,24 @@ export class ConsumptionMeter {
 			}
 		}
 		if ("problem" in reading) {
-			this.addExternalPowerToEnergy(this.now());
-			this.integrator.interrupt();
-			this.externalPower = undefined;
-			this.clearIntegrationTimer();
-			await this.writePowerUnavailable();
-			if (await this.setPowerStatus(reading.problem)) {
-				this.logSourceChange("power", id, reading.problem, reading.reason);
-			}
-			if (this.config.energySource === "power") {
-				await this.writeEnergy(this.energy, QUALITY_BAD);
-				await this.setEnergyStatus(reading.problem);
-			}
+			await this.markExternalPowerProblem(reading.problem, reading.reason);
 			return;
 		}
 
 		const watts = convertPower(reading.value, reading.unit);
 		const power = checkPower(watts);
 		if (power === undefined) {
-			this.addExternalPowerToEnergy(this.now());
-			this.integrator.interrupt();
-			this.externalPower = undefined;
-			this.clearIntegrationTimer();
 			const reason =
 				watts === undefined
 					? `the unit "${reading.unit ?? ""}" is missing or is not a power unit`
 					: `${reading.value} ${reading.unit ?? ""} is not a plausible power`;
-			await this.writePowerUnavailable();
-			if (await this.setPowerStatus("invalid")) {
-				this.logSourceChange("power", id, "invalid", reason);
-			}
-			if (this.config.energySource === "power") {
-				await this.writeEnergy(this.energy, QUALITY_BAD);
-				await this.setEnergyStatus("invalid");
-			}
+			await this.markExternalPowerProblem("invalid", reason);
 			return;
 		}
 
 		const ageProblem = this.externalPowerAgeProblem(power, reading.updatedAt, now);
 		if (ageProblem) {
-			await this.markExternalPowerUnavailable(ageProblem);
+			await this.markExternalPowerProblem("unavailable", ageProblem);
 			return;
 		}
 		const added = this.integrator.addHeldValue(power, reading.changedAt, now);
@@ -894,22 +870,25 @@ export class ConsumptionMeter {
 	}
 
 	/**
-	 * Marks power and energy unavailable and stops integrating the old external value.
+	 * Clears the held external-power reading and publishes its failure status.
 	 *
-	 * @param reason - Explanation for marking the external source unavailable.
+	 * Energy is integrated only up to the configured age limit before the reading is discarded.
+	 *
+	 * @param status - Reason the external power value cannot be used.
+	 * @param reason - Explanation for the failed reading.
 	 */
-	private async markExternalPowerUnavailable(reason: string): Promise<void> {
+	private async markExternalPowerProblem(status: ConsumptionStatus, reason: string): Promise<void> {
 		this.addExternalPowerToEnergy(this.now());
 		this.integrator.interrupt();
 		this.externalPower = undefined;
 		this.clearIntegrationTimer();
 		await this.writePowerUnavailable();
-		if (await this.setPowerStatus("unavailable")) {
-			this.logSourceChange("power", this.config.powerStateId, "unavailable", reason);
+		if (await this.setPowerStatus(status)) {
+			this.logSourceChange("power", this.config.powerStateId, status, reason);
 		}
 		if (this.config.energySource === "power") {
 			await this.writeEnergy(this.energy, QUALITY_BAD);
-			await this.setEnergyStatus("unavailable");
+			await this.setEnergyStatus(status);
 		}
 	}
 
