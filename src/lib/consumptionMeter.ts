@@ -658,17 +658,24 @@ export class ConsumptionMeter {
 			return;
 		}
 
-		const step = advanceMeter(this.baseline, value, this.now());
+		const previousBaseline = this.baseline;
+		const step = advanceMeter(previousBaseline, value, this.now());
 		if (step.event) {
 			const event = step.event === "reset" ? "was reset" : "made an implausible jump";
 			this.adapter.log.info(
 				`Energy counter ${id} of ${this.options.name} ${event} ` +
-					`(${this.baseline?.value} -> ${value} kWh). Counting continues from the new reading.`,
+					`(${previousBaseline?.value} -> ${value} kWh). Counting continues from the new reading.`,
 			);
 		}
+		const baselineChanged =
+			previousBaseline?.value !== step.baseline.value ||
+			previousBaseline?.ts !== step.baseline.ts ||
+			previousBaseline?.beforeReset !== step.baseline.beforeReset;
 		this.baseline = step.baseline;
-		// Store the baseline first. An interruption between writes can lose one increment, but never count it twice.
-		await this.persistBaseline();
+		// Store a changed baseline first. An interruption between writes can lose one increment, but never count it twice.
+		if (baselineChanged) {
+			await this.persistBaseline();
+		}
 		this.energy += step.added;
 		await this.writeEnergy(this.energy, 0);
 		if (await this.setEnergyStatus("ok")) {
@@ -713,9 +720,13 @@ export class ConsumptionMeter {
 			Number.isFinite(native.externalCounterValue) &&
 			typeof native.externalCounterTs === "number"
 		) {
+			const beforeReset = native.externalCounterBeforeReset;
 			this.baseline = {
 				value: native.externalCounterValue,
 				ts: native.externalCounterTs,
+				...(typeof beforeReset === "number" && Number.isFinite(beforeReset) && beforeReset >= 0
+					? { beforeReset }
+					: {}),
 			};
 		} else {
 			this.baseline = undefined;
@@ -737,6 +748,7 @@ export class ConsumptionMeter {
 				externalCounterId: this.usesExternalCounter ? this.config.energyStateId : "",
 				externalCounterValue: this.baseline?.value ?? null,
 				externalCounterTs: this.baseline?.ts ?? 0,
+				externalCounterBeforeReset: this.baseline?.beforeReset ?? null,
 			},
 		});
 	}

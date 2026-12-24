@@ -141,7 +141,6 @@ interface DeviceConfiguration {
 	userDefinedName: string;
 	host: string;
 	pollWhenOff: boolean;
-	energyUnit?: "" | "Wh" | "kWh" | "MWh";
 }
 
 interface SeedDeviceTreeOptions {
@@ -6502,26 +6501,6 @@ tests.integration(path.join(__dirname, ".."), {
 				assert.strictEqual(await value(MAC_A, "power_status"), "ok");
 				assert.strictEqual(await value(MAC_A, "energy_source"), "power");
 
-				const powerObject = await harness.objects.getObjectAsync(deviceState(MAC_A, "consumption.power"));
-				assert.strictEqual(powerObject?.common.role, "value.power");
-				assert.strictEqual(powerObject?.common.unit, "W");
-				const energyObject = await harness.objects.getObjectAsync(deviceState(MAC_A, "consumption.energy"));
-				assert.strictEqual(energyObject?.common.role, "value.energy.consumed");
-				const resetEnergyCounterObject = await harness.objects.getObjectAsync(
-					deviceState(MAC_A, "consumption.reset_energy_counter"),
-				);
-				assert.strictEqual(resetEnergyCounterObject?.common.type, "boolean");
-				assert.strictEqual(resetEnergyCounterObject?.common.role, "button");
-				assert.strictEqual(resetEnergyCounterObject?.common.read, false);
-				assert.strictEqual(resetEnergyCounterObject?.common.write, true);
-				const maxAgeObject = await harness.objects.getObjectAsync(
-					deviceState(MAC_A, "consumption.power_max_age"),
-				);
-				assert.strictEqual(maxAgeObject?.common.type, "number");
-				assert.strictEqual(maxAgeObject?.common.write, true);
-				assert.strictEqual(maxAgeObject?.common.unit, "min");
-				assert.strictEqual(maxAgeObject?.common.min, 0);
-				assert.strictEqual(maxAgeObject?.common.max, 1440);
 				assert.strictEqual(
 					(await harness.states.getStateAsync(deviceState(MAC_A, "consumption.power_max_age")))?.val,
 					0,

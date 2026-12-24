@@ -26,6 +26,8 @@ class FakeAdapter {
 	public readonly namespace = "millheater.0";
 	public time = 1_000_000_000_000;
 	public readonly objects = new Map<string, Record<string, unknown>>();
+	public readonly objectReads: string[] = [];
+	public readonly objectWrites: string[] = [];
 	public readonly states = new Map<string, ioBroker.State>();
 	public readonly logs: string[] = [];
 	public readonly subscriptions: string[] = [];
@@ -81,6 +83,7 @@ class FakeAdapter {
 	}
 
 	public getForeignObjectAsync(id: string): Promise<unknown> {
+		this.objectReads.push(id);
 		return Promise.resolve(this.objects.get(id) ?? null);
 	}
 
@@ -98,6 +101,7 @@ class FakeAdapter {
 
 	public extendObject(id: string, part: Record<string, unknown>): Promise<void> {
 		const fullId = `${this.namespace}.${id}`;
+		this.objectWrites.push(fullId);
 		const previous = this.objects.get(fullId) ?? { type: "state", common: {}, native: {} };
 		const oldNative = previous.native && typeof previous.native === "object" ? previous.native : {};
 		const newNative = part.native && typeof part.native === "object" ? part.native : {};
@@ -541,6 +545,44 @@ describe("ConsumptionMeter with an external energy counter", () => {
 		adapter.set(ENERGY_ID, 54_000);
 		const second = await startMeter(adapter, EXTERNAL_COUNTER);
 		assert.equal(adapter.own("energy")?.val, 4);
+		await second.stop();
+	});
+
+	it("does not read or write the energy object for an unchanged external counter", async () => {
+		const adapter = new FakeAdapter();
+		adapter.addSource(ENERGY_ID, "Wh", 50_000);
+		const meter = await startMeter(adapter, EXTERNAL_COUNTER);
+		const energyObjectId = `${adapter.namespace}.${DEVICE}.consumption.energy`;
+		const readsBefore = adapter.objectReads.filter(id => id === energyObjectId).length;
+		const writesBefore = adapter.objectWrites.filter(id => id === energyObjectId).length;
+
+		adapter.time += MINUTE;
+		await changeExternal(adapter, meter, ENERGY_ID, 50_000);
+		await changeExternal(adapter, meter, ENERGY_ID, 49_995);
+
+		assert.equal(adapter.objectReads.filter(id => id === energyObjectId).length, readsBefore);
+		assert.equal(adapter.objectWrites.filter(id => id === energyObjectId).length, writesBefore);
+		await meter.stop();
+	});
+
+	it("restores temporary counter-reset recovery information after a restart", async () => {
+		const adapter = new FakeAdapter();
+		adapter.addSource(ENERGY_ID, "Wh", 50_000);
+		const energyObjectId = `${adapter.namespace}.${DEVICE}.consumption.energy`;
+		const first = await startMeter(adapter, EXTERNAL_COUNTER);
+		await changeExternal(adapter, first, ENERGY_ID, 51_000);
+		await changeExternal(adapter, first, ENERGY_ID, 0);
+		assert.equal(adapter.own("energy")?.val, 1);
+		const native = adapter.objects.get(energyObjectId)?.native as Record<string, unknown> | undefined;
+		assert.equal(native?.externalCounterBeforeReset, 51);
+		await first.stop();
+
+		adapter.time += MINUTE;
+		const second = await startMeter(adapter, EXTERNAL_COUNTER);
+		await changeExternal(adapter, second, ENERGY_ID, 51_200);
+		assert.equal(adapter.own("energy")?.val, 1.2);
+		const recoveredNative = adapter.objects.get(energyObjectId)?.native as Record<string, unknown> | undefined;
+		assert.equal(recoveredNative?.externalCounterBeforeReset, null);
 		await second.stop();
 	});
 
