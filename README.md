@@ -464,7 +464,8 @@ itself. Ready-made views for tablet and phone are in [`vis-templates/`](vis-temp
   (default `Control individually`), never permanent heating.
 - **Target − / +** writes `control-status.set_temperature` and is enabled in `Control individually` only.
 - **Heating:** The heating indicator uses the value appropriate for each heater type, as described in the Device Manager section.
-- **Power:** The widgets and the chart always use `consumption.power`; the original `control-status.current_power` remains unchanged and is still used where the heater's own heating activity is evaluated.
+- **Power:** The widgets and the chart always use `consumption.power`; the original `control-status.current_power` remains unchanged and is still used where the heater's own heating activity is evaluated. If you previously recorded `control-status.current_power` for the history chart, change the history configuration to record `consumption.power` instead. Existing history remains under the old data point and is not transferred automatically.
+- **Unavailable power:** Power widgets display `– W` whenever `consumption.power_status` is not `ok`, including `waiting` immediately after startup. This avoids displaying a retained or initial numeric value as if it were a current measurement.
 - **Today's operation:** The widget reads the weekly schedule from `settings.weekly_program.timers`. If the weekly program is unavailable, it falls back to the device's operating mode for the current day.
 
 vis 2 is not supported yet.
@@ -519,7 +520,8 @@ The availability of individual functions depends on the heater type and firmware
 ### **WORK IN PROGRESS**
 - (@SmarthomeElektroniker) Add selectable power and energy sources and a cumulative energy counter per device. The original Mill data points remain unchanged.
 - (@SmarthomeElektroniker) Add the external data point IDs to the device object tree and a reset for the internal energy counter.
-- (@SmarthomeElektroniker) Use the effective power in VIS and Device Manager; the energy line in Device Manager can be enabled per device.
+- (@SmarthomeElektroniker) Use `consumption.power` in VIS widgets and the history chart. Existing history recorded from `control-status.current_power` is not transferred; change the history configuration to `consumption.power`.
+- (@SmarthomeElektroniker) Show `– W` in VIS power widgets while the power status is not `ok`, including `waiting` after startup; the Device Manager energy line can be enabled per device.
 - (@webbummler) Add an optional per-device age limit for external power values used to calculate energy.
 
 ### 0.8.0
