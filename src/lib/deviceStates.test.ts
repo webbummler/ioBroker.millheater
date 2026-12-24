@@ -3,6 +3,13 @@ import { getLocalizedDeviceStates } from "./deviceStates";
 
 const SUPPORTED_LANGUAGES = ["en", "de", "ru", "pt", "nl", "fr", "it", "es", "pl", "uk", "zh-cn"];
 
+/**
+ * Gets the localized enumeration labels for one device state.
+ *
+ * @param language - The ioBroker system language.
+ * @param id - State ID relative to the device.
+ * @returns The localized labels for the state's allowed values.
+ */
 function getStateLabels(language: string, id: string): Record<string, string> {
 	const labels = getLocalizedDeviceStates(language).find(candidate => candidate.id === id)?.common.states;
 	assert.ok(labels, "Missing enum labels for " + id + " in " + language);

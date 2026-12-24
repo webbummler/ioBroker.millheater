@@ -202,9 +202,9 @@ millheater.0
     │   ├── energy_source_id
     │   ├── energy_status
     │   ├── power
+    │   ├── power_max_age
     │   ├── power_source
     │   ├── power_source_id
-    │   ├── power_max_age
     │   ├── power_status
     │   └── reset_energy_counter
     ├── control-status
@@ -226,6 +226,12 @@ millheater.0
     │   ├── name
     │   └── unreachable
     ├── settings
+    │   ├── additional_mode                 (Wi-Fi socket)
+    │   ├── child_lock
+    │   ├── commercial_lock
+    │   ├── controller_type                 (panel/storage heater)
+    │   ├── heating_level_percentage        (oil heater)
+    │   ├── limited_heating_power           (panel heater)
     │   ├── non_repeatable_timers
     │   │   ├── active
     │   │   └── timers
@@ -242,24 +248,18 @@ millheater.0
     │   │   ├── ki
     │   │   ├── kp
     │   │   └── windup_limit_percentage
+    │   ├── predictive_heating_type
     │   ├── temperature
     │   │   ├── away
     │   │   ├── comfort
     │   │   └── sleep
+    │   ├── temperature_calibration_offset
     │   ├── vacation_mode
     │   │   ├── period
     │   │   └── reset
-    │   ├── weekly_program
-    │   │   ├── active
-    │   │   └── timers
-    │   ├── additional_mode                 (Wi-Fi socket)
-    │   ├── child_lock
-    │   ├── commercial_lock
-    │   ├── controller_type                 (panel/storage heater)
-    │   ├── heating_level_percentage        (oil heater)
-    │   ├── limited_heating_power           (panel heater)
-    │   ├── predictive_heating_type
-    │   └── temperature_calibration_offset
+    │   └── weekly_program
+    │       ├── active
+    │       └── timers
     ├── status
     │   ├── custom_name
     │   ├── mac_address

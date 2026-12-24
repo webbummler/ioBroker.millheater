@@ -178,7 +178,7 @@ class Millheater extends utils.Adapter {
 			onPowerReported: (device, report) => this.consumptionMeters.get(device)?.onMillPower(report),
 		};
 
-		// One skipped poll cycle, including the requests that run between two polls, is not a gap yet.
+		// Allow one missed fast poll cycle. Each cycle can spend up to two HTTP timeouts.
 		const maxPollGapMs = (2 * this.pollInterval1 + 4 * this.apiTimeout) * 1000;
 
 		for (const config of configuredDevices) {
@@ -786,7 +786,7 @@ class Millheater extends utils.Adapter {
 				continue;
 			}
 
-			const currentCommon = row.value.common as Record<string, unknown>;
+			const currentCommon = row.value.common;
 			const commonUpdates: Record<string, unknown> = {};
 
 			if (currentCommon.role !== expectedRole) {
