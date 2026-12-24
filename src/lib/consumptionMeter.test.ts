@@ -53,7 +53,7 @@ class FakeAdapter {
 		}
 		this.objects.set(`${this.namespace}.${DEVICE}.consumption.energy_baseline`, {
 			type: "state",
-			common: { type: "json", role: "json" },
+			common: { type: "string", role: "json" },
 			native: {},
 		});
 	}
