@@ -364,19 +364,6 @@ export class ConsumptionMeter {
 			}
 		}
 
-	/**
-	 * Clears the old external-counter baseline when a reset cannot establish a new one.
-	 *
-	 * @param status - Reason the selected external counter could not be used.
-	 * @param reason - Explanation for the failed reset.
-	 */
-	private async markExternalCounterResetFailed(status: ConsumptionStatus, reason: string): Promise<void> {
-		this.baseline = undefined;
-		await this.persistBaseline();
-		await this.writeEnergy(this.energy, QUALITY_BAD);
-		await this.setEnergyStatus(status);
-		this.logSourceChange("energy", this.config.energyStateId, status, reason);
-	}
 
 		if (this.usesExternalCounter) {
 			const reading = await readDataPoint(this.adapter, this.config.energyStateId);
@@ -404,6 +391,20 @@ export class ConsumptionMeter {
 		} else {
 			await this.setEnergyStatus("waiting");
 		}
+	}
+
+	/**
+	 * Clears the old external-counter baseline when a reset cannot establish a new one.
+	 *
+	 * @param status - Reason the selected external counter could not be used.
+	 * @param reason - Explanation for the failed reset.
+	 */
+	private async markExternalCounterResetFailed(status: ConsumptionStatus, reason: string): Promise<void> {
+		this.baseline = undefined;
+		await this.persistBaseline();
+		await this.writeEnergy(this.energy, QUALITY_BAD);
+		await this.setEnergyStatus(status);
+		this.logSourceChange("energy", this.config.energyStateId, status, reason);
 	}
 
 	/**
