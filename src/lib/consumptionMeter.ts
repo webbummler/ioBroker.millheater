@@ -676,8 +676,8 @@ export class ConsumptionMeter {
 		}
 		const baselineChanged =
 			previousBaseline?.value !== step.baseline.value ||
-			previousBaseline?.ts !== step.baseline.ts ||
-			previousBaseline?.beforeReset !== step.baseline.beforeReset;
+			previousBaseline.ts !== step.baseline.ts ||
+			previousBaseline.beforeReset !== step.baseline.beforeReset;
 		this.baseline = step.baseline;
 		// Store a changed baseline first. An interruption between writes can lose one increment, but never count it twice.
 		if (baselineChanged) {
