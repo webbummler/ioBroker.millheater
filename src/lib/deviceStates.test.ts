@@ -4,9 +4,9 @@ import { getLocalizedDeviceStates } from "./deviceStates";
 const SUPPORTED_LANGUAGES = ["en", "de", "ru", "pt", "nl", "fr", "it", "es", "pl", "uk", "zh-cn"];
 
 function getStateLabels(language: string, id: string): Record<string, string> {
-	const state = getLocalizedDeviceStates(language).find(candidate => candidate.id === id);
-	assert.ok(state?.common.states, "Missing enum labels for " + id + " in " + language);
-	return state.common.states;
+	const labels = getLocalizedDeviceStates(language).find(candidate => candidate.id === id)?.common.states;
+	assert.ok(labels, "Missing enum labels for " + id + " in " + language);
+	return labels;
 }
 
 describe("getLocalizedDeviceStates", () => {

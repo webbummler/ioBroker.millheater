@@ -394,7 +394,6 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 			read: true,
 			write: true,
 			def: "mill",
-
 		},
 	},
 	{
@@ -527,7 +526,6 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 			read: true,
 			write: true,
 			def: "power",
-
 		},
 	},
 	{
