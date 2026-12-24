@@ -85,13 +85,15 @@ describe("unit conversion", () => {
 });
 
 describe("checkPower", () => {
-	it("accepts valid non-negative values without rounding them", () => {
+	it("keeps valid power values unchanged and clamps small negative noise to zero", () => {
 		assert.equal(checkPower(768.4), 768.4);
 		assert.equal(checkPower(0), 0);
+		assert.equal(checkPower(-0.4), 0);
+		assert.equal(checkPower(-1), 0);
 	});
 
-	it("rejects negative, implausible and non-numeric values", () => {
-		for (const value of [-0.4, -20, 25_000, NaN, Infinity, "750", null, undefined, true]) {
+	it("rejects negative values beyond the noise range, implausible and non-numeric values", () => {
+		for (const value of [-1.01, -20, 25_000, NaN, Infinity, "750", null, undefined, true]) {
 			assert.equal(checkPower(value), undefined, String(value));
 		}
 	});

@@ -47,7 +47,7 @@ export interface MeterStep {
 /** No Mill heater and no household socket gets near this power; higher values are measurement errors. */
 export const MAX_PLAUSIBLE_POWER_W = 10_000;
 
-/** Power meters report small negative values around zero; anything below is a wrong sign or a feed-in. */
+/** Small negative power readings up to 1 W are treated as zero; lower values indicate feed-in or an invalid sign. */
 const ZERO_NOISE_W = 1;
 
 /** A counter may step back by this much through rounding without having been reset. */
@@ -124,7 +124,7 @@ export function checkPower(value: unknown): number | undefined {
 	if (!isValidNumber(value, { min: -ZERO_NOISE_W, max: MAX_PLAUSIBLE_POWER_W })) {
 		return undefined;
 	}
-	return value >= 0 ? value : undefined;
+	return Math.max(0, value);
 }
 
 /**

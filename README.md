@@ -110,6 +110,8 @@ When a selected source cannot provide a valid value, the last numeric value is r
 
 `consumption.energy` is the cumulative total in kWh and is retained across restarts. `consumption.reset_energy_counter` resets this internal total. When an external energy counter is selected, its current reading becomes the new baseline; the external counter itself is never reset.
 
+During adapter downtime, the two energy calculation methods behave differently. With `energy_source=external`, the next valid counter reading is compared with the last stored baseline, so an increase accumulated while the adapter was stopped is added after restart, provided it passes the plausibility check. With `energy_source=power`, no energy is estimated for an interruption or restart gap; integration resumes with the next valid power readings.
+
 Some Mill firmware versions report rated power instead of measured power. The adapter does not attempt to detect this. The user selects the appropriate source for each device.
 
 ## Supported heater types

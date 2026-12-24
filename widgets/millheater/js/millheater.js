@@ -745,10 +745,10 @@
                     devs.forEach(function (d) {
                         var value = d.val(ID.effectivePower);
                         if (
-                        d.val(ID.powerStatus) !== 'ok' ||
-                        typeof value !== 'number' ||
-                        !isFinite(value)
-                    ) {
+                            d.val(ID.powerStatus) !== 'ok' ||
+                            typeof value !== 'number' ||
+                            !isFinite(value)
+                        ) {
                             incomplete = true;
                             return;
                         }

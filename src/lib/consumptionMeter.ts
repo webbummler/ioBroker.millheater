@@ -38,6 +38,15 @@ export const CONSUMPTION_STATES = {
 	resetEnergyCounter: "consumption.reset_energy_counter",
 } as const;
 
+const OWN_STATE_SUFFIXES = [
+	CONSUMPTION_STATES.powerSource,
+	CONSUMPTION_STATES.powerSourceId,
+	CONSUMPTION_STATES.energySource,
+	CONSUMPTION_STATES.energySourceId,
+	CONSUMPTION_STATES.powerMaxAge,
+	CONSUMPTION_STATES.resetEnergyCounter,
+] as const;
+
 /** ioBroker state quality "general problem by device". */
 export const QUALITY_BAD = 0x41;
 
@@ -84,6 +93,7 @@ export class ConsumptionMeter {
 	private integrationTimer: ioBroker.Timeout | undefined;
 	private externalPower: ExternalPowerReading | undefined;
 	private readonly subscribedStates = new Set<string>();
+	private readonly ownStateIds = new Set<string>();
 
 	/**
 	 * @param adapter - Adapter instance.
@@ -118,6 +128,10 @@ export class ConsumptionMeter {
 		await this.stop();
 		await this.mutex.runExclusive(async () => {
 			this.deviceId = deviceId;
+			this.ownStateIds.clear();
+			for (const state of OWN_STATE_SUFFIXES) {
+				this.ownStateIds.add(`${this.adapter.namespace}.${this.stateId(state)}`);
+			}
 			this.stopping = false;
 			this.updateFailed = false;
 
@@ -175,6 +189,7 @@ export class ConsumptionMeter {
 				this.energyStatus = "inactive";
 				this.externalPower = undefined;
 				this.deviceId = undefined;
+				this.ownStateIds.clear();
 			}
 		});
 	}
@@ -189,16 +204,8 @@ export class ConsumptionMeter {
 		if (!this.deviceId) {
 			return false;
 		}
-		const ownStates = [
-			CONSUMPTION_STATES.powerSource,
-			CONSUMPTION_STATES.powerSourceId,
-			CONSUMPTION_STATES.energySource,
-			CONSUMPTION_STATES.energySourceId,
-			CONSUMPTION_STATES.powerMaxAge,
-			CONSUMPTION_STATES.resetEnergyCounter,
-		].map(state => `${this.adapter.namespace}.${this.stateId(state)}`);
 		return (
-			ownStates.includes(id) ||
+			this.ownStateIds.has(id) ||
 			(this.usesExternalPower && id === this.config.powerStateId) ||
 			(this.usesExternalCounter && id === this.config.energyStateId)
 		);
