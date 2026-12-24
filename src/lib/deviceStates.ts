@@ -20,15 +20,222 @@ interface DeviceStateDefinition {
 	};
 }
 
-/** Texts for the status values of the consumption states. */
-const CONSUMPTION_STATUS_TEXTS = {
-	ok: "OK",
-	waiting: "Waiting for a value",
-	inactive: "Source disabled or adapter stopped",
-	not_configured: "No data point selected",
-	missing: "Data point does not exist",
-	unavailable: "Value unavailable or not acknowledged",
-	invalid: "Value or unit cannot be used",
+type SupportedLanguage =
+	| "en"
+	| "de"
+	| "ru"
+	| "pt"
+	| "nl"
+	| "fr"
+	| "it"
+	| "es"
+	| "pl"
+	| "uk"
+	| "zh-cn";
+
+type LocalizedStateText = Record<SupportedLanguage, string>;
+type LocalizedStateLabels = Record<string, LocalizedStateText>;
+
+const SUPPORTED_LANGUAGES = new Set<SupportedLanguage>([
+	"en",
+	"de",
+	"ru",
+	"pt",
+	"nl",
+	"fr",
+	"it",
+	"es",
+	"pl",
+	"uk",
+	"zh-cn",
+]);
+
+/** Localized labels for the consumption measurement status values. */
+const CONSUMPTION_STATUS_TEXTS: LocalizedStateLabels = {
+	ok: {
+		en: "OK",
+		de: "OK",
+		ru: "OK",
+		pt: "OK",
+		nl: "OK",
+		fr: "OK",
+		it: "OK",
+		es: "OK",
+		pl: "OK",
+		uk: "OK",
+		"zh-cn": "正常",
+	},
+	waiting: {
+		en: "Waiting for a value",
+		de: "Warte auf einen Wert",
+		ru: "Ожидание значения",
+		pt: "A aguardar um valor",
+		nl: "Wachten op een waarde",
+		fr: "En attente d'une valeur",
+		it: "In attesa di un valore",
+		es: "Esperando un valor",
+		pl: "Oczekiwanie na wartość",
+		uk: "Очікування значення",
+		"zh-cn": "等待数值",
+	},
+	inactive: {
+		en: "Source disabled or adapter stopped",
+		de: "Quelle deaktiviert oder Adapter gestoppt",
+		ru: "Источник отключен или адаптер остановлен",
+		pt: "Fonte desativada ou adaptador parado",
+		nl: "Bron uitgeschakeld of adapter gestopt",
+		fr: "Source désactivée ou adaptateur arrêté",
+		it: "Fonte disattivata o adattatore arrestato",
+		es: "Fuente desactivada o adaptador detenido",
+		pl: "Źródło wyłączone lub adapter zatrzymany",
+		uk: "Джерело вимкнено або адаптер зупинено",
+		"zh-cn": "数据源已禁用或适配器已停止",
+	},
+	not_configured: {
+		en: "No data point selected",
+		de: "Kein Datenpunkt ausgewählt",
+		ru: "Точка данных не выбрана",
+		pt: "Nenhum ponto de dados selecionado",
+		nl: "Geen gegevenspunt geselecteerd",
+		fr: "Aucun point de données sélectionné",
+		it: "Nessun punto dati selezionato",
+		es: "No hay ningún punto de datos seleccionado",
+		pl: "Nie wybrano punktu danych",
+		uk: "Точку даних не вибрано",
+		"zh-cn": "未选择数据点",
+	},
+	missing: {
+		en: "Data point does not exist",
+		de: "Datenpunkt existiert nicht",
+		ru: "Точка данных не существует",
+		pt: "O ponto de dados não existe",
+		nl: "Gegevenspunt bestaat niet",
+		fr: "Le point de données n'existe pas",
+		it: "Il punto dati non esiste",
+		es: "El punto de datos no existe",
+		pl: "Punkt danych nie istnieje",
+		uk: "Точка даних не існує",
+		"zh-cn": "数据点不存在",
+	},
+	unavailable: {
+		en: "Value unavailable or not acknowledged",
+		de: "Wert nicht verfügbar oder nicht bestätigt",
+		ru: "Значение недоступно или не подтверждено",
+		pt: "Valor indisponível ou não confirmado",
+		nl: "Waarde niet beschikbaar of niet bevestigd",
+		fr: "Valeur indisponible ou non confirmée",
+		it: "Valore non disponibile o non confermato",
+		es: "Valor no disponible o no confirmado",
+		pl: "Wartość niedostępna lub niepotwierdzona",
+		uk: "Значення недоступне або не підтверджене",
+		"zh-cn": "数值不可用或未确认",
+	},
+	invalid: {
+		en: "Value or unit cannot be used",
+		de: "Wert oder Einheit nicht verwendbar",
+		ru: "Значение или единица измерения непригодны",
+		pt: "Valor ou unidade não utilizável",
+		nl: "Waarde of eenheid is niet bruikbaar",
+		fr: "Valeur ou unité inutilisable",
+		it: "Valore o unità non utilizzabile",
+		es: "El valor o la unidad no se pueden utilizar",
+		pl: "Wartość lub jednostka nie może zostać użyta",
+		uk: "Значення або одиниця вимірювання непридатні",
+		"zh-cn": "数值或单位不可用",
+	},
+};
+
+/** Localized labels for the power source selector values. */
+const POWER_SOURCE_TEXTS: LocalizedStateLabels = {
+	mill: {
+		en: "Mill device",
+		de: "Mill-Gerät",
+		ru: "Устройство Mill",
+		pt: "Dispositivo Mill",
+		nl: "Mill-apparaat",
+		fr: "Appareil Mill",
+		it: "Dispositivo Mill",
+		es: "Dispositivo Mill",
+		pl: "Urządzenie Mill",
+		uk: "Пристрій Mill",
+		"zh-cn": "Mill 设备",
+	},
+	external: {
+		en: "External data point",
+		de: "Externer Datenpunkt",
+		ru: "Внешняя точка данных",
+		pt: "Ponto de dados externo",
+		nl: "Extern gegevenspunt",
+		fr: "Point de données externe",
+		it: "Punto dati esterno",
+		es: "Punto de datos externo",
+		pl: "Zewnętrzny punkt danych",
+		uk: "Зовнішня точка даних",
+		"zh-cn": "外部数据点",
+	},
+	none: {
+		en: "Disabled",
+		de: "Deaktiviert",
+		ru: "Отключено",
+		pt: "Desativado",
+		nl: "Uitgeschakeld",
+		fr: "Désactivé",
+		it: "Disattivato",
+		es: "Desactivado",
+		pl: "Wyłączone",
+		uk: "Вимкнено",
+		"zh-cn": "已禁用",
+	},
+};
+
+/** Localized labels for the energy source selector values. */
+const ENERGY_SOURCE_TEXTS: LocalizedStateLabels = {
+	power: {
+		en: "Calculated from power",
+		de: "Aus Leistung berechnet",
+		ru: "Рассчитывается по мощности",
+		pt: "Calculada a partir da potência",
+		nl: "Berekend op basis van vermogen",
+		fr: "Calculée à partir de la puissance",
+		it: "Calcolata dalla potenza",
+		es: "Calculada a partir de la potencia",
+		pl: "Obliczana na podstawie mocy",
+		uk: "Розраховується за потужністю",
+		"zh-cn": "根据功率计算",
+	},
+	external: {
+		en: "External energy counter",
+		de: "Externer Energiezähler",
+		ru: "Внешний счетчик энергии",
+		pt: "Contador de energia externo",
+		nl: "Externe energiemeter",
+		fr: "Compteur d'énergie externe",
+		it: "Contatore di energia esterno",
+		es: "Contador de energía externo",
+		pl: "Zewnętrzny licznik energii",
+		uk: "Зовнішній лічильник енергії",
+		"zh-cn": "外部电能计数器",
+	},
+	none: {
+		en: "Disabled",
+		de: "Deaktiviert",
+		ru: "Отключено",
+		pt: "Desativado",
+		nl: "Uitgeschakeld",
+		fr: "Désactivé",
+		it: "Disattivato",
+		es: "Desactivado",
+		pl: "Wyłączone",
+		uk: "Вимкнено",
+		"zh-cn": "已禁用",
+	},
+};
+
+const LOCALIZED_DEVICE_STATE_LABELS: Record<string, LocalizedStateLabels> = {
+	"consumption.power_source": POWER_SOURCE_TEXTS,
+	"consumption.power_status": CONSUMPTION_STATUS_TEXTS,
+	"consumption.energy_source": ENERGY_SOURCE_TEXTS,
+	"consumption.energy_status": CONSUMPTION_STATUS_TEXTS,
 };
 
 /** Channel definitions for Mill devices; model-specific channels are filtered by MillHeaterDevice. */
@@ -187,11 +394,7 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 			read: true,
 			write: true,
 			def: "mill",
-			states: {
-				mill: "Mill device",
-				external: "External data point",
-				none: "Disabled",
-			},
+
 		},
 	},
 	{
@@ -300,7 +503,7 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 			role: "text",
 			read: true,
 			write: false,
-			states: CONSUMPTION_STATUS_TEXTS,
+			
 		},
 	},
 	{
@@ -324,11 +527,7 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 			read: true,
 			write: true,
 			def: "power",
-			states: {
-				power: "Calculated from power",
-				external: "External energy counter",
-				none: "Disabled",
-			},
+
 		},
 	},
 	{
@@ -398,7 +597,7 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 			role: "text",
 			read: true,
 			write: false,
-			states: CONSUMPTION_STATUS_TEXTS,
+			
 		},
 	},
 	{
@@ -1553,3 +1752,41 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 		},
 	},
 ];
+
+/**
+ * Return device state definitions with enum labels translated into the ioBroker system language.
+ *
+ * ioBroker supports multilingual object names, but common.states accepts plain display strings only.
+ *
+ * @param language - The current ioBroker system language.
+ * @returns Fresh state definitions with localized enum labels.
+ */
+export function getLocalizedDeviceStates(language: string): DeviceStateDefinition[] {
+	const normalizedLanguage = language.trim().toLowerCase();
+	const selectedLanguage: SupportedLanguage = SUPPORTED_LANGUAGES.has(normalizedLanguage as SupportedLanguage)
+		? (normalizedLanguage as SupportedLanguage)
+		: "en";
+
+	return DEVICE_STATES.map(state => {
+		const labels = LOCALIZED_DEVICE_STATE_LABELS[state.id];
+		if (!labels) {
+			return {
+				...state,
+				common: { ...state.common },
+			};
+		}
+
+		return {
+			...state,
+			common: {
+				...state.common,
+				states: Object.fromEntries(
+					Object.entries(labels).map(([value, translations]) => [
+						value,
+						translations[selectedLanguage] ?? translations.en,
+					]),
+				),
+			},
+		};
+	});
+}
