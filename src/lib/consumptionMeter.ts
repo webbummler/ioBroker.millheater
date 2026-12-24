@@ -49,6 +49,14 @@ const OWN_STATE_SUFFIXES = [
 	CONSUMPTION_STATES.resetEnergyCounter,
 ] as const;
 
+/** Maps consumption configuration keys to their writable states. */
+const CONFIGURATION_STATE_IDS: Record<keyof ConsumptionConfig, string> = {
+	powerSource: CONSUMPTION_STATES.powerSource,
+	powerStateId: CONSUMPTION_STATES.powerSourceId,
+	energySource: CONSUMPTION_STATES.energySource,
+	energyStateId: CONSUMPTION_STATES.energySourceId,
+};
+
 /** ioBroker state quality "general problem by device". */
 export const QUALITY_BAD = 0x41;
 
@@ -458,10 +466,7 @@ export class ConsumptionMeter {
 			case "energyStateId":
 				if (typeof value !== "string") {
 					this.adapter.log.warn(`Invalid external data point ID for ${this.options.name}.`);
-					await this.write(
-						key === "powerStateId" ? CONSUMPTION_STATES.powerSourceId : CONSUMPTION_STATES.energySourceId,
-						key === "powerStateId" ? previous.powerStateId : previous.energyStateId,
-					);
+					await this.write(CONFIGURATION_STATE_IDS[key], previous[key]);
 					return;
 				}
 				accepted = value.trim();
@@ -489,14 +494,7 @@ export class ConsumptionMeter {
 			(next.energySource === "external" && previous.energyStateId !== next.energyStateId);
 		if (!powerChanged && !energyChanged) {
 			this.config = next;
-			const unchangedSourceId =
-				key === "powerSource"
-					? CONSUMPTION_STATES.powerSource
-					: key === "powerStateId"
-						? CONSUMPTION_STATES.powerSourceId
-						: key === "energySource"
-							? CONSUMPTION_STATES.energySource
-							: CONSUMPTION_STATES.energySourceId;
+			await this.write(CONFIGURATION_STATE_IDS[key], accepted);
 			await this.write(unchangedSourceId, accepted);
 			return;
 		}
@@ -508,14 +506,7 @@ export class ConsumptionMeter {
 		}
 
 		this.config = next;
-		const stateId =
-			key === "powerSource"
-				? CONSUMPTION_STATES.powerSource
-				: key === "powerStateId"
-					? CONSUMPTION_STATES.powerSourceId
-					: key === "energySource"
-						? CONSUMPTION_STATES.energySource
-						: CONSUMPTION_STATES.energySourceId;
+		await this.write(CONFIGURATION_STATE_IDS[key], accepted);
 		await this.write(stateId, accepted);
 		await this.subscribeSelectedSources();
 
@@ -527,16 +518,12 @@ export class ConsumptionMeter {
 			if (this.usesExternalPower) {
 				await this.updateExternalPower();
 			} else {
-				if (this.config.powerSource === "none") {
-					await this.writePowerUnavailable();
-					await this.setPowerStatus("inactive");
-				} else {
-					await this.writePowerUnavailable();
-					await this.setPowerStatus("waiting");
-				}
+				const powerDisabled = this.config.powerSource === "none";
+				await this.writePowerUnavailable();
+				await this.setPowerStatus(powerDisabled ? "inactive" : "waiting");
 				if (this.config.energySource === "power") {
-					await this.writeEnergy(this.energy, this.config.powerSource === "none" ? 0 : QUALITY_BAD);
-					await this.setEnergyStatus(this.config.powerSource === "none" ? "inactive" : "waiting");
+					await this.writeEnergy(this.energy, powerDisabled ? 0 : QUALITY_BAD);
+					await this.setEnergyStatus(powerDisabled ? "inactive" : "waiting");
 				}
 			}
 		}
@@ -549,16 +536,12 @@ export class ConsumptionMeter {
 			await this.persistBaseline();
 			if (this.usesExternalCounter) {
 				await this.updateExternalCounter();
-			} else if (this.config.energySource === "power") {
-				if (this.usesExternalPower) {
-					await this.updateExternalPower();
-				} else {
-					await this.writeEnergy(this.energy, 0);
-					await this.setEnergyStatus(this.config.powerSource === "none" ? "inactive" : "waiting");
-				}
+			} else if (this.config.energySource === "power" && this.usesExternalPower) {
+				await this.updateExternalPower();
 			} else {
+				const energyInactive = this.config.energySource === "none" || this.config.powerSource === "none";
 				await this.writeEnergy(this.energy, 0);
-				await this.setEnergyStatus("inactive");
+				await this.setEnergyStatus(energyInactive ? "inactive" : "waiting");
 			}
 		}
 	}
