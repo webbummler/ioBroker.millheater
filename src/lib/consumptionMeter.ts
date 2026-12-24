@@ -764,7 +764,7 @@ export class ConsumptionMeter {
 			}
 		}
 
-		if (this.baseline === undefined) {
+		if (this.baseline === undefined && stored?.val !== "null") {
 			await this.persistBaseline();
 		}
 	}

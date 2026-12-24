@@ -650,6 +650,19 @@ describe("ConsumptionMeter with an external energy counter", () => {
 		await meter.stop();
 	});
 
+	it("does not rewrite an empty baseline on restart when no external counter is selected", async () => {
+		const adapter = new FakeAdapter();
+		const first = await startMeter(adapter, MILL);
+		const baselineId = `${adapter.namespace}.${DEVICE}.consumption.energy_baseline`;
+		const writesAfterFirstStart = adapter.stateWrites.filter(id => id === baselineId).length;
+		assert.equal(adapter.own("energy_baseline")?.val, "null");
+		await first.stop();
+
+		const second = await startMeter(adapter, MILL);
+		assert.equal(adapter.stateWrites.filter(id => id === baselineId).length, writesAfterFirstStart);
+		await second.stop();
+	});
+
 	it("does not route its own baseline state as a configuration input", async () => {
 		const adapter = new FakeAdapter();
 		adapter.addSource(ENERGY_ID, "Wh", 50_000);
