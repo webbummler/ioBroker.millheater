@@ -9,7 +9,7 @@
 import { Mutex } from "async-mutex";
 import * as utils from "@iobroker/adapter-core";
 import { MillHeaterDevice, type MillHeaterDeviceCallbacks, type MillHeaterDeviceConfig } from "./lib/millHeaterDevice";
-import { DEVICE_CHANNELS, getLocalizedDeviceStates } from "./lib/deviceStates";
+import { DEVICE_CHANNELS, DEVICE_STATES } from "./lib/deviceStates";
 import { MillDeviceManagement } from "./lib/deviceManagement";
 import { CONSUMPTION_STATES, ConsumptionMeter, QUALITY_BAD } from "./lib/consumptionMeter";
 import { getConfiguredMillDeviceMacAddresses } from "./lib/millDeviceIdentity";
@@ -40,7 +40,6 @@ class Millheater extends utils.Adapter {
 	private readonly deviceManagement: MillDeviceManagement;
 
 	private isUnloading = false;
-	private systemLanguage = "en";
 	private configuredDeviceHosts = new Set<string>();
 	private mdnsDiscovery: MillMdnsDiscovery<NonNullable<ReturnType<Millheater["setTimeout"]>>> | undefined;
 	private mdnsAbortController: AbortController | undefined;
@@ -93,10 +92,6 @@ class Millheater extends utils.Adapter {
 		this.apiTimeout = this.config.apiTimeout;
 		this.pollInterval1 = this.config.pollInterval1;
 		this.pollInterval2 = this.config.pollInterval2;
-
-		const systemConfig = await this.getForeignObjectAsync("system.config");
-		const configuredLanguage = systemConfig?.common.language;
-		this.systemLanguage = typeof configuredLanguage === "string" ? configuredLanguage : "en";
 
 		if (
 			!Number.isInteger(this.apiTimeout) ||
@@ -476,8 +471,7 @@ class Millheater extends utils.Adapter {
 				});
 			}
 
-			const localizedDeviceStates = getLocalizedDeviceStates(this.systemLanguage);
-			for (const state of localizedDeviceStates) {
+			for (const state of DEVICE_STATES) {
 				if (!device.isStateSupported(state.id)) {
 					continue;
 				}
@@ -622,10 +616,10 @@ class Millheater extends utils.Adapter {
 				// Reconcile roles from one namespace-wide view. A failed view must
 				// not prevent the existing trees from being marked offline.
 				try {
-					await this.migrateExistingDeviceStateMetadata();
+					await this.migrateExistingDeviceStateRoles();
 				} catch (error) {
 					this.log.warn(
-						`Could not reconcile existing Mill state metadata: ${error instanceof Error ? error.message : String(error)}`,
+						`Could not reconcile existing Mill state roles: ${error instanceof Error ? error.message : String(error)}`,
 					);
 				}
 
@@ -750,23 +744,18 @@ class Millheater extends utils.Adapter {
 	}
 
 	/**
-	 * Reconcile roles and localized enum labels of existing adapter-managed states.
+	 * Reconcile roles of existing adapter-managed states without touching their values.
 	 *
-	 * @returns A promise that resolves when all required metadata updates have been attempted.
+	 * The namespace-wide view avoids one object read per expected state. Only
+	 * objects whose current role differs from the current state definition are updated.
 	 */
-	private async migrateExistingDeviceStateMetadata(): Promise<void> {
+	private async migrateExistingDeviceStateRoles(): Promise<void> {
 		const namespacePrefix = `${this.namespace}.`;
 		const result = await this.getObjectViewAsync("system", "state", {
 			startkey: namespacePrefix,
 			endkey: `${namespacePrefix}\u9999`,
 		});
-		const stateDefinitions = getLocalizedDeviceStates(this.systemLanguage);
-		const expectedRoles = new Map(stateDefinitions.map(state => [state.id, state.common.role]));
-		const expectedStateLabels = new Map(
-			stateDefinitions
-				.filter(state => state.common.states)
-				.map(state => [state.id, state.common.states as Record<string, string>]),
-		);
+		const expectedRoles = new Map(DEVICE_STATES.map(state => [state.id, state.common.role]));
 
 		for (const row of result.rows) {
 			if (typeof row.id !== "string" || !row.id.startsWith(namespacePrefix)) {
@@ -781,43 +770,24 @@ class Millheater extends utils.Adapter {
 
 			const stateDefinitionId = relativeId.slice(separator + 1);
 			const expectedRole = expectedRoles.get(stateDefinitionId);
-			const expectedLabels = expectedStateLabels.get(stateDefinitionId);
-			if (!expectedRole) {
-				continue;
-			}
-
-			const currentCommon = row.value.common;
-			const commonUpdates: Record<string, unknown> = {};
-
-			if (currentCommon.role !== expectedRole) {
-				commonUpdates.role = expectedRole;
-			}
-
-			if (expectedLabels) {
-				const currentLabels = currentCommon.states as Record<string, unknown> | undefined;
-				const labelsDiffer = Object.entries(expectedLabels).some(
-					([value, label]) => currentLabels?.[value] !== label,
-				);
-				if (labelsDiffer) {
-					commonUpdates.states = expectedLabels;
-				}
-			}
-
-			if (Object.keys(commonUpdates).length === 0) {
+			if (!expectedRole || row.value.common.role === expectedRole) {
 				continue;
 			}
 
 			try {
 				await this.extendObject(relativeId, {
-					common: commonUpdates,
+					common: {
+						role: expectedRole,
+					},
 				});
 			} catch (error) {
 				this.log.warn(
-					`Could not update metadata for existing Mill state ${relativeId}: ${error instanceof Error ? error.message : String(error)}`,
+					`Could not update role for existing Mill state ${relativeId}: ${error instanceof Error ? error.message : String(error)}`,
 				);
 			}
 		}
 	}
+
 	/**
 	 * Registers the device ID based on its MAC address and handles physical device replacement.
 	 *
