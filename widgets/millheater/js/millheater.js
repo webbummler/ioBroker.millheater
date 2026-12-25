@@ -70,7 +70,7 @@
             if (v === null || v === undefined || v === '') {
                 return null;
             }
-            var n = parseFloat(v);
+            var n = parseFloat(String(v));
             if (isNaN(n)) {
                 return null;
             }
@@ -81,8 +81,8 @@
 
         /** Attribute text; "@Key" is translated (the ready-made views use it, so they work in every language) */
         text: function (s) {
-            s = String(s || '');
-            return s.charAt(0) === '@' ? b.t(s.slice(1)) : s;
+            var value = String(s || '');
+            return value.charAt(0) === '@' ? b.t(value.slice(1)) : value;
         },
 
         esc: function (s) {
@@ -162,10 +162,11 @@
                     if (typeof redraw !== 'function') {
                         return;
                     }
+                    var redrawHandler = redraw;
                     var bound = [];
                     devices.forEach(function (d) {
                         Object.keys(d.states).forEach(function (id) {
-                            vis.states.bind(id + '.val', redraw);
+                            vis.states.bind(id + '.val', redrawHandler);
                             bound.push(id + '.val');
                         });
                     });
@@ -209,7 +210,7 @@
             try {
                 // The weekly-program channel contains the timers state; the band falls back to the mode of the day when it is unavailable.
                 list = d.has('settings.weekly_program.timers')
-                    ? JSON.parse(d.val('settings.weekly_program.timers') || '[]')
+                    ? JSON.parse(String(d.val('settings.weekly_program.timers') || '[]'))
                     : [];
             } catch (e) {
                 list = [];
@@ -257,8 +258,9 @@
 
         typeText: function (type, temps) {
             var v = temps[type];
-            return TEMP_TYPES.indexOf(type) >= 0 && b.num(v, 1) !== null
-                ? b.label(type) + ' (' + b.num(v, 1).replace(/[.,]0$/, '') + ' °C)'
+            var formatted = b.num(v, 1);
+            return TEMP_TYPES.indexOf(type) >= 0 && formatted !== null
+                ? b.label(type) + ' (' + formatted.replace(/[.,]0$/, '') + ' °C)'
                 : b.label(type);
         },
 
@@ -318,7 +320,7 @@
 
         /** Active target in °C, null while off (the device reports 0 then) */
         target: function (d) {
-            var v = parseFloat(d.val(ID.target));
+            var v = parseFloat(String(d.val(ID.target)));
             return isNaN(v) || v < 5 ? null : v;
         },
 
@@ -331,7 +333,11 @@
             if (!b.canSetTarget(d)) {
                 return;
             }
-            var v = Math.min(35, Math.max(5, Math.round((b.target(d) + delta) * 2) / 2));
+            var target = b.target(d);
+            if (target === null) {
+                return;
+            }
+            var v = Math.min(35, Math.max(5, Math.round((target + delta) * 2) / 2));
             vis.setValue(d.oid(ID.target), v);
         },
 
@@ -402,7 +408,10 @@
             } catch (e) {
                 last = null;
             }
-            vis.setValue(d.oid(ID.mode), THERMOSTAT_MODES.indexOf(last) >= 0 ? last : DEFAULT_ON_MODE);
+            vis.setValue(
+                d.oid(ID.mode),
+                last !== null && THERMOSTAT_MODES.indexOf(last) >= 0 ? last : DEFAULT_ON_MODE,
+            );
         },
 
         go: function (view) {
@@ -688,8 +697,9 @@
         devicesOf: function (data) {
             var list = [];
             for (var i = 1; i <= 8; i++) {
-                if (data['deviceOid' + i]) {
-                    list.push(data['deviceOid' + i]);
+                var deviceOid = data['deviceOid' + i];
+                if (deviceOid) {
+                    list.push(deviceOid);
                 }
             }
             return list;
@@ -799,7 +809,10 @@
                     });
                 };
                 $root.find('.mlv-seg button').on('click', function () {
-                    range = $(this).attr('data-r');
+                    var selectedRange = $(this).attr('data-r');
+                    if (selectedRange) {
+                        range = selectedRange;
+                    }
                     load();
                 });
                 load();
@@ -857,7 +870,8 @@
                         var pts = (Array.isArray(res) ? res : [])
                             .filter(function (p) {
                                 return (
-                                    p &&
+                                    p !== null &&
+                                    p !== undefined &&
                                     p.val !== null &&
                                     p.val !== undefined &&
                                     !isNaN(Number(p.val)) &&
@@ -891,7 +905,7 @@
         svg: function (tag, attrs) {
             var el = document.createElementNS(SVGNS, tag);
             Object.keys(attrs || {}).forEach(function (k) {
-                el.setAttribute(k, attrs[k]);
+                el.setAttribute(k, String(attrs[k]));
             });
             return el;
         },
@@ -900,7 +914,8 @@
             var $c = $root.find('.mlv-chart');
             var W = $c.width() || 600;
             var H = $c.height() || 200;
-            var hasHum = s.hum && s.hum.length > 1;
+            var humidity = s.hum || [];
+            var hasHum = humidity.length > 1;
             var mainH = hasHum ? Math.round(H * 0.72) : H;
             var L = 40;
             var R = 46;
@@ -1000,7 +1015,7 @@
                 var ht = b.svg('text', { x: L - 6, y: yH(50) + 4, 'text-anchor': 'end', class: 'mlv-axis' });
                 ht.textContent = '50 %';
                 svg.appendChild(ht);
-                svg.appendChild(b.svg('path', { d: linePath(s.hum, yH), class: 'mlv-s-hum' }));
+                svg.appendChild(b.svg('path', { d: linePath(humidity, yH), class: 'mlv-s-hum' }));
             }
             $c.empty().append(svg);
             var leg = [
