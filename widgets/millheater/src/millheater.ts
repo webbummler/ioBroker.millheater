@@ -1101,6 +1101,7 @@ interface WidgetBindings {
                             .filter(function (p): p is HistoryEntry {
                                 return (
                                     p !== null &&
+                                    p !== undefined &&
                                     p.val !== null &&
                                     p.val !== undefined &&
                                     !isNaN(Number(p.val)) &&
