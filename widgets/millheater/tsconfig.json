@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES5",
+    "module": "none",
+    "lib": [
+      "ES2015",
+      "DOM"
+    ],
+    "strict": true,
+    "noEmit": true,
+    "outFile": "js/millheater.js",
+    "removeComments": false,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": []
+  },
+  "files": [
+    "src/millheater.ts"
+  ]
+}
