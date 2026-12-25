@@ -369,18 +369,18 @@ interface WidgetBindings {
             }
             var $root = $('<div class="mlv"></div>').toggleClass('mlv-dark', b.dark(data));
             $div.empty().append($root);
-            prefixes = prefixes.filter(function (p): p is string {
+            var devicePrefixes = prefixes.filter(function (p): p is string {
                 return !!p;
             });
-            if (!prefixes.length) {
+            if (!devicePrefixes.length) {
                 $root.html(
                     '<div class="mlv-note">' + b.t('No device', '<code>millheater.0.94e686001234</code>') + '</div>',
                 );
                 return;
             }
             var devices: Device[] = [];
-            var open = prefixes.length;
-            prefixes.forEach(function (prefix, i) {
+            var open = devicePrefixes.length;
+            devicePrefixes.forEach(function (prefix, i) {
                 vis.conn.getStates(prefix + '.*', function (err, states) {
                     states = states || {};
                     b.subscribe(states);
