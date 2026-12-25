@@ -24,23 +24,22 @@ function runNpm(args, step) {
 }
 
 // Build first so the generated runtime files are present for the package dry run.
-// The pack command skips lifecycle scripts because prepack would otherwise build again.
 runNpm(["run", "build"], "build");
 
-const pack = runNpm(["pack", "--dry-run", "--json", "--ignore-scripts"], "pack");
-
+// Check the actual package file list. Lifecycle output must not pollute npm pack's stdout.
+const packJson = runNpm(["pack", "--dry-run", "--json"], "pack");
 let packageInfo;
 try {
-    const packages = JSON.parse(pack.stdout);
+    const packages = JSON.parse(packJson.stdout);
     packageInfo = packages[0];
 } catch (error) {
     console.error("Could not parse npm pack output:", error);
-    process.stderr.write(pack.stderr || "");
+    process.stderr.write(packJson.stderr || "");
     process.exit(1);
 }
 
-if (!packageInfo || !Array.isArray(packageInfo.files)) {
-    console.error("npm pack did not return a package file list.");
+if (!packageInfo || !Array.isArray(packageInfo.files) || !packageInfo.filename) {
+    console.error("npm pack did not return the expected package information.");
     process.exit(1);
 }
 
@@ -62,4 +61,16 @@ if (missingFiles.length || leakedSources.length) {
     process.exit(1);
 }
 
-console.log("npm package contents verified: runtime files included, VIS TypeScript sources excluded.");
+// dev-server captures this stdout and treats it as the tarball path.
+const plainPack = runNpm(["pack", "--dry-run"], "plain pack output check");
+const packedFilename = plainPack.stdout.trim();
+if (packedFilename !== packageInfo.filename) {
+    console.error(
+        "npm pack stdout must contain only the tarball filename.",
+        `Expected: ${packageInfo.filename}`,
+        `Received: ${packedFilename}`,
+    );
+    process.exit(1);
+}
+
+console.log("npm package contents and dev-server-compatible pack output verified.");
