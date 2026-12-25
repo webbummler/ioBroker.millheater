@@ -277,23 +277,7 @@ millheater.0
 
 The instance-level state `millheater.0.info.connection` is `true` when at least one configured device is connected. The read-only state `millheater.0.info.discoveryRunning` is `true` while the manual mDNS search is active; Admin uses it to show the progress message and temporarily hide the device table. Each device has two reachability states: `info.unreachable` is the official offline indicator (`indicator.maintenance.unreach`; `true` when the device cannot be reached), while `info.connection` is retained for compatibility with its deprecated `indicator.reachable` role and the inverse value (`true` when the device is online). Use `info.unreachable` in new scripts and automations.
 
-### Current values – `control-status`
-
-| State | Description | Unit | Read | Write |
-| --- | --- | --- | :---: | :---: |
-| `ambient_temperature` | Current room temperature including the calibration offset | °C | ✓ | |
-| `connected_to_cloud` | Whether the heater is currently connected to the Mill cloud | | ✓ | |
-| `control_signal` | Current controller output | % | ✓ | |
-| `current_power` | Current heating power | W | ✓ | |
-| `humidity` | Relative humidity reported by Wi-Fi sockets | % | ✓ | |
-| `lock_active` | Lock status reported by the heater | | ✓ | |
-| `open_window_active_now` | Current open-window detection status | | ✓ | |
-| `operation_mode` | Current operating mode | | ✓ | ✓ |
-| `raw_ambient_temperature` | Room temperature without the calibration offset | °C | ✓ | |
-| `set_temperature` | Current target temperature | °C | ✓ | ✓ |
-| `switched_on` | Whether the heater is switched on | | ✓ | |
-
-### Power and energy – `consumption`
+### `consumption` – Power and energy
 
 The source selectors, external state IDs and reset button are writable. Measured values and status states are read-only.
 
@@ -311,7 +295,23 @@ The source selectors, external state IDs and reset button are writable. Measured
 | `energy_status` | Status of the selected energy source | | ✓ | |
 | `reset_energy_counter` | Resets the internal cumulative energy total; the external counter is never modified | Button | | ✓ |
 
-### Device information – `info`
+### `control-status` – Current values
+
+| State | Description | Unit | Read | Write |
+| --- | --- | --- | :---: | :---: |
+| `ambient_temperature` | Current room temperature including the calibration offset | °C | ✓ | |
+| `connected_to_cloud` | Whether the heater is currently connected to the Mill cloud | | ✓ | |
+| `control_signal` | Current controller output | % | ✓ | |
+| `current_power` | Current heating power | W | ✓ | |
+| `humidity` | Relative humidity reported by Wi-Fi sockets | % | ✓ | |
+| `lock_active` | Lock status reported by the heater | | ✓ | |
+| `open_window_active_now` | Current open-window detection status | | ✓ | |
+| `operation_mode` | Current operating mode | | ✓ | ✓ |
+| `raw_ambient_temperature` | Room temperature without the calibration offset | °C | ✓ | |
+| `set_temperature` | Current target temperature | °C | ✓ | ✓ |
+| `switched_on` | Whether the heater is switched on | | ✓ | |
+
+### `info` – Device information
 
 | State | Description |
 | --- | --- |
@@ -321,86 +321,7 @@ The source selectors, external state IDs and reset button are writable. Measured
 | `name` | Name configured for this device in the adapter |
 | `unreachable` | Official offline indicator; `true` when the heater cannot be reached |
 
-### One-time timers – `settings.non_repeatable_timers`
-
-The read-only `active` state indicates whether one-time timers are active. The writable `timers` state contains a JSON array with a date/time and a type for each timer:
-
-```json
-[
-  { "time": "15.01.2027 06:00", "type": "Normal" },
-  { "time": "15.01.2027 22:00", "type": "Off" }
-]
-```
-
-Use the local date/time format `DD.MM.YYYY HH:mm` in the ioBroker host's time zone. The accepted types are `AlwaysHeating`, `Normal` and `Off`. Up to 84 one-time timers are supported; each date/time must be unique. Writing the array replaces the timer list; write `[]` to clear it. One-time timers are used in **`Independent device`** mode.
-
-### Open-window detection – `settings.open_window`
-
-These settings control the heater's open-window detection. Its current status is shown separately in `control-status.open_window_active_now`.
-
-| State | Description | Unit | Read | Write |
-| --- | --- | --- | :---: | :---: |
-| `drop_temperature_threshold` | Temperature drop required to detect an open window | °C | ✓ | ✓ |
-| `drop_time_range` | Period in which the temperature drop is evaluated | seconds | ✓ | ✓ |
-| `enabled` | Enable or disable open-window detection | | ✓ | ✓ |
-| `increase_temperature_threshold` | Temperature increase used by the detection function | °C | ✓ | ✓ |
-| `increase_time_range` | Period in which the temperature increase is evaluated | seconds | ✓ | ✓ |
-| `max_time` | Maximum duration of an open-window detection event | seconds | ✓ | ✓ |
-
-When open-window detection is active and the heater detects a sudden temperature drop, it can temporarily stop heating. The heater resumes normal operation when the configured temperature conditions are met or the maximum duration is reached.
-
-### PID controller – `settings.pid_parameters` (panel heaters only)
-
-Panel heaters provide access to the PID controller settings. Changing PID parameters switches the heater's controller to PID mode.
-
-| State | Description | Accepted values | Read | Write |
-| --- | --- | --- | :---: | :---: |
-| `kd` | Derivative gain | Finite number ≥ 0 | ✓ | ✓ |
-| `kd_filter_N` | Derivative filter parameter | Finite number ≥ 0 | ✓ | ✓ |
-| `ki` | Integral gain | Finite number ≥ 0 | ✓ | ✓ |
-| `kp` | Proportional gain | Finite number ≥ 0 | ✓ | ✓ |
-| `windup_limit_percentage` | Limit for the integral part | 0–100 % | ✓ | ✓ |
-
-Change these values only if you understand their effect on temperature control. Mill does not publish upper limits for the first four parameters; the adapter therefore checks that they are finite and non-negative but does not impose an additional maximum.
-
-### Temperature presets – `settings.temperature`
-
-The `away`, `comfort` and `sleep` states configure the stored Away, Comfort and Sleep temperature presets. They accept 5 °C to 35 °C and do not directly change the current target temperature.
-
-| State | Description | Values | Read | Write |
-| --- | --- | --- | :---: | :---: |
-| `away` | Stored Away temperature preset | 5–35 °C | ✓ | ✓ |
-| `comfort` | Stored Comfort temperature preset | 5–35 °C | ✓ | ✓ |
-| `sleep` | Stored Sleep temperature preset | 5–35 °C | ✓ | ✓ |
-
-### Vacation mode – `settings.vacation_mode`
-
-The `period` state contains the start and end of the vacation period as a JSON string. Use it to define when the heater should enter and leave vacation mode. Enter the dates in local time using the format `DD.MM.YYYY HH:mm`:
-
-```json
-{
-  "start": "15.01.2027 12:30",
-  "end": "20.01.2027 18:00"
-}
-```
-
-Either date can be `null` when it is not required. When both dates are set, the end must be later than the start. To clear both dates, write `true` to `settings.vacation_mode.reset`. The reset state returns to `false` after the command.
-
-### Weekly program – `settings.weekly_program`
-
-The read-only `active` state indicates whether the weekly program is active. The writable `timers` state contains the switching points as a JSON array. Each entry has a weekday (`Mon`, `Tue`, `Wed`, `Thu`, `Fri`, `Sat` or `Sun`), a time in `HH:mm` format and a type:
-
-```json
-[
-  { "day": "Mon", "time": "06:00", "type": "Comfort" },
-  { "day": "Mon", "time": "22:00", "type": "Sleep" },
-  { "day": "Sat", "time": "08:00", "type": "Normal" }
-]
-```
-
-The accepted types are `AlwaysHeating`, `Away`, `Comfort`, `Normal`, `Off` and `Sleep`. Up to 84 switching points (12 per day) are supported. A weekday/time combination must be unique. Writing the array replaces the weekly program; write `[]` to clear it. To activate the schedule on the heater, select **`Weekly program`** as the operating mode.
-
-### General settings – `settings`
+### `settings` – General settings
 
 | State | Description | Values | Read | Write |
 | --- | --- | --- | :---: | :---: |
@@ -419,7 +340,86 @@ Predictive heating determines how the heater prepares for a scheduled temperatur
 - **Simple:** The heater starts warming up earlier using a fixed lead time per degree.
 - **Advanced:** The heater estimates the required lead time from its learned room behaviour.
 
-### Device status – `status`
+### `settings.non_repeatable_timers` – One-time timers
+
+The read-only `active` state indicates whether one-time timers are active. The writable `timers` state contains a JSON array with a date/time and a type for each timer:
+
+```json
+[
+  { "time": "15.01.2027 06:00", "type": "Normal" },
+  { "time": "15.01.2027 22:00", "type": "Off" }
+]
+```
+
+Use the local date/time format `DD.MM.YYYY HH:mm` in the ioBroker host's time zone. The accepted types are `AlwaysHeating`, `Normal` and `Off`. Up to 84 one-time timers are supported; each date/time must be unique. Writing the array replaces the timer list; write `[]` to clear it. One-time timers are used in **`Independent device`** mode.
+
+### `settings.open_window` – Open-window detection
+
+These settings control the heater's open-window detection. Its current status is shown separately in `control-status.open_window_active_now`.
+
+| State | Description | Unit | Read | Write |
+| --- | --- | --- | :---: | :---: |
+| `drop_temperature_threshold` | Temperature drop required to detect an open window | °C | ✓ | ✓ |
+| `drop_time_range` | Period in which the temperature drop is evaluated | seconds | ✓ | ✓ |
+| `enabled` | Enable or disable open-window detection | | ✓ | ✓ |
+| `increase_temperature_threshold` | Temperature increase used by the detection function | °C | ✓ | ✓ |
+| `increase_time_range` | Period in which the temperature increase is evaluated | seconds | ✓ | ✓ |
+| `max_time` | Maximum duration of an open-window detection event | seconds | ✓ | ✓ |
+
+When open-window detection is active and the heater detects a sudden temperature drop, it can temporarily stop heating. The heater resumes normal operation when the configured temperature conditions are met or the maximum duration is reached.
+
+### `settings.pid_parameters` – PID controller (panel heaters only)
+
+Panel heaters provide access to the PID controller settings. Changing PID parameters switches the heater's controller to PID mode.
+
+| State | Description | Accepted values | Read | Write |
+| --- | --- | --- | :---: | :---: |
+| `kd` | Derivative gain | Finite number ≥ 0 | ✓ | ✓ |
+| `kd_filter_N` | Derivative filter parameter | Finite number ≥ 0 | ✓ | ✓ |
+| `ki` | Integral gain | Finite number ≥ 0 | ✓ | ✓ |
+| `kp` | Proportional gain | Finite number ≥ 0 | ✓ | ✓ |
+| `windup_limit_percentage` | Limit for the integral part | 0–100 % | ✓ | ✓ |
+
+Change these values only if you understand their effect on temperature control. Mill does not publish upper limits for the first four parameters; the adapter therefore checks that they are finite and non-negative but does not impose an additional maximum.
+
+### `settings.temperature` – Temperature presets
+
+The `away`, `comfort` and `sleep` states configure the stored Away, Comfort and Sleep temperature presets. They accept 5 °C to 35 °C and do not directly change the current target temperature.
+
+| State | Description | Values | Read | Write |
+| --- | --- | --- | :---: | :---: |
+| `away` | Stored Away temperature preset | 5–35 °C | ✓ | ✓ |
+| `comfort` | Stored Comfort temperature preset | 5–35 °C | ✓ | ✓ |
+| `sleep` | Stored Sleep temperature preset | 5–35 °C | ✓ | ✓ |
+
+### `settings.vacation_mode` – Vacation mode
+
+The `period` state contains the start and end of the vacation period as a JSON string. Use it to define when the heater should enter and leave vacation mode. Enter the dates in local time using the format `DD.MM.YYYY HH:mm`:
+
+```json
+{
+  "start": "15.01.2027 12:30",
+  "end": "20.01.2027 18:00"
+}
+```
+
+Either date can be `null` when it is not required. When both dates are set, the end must be later than the start. To clear both dates, write `true` to `settings.vacation_mode.reset`. The reset state returns to `false` after the command.
+
+### `settings.weekly_program` – Weekly program
+
+The read-only `active` state indicates whether the weekly program is active. The writable `timers` state contains the switching points as a JSON array. Each entry has a weekday (`Mon`, `Tue`, `Wed`, `Thu`, `Fri`, `Sat` or `Sun`), a time in `HH:mm` format and a type:
+
+```json
+[
+  { "day": "Mon", "time": "06:00", "type": "Comfort" },
+  { "day": "Mon", "time": "22:00", "type": "Sleep" },
+  { "day": "Sat", "time": "08:00", "type": "Normal" }
+]
+```
+
+The accepted types are `AlwaysHeating`, `Away`, `Comfort`, `Normal`, `Off` and `Sleep`. Up to 84 switching points (12 per day) are supported. A weekday/time combination must be unique. Writing the array replaces the weekly program; write `[]` to clear it. To activate the schedule on the heater, select **`Weekly program`** as the operating mode.
+
+### `status` – Device status
 
 | State | Description | Read | Write |
 | --- | --- | :---: | :---: |
@@ -431,7 +431,7 @@ Predictive heating determines how the heater prepares for a scheduled temperatur
 
 The custom name can be changed through `status.custom_name`. It must contain 1 to 32 characters; leading and trailing spaces are removed.
 
-### System functions – `system`
+### `system` – System functions
 
 | State | Description | Values | Read | Write |
 | --- | --- | --- | :---: | :---: |
