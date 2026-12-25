@@ -135,10 +135,11 @@ interface JQueryLike {
     empty(): JQueryLike;
     append(...items: Array<string | Node | JQueryLike>): JQueryLike;
     find(selector: string): JQueryLike;
+    html(): string;
     html(value: string): JQueryLike;
     text(value: unknown): JQueryLike;
     data(key: string, value: unknown): JQueryLike;
-    on(eventName: string, callback: (event: JQueryEvent) => void): JQueryLike;
+    on(eventName: string, callback: (this: Element, event: JQueryEvent) => void): JQueryLike;
     attr(name: string): string | undefined;
     attr(name: string, value: string): JQueryLike;
     prop(name: string, value: boolean): JQueryLike;
@@ -175,7 +176,7 @@ interface WidgetBindings {
     start(
         widgetID: string,
         data: WidgetData,
-        prefixes: string[],
+        prefixes: Array<string | undefined>,
         build: (
             root: JQueryLike,
             devices: Device[],
@@ -309,9 +310,9 @@ interface WidgetBindings {
         },
 
         /** Attribute text; "@Key" is translated (the ready-made views use it, so they work in every language) */
-        text: function (s) {
-            s = String(s || '');
-            return s.charAt(0) === '@' ? b.t(s.slice(1)) : s;
+        text: function (s: unknown): string {
+            var value = String(s || '');
+            return value.charAt(0) === '@' ? b.t(value.slice(1)) : value;
         },
 
         esc: function (s) {
@@ -332,7 +333,7 @@ interface WidgetBindings {
 
         /** Subscribes states that vis does not know yet (vis only subscribes the ids of the attributes) */
         subscribe: function (states) {
-            var fresh = [];
+            var fresh: string[] = [];
             var active = (vis.subscribing && vis.subscribing.active) || null;
             Object.keys(states).forEach(function (id) {
                 var s = states[id];
@@ -368,7 +369,7 @@ interface WidgetBindings {
             }
             var $root = $('<div class="mlv"></div>').toggleClass('mlv-dark', b.dark(data));
             $div.empty().append($root);
-            prefixes = prefixes.filter(function (p) {
+            prefixes = prefixes.filter(function (p): p is string {
                 return !!p;
             });
             if (!prefixes.length) {
@@ -377,7 +378,7 @@ interface WidgetBindings {
                 );
                 return;
             }
-            var devices = [];
+            var devices: Device[] = [];
             var open = prefixes.length;
             prefixes.forEach(function (prefix, i) {
                 vis.conn.getStates(prefix + '.*', function (err, states) {
@@ -391,10 +392,11 @@ interface WidgetBindings {
                     if (typeof redraw !== 'function') {
                         return;
                     }
-                    var bound = [];
+                    var redrawHandler = redraw as () => void;
+                    var bound: string[] = [];
                     devices.forEach(function (d) {
                         Object.keys(d.states).forEach(function (id) {
-                            vis.states.bind(id + '.val', redraw);
+                            vis.states.bind(id + '.val', redrawHandler);
                             bound.push(id + '.val');
                         });
                     });
@@ -486,8 +488,9 @@ interface WidgetBindings {
 
         typeText: function (type, temps) {
             var v = temps[type];
-            return TEMP_TYPES.indexOf(type) >= 0 && b.num(v, 1) !== null
-                ? b.label(type) + ' (' + b.num(v, 1).replace(/[.,]0$/, '') + ' °C)'
+            var formatted = b.num(v, 1);
+            return TEMP_TYPES.indexOf(type) >= 0 && formatted !== null
+                ? b.label(type) + ' (' + formatted.replace(/[.,]0$/, '') + ' °C)'
                 : b.label(type);
         },
 
@@ -502,7 +505,7 @@ interface WidgetBindings {
                 var prog = b.program(d);
                 var now = b.weekMinute();
                 var type = b.typeAt(prog, now) || 'Normal';
-                var next = null;
+                var next: number | null = null;
                 prog.forEach(function (p) {
                     if (next === null && p.m > now) {
                         next = p.m;
@@ -560,7 +563,11 @@ interface WidgetBindings {
             if (!b.canSetTarget(d)) {
                 return;
             }
-            var v = Math.min(35, Math.max(5, Math.round((b.target(d) + delta) * 2) / 2));
+            var target = b.target(d);
+            if (target === null) {
+                return;
+            }
+            var v = Math.min(35, Math.max(5, Math.round((target + delta) * 2) / 2));
             vis.setValue(d.oid(ID.target), v);
         },
 
@@ -625,13 +632,16 @@ interface WidgetBindings {
                 vis.setValue(d.oid(ID.mode), 'Off');
                 return;
             }
-            var last = null;
+            var last: string | null = null;
             try {
                 last = window.localStorage.getItem('millheater.lastMode.' + d.prefix);
             } catch (e) {
                 last = null;
             }
-            vis.setValue(d.oid(ID.mode), THERMOSTAT_MODES.indexOf(last) >= 0 ? last : DEFAULT_ON_MODE);
+            vis.setValue(
+                d.oid(ID.mode),
+                last !== null && THERMOSTAT_MODES.indexOf(last) >= 0 ? last : DEFAULT_ON_MODE,
+            );
         },
 
         go: function (view) {
@@ -915,10 +925,11 @@ interface WidgetBindings {
         },
 
         devicesOf: function (data) {
-            var list = [];
+            var list: string[] = [];
             for (var i = 1; i <= 8; i++) {
-                if (data['deviceOid' + i]) {
-                    list.push(data['deviceOid' + i]);
+                var deviceOid = data['deviceOid' + i];
+                if (deviceOid) {
+                    list.push(deviceOid);
                 }
             }
             return list;
@@ -1028,7 +1039,10 @@ interface WidgetBindings {
                     });
                 };
                 $root.find('.mlv-seg button').on('click', function () {
-                    range = $(this).attr('data-r');
+                    var selectedRange = $(this).attr('data-r');
+                    if (selectedRange) {
+                        range = selectedRange;
+                    }
                     load();
                 });
                 load();
@@ -1063,7 +1077,7 @@ interface WidgetBindings {
             b.historyInstance(data, function (instance) {
                 var keys = Object.keys(ids);
                 var out: HistorySeries = {};
-                var notes = [];
+                var notes: string[] = [];
                 var open = keys.length;
                 keys.forEach(function (k) {
                     var opts: HistoryOptions = {
@@ -1084,9 +1098,9 @@ interface WidgetBindings {
                     }
                     vis.conn.getHistory(d.oid(ids[k]), opts, function (err, res) {
                         var pts: HistoryPoint[] = (Array.isArray(res) ? res : [])
-                            .filter(function (p) {
+                            .filter(function (p): p is HistoryEntry {
                                 return (
-                                    p &&
+                                    p !== null &&
                                     p.val !== null &&
                                     p.val !== undefined &&
                                     !isNaN(Number(p.val)) &&
@@ -1122,14 +1136,15 @@ interface WidgetBindings {
             Object.keys(attrs || {}).forEach(function (k) {
                 el.setAttribute(k, String(attrs[k]));
             });
-            return el;
+            return el as SVGElement;
         },
 
         historyDraw: function ($root, d, s, range) {
             var $c = $root.find('.mlv-chart');
             var W = $c.width() || 600;
             var H = $c.height() || 200;
-            var hasHum = s.hum && s.hum.length > 1;
+            var humidity = s.hum || [];
+            var hasHum = humidity.length > 1;
             var mainH = hasHum ? Math.round(H * 0.72) : H;
             var L = 40;
             var R = 46;
@@ -1137,7 +1152,7 @@ interface WidgetBindings {
             var B = 20;
             var end = Date.now();
             var start = end - (range === '7d' ? 7 * 86400000 : 86400000);
-            var x = function (ts) {
+            var x = function (ts: number): number {
                 return L + ((ts - start) / (end - start)) * (W - L - R);
             };
             var svg = b.svg('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, role: 'img' });
@@ -1158,10 +1173,10 @@ interface WidgetBindings {
                 ),
             );
             pmax = Math.ceil(pmax / 100) * 100;
-            var yT = function (v) {
+            var yT = function (v: number): number {
                 return T + (1 - (v - tmin) / (tmax - tmin)) * (mainH - T - B);
             };
-            var yP = function (v) {
+            var yP = function (v: number): number {
                 return T + (1 - v / pmax) * (mainH - T - B);
             };
             // grid and axes
@@ -1189,7 +1204,7 @@ interface WidgetBindings {
                         : ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2);
                 svg.appendChild(tx);
             }
-            var stepPath = function (pts, y) {
+            var stepPath = function (pts: HistoryPoint[], y: (value: number) => number): string {
                 var p = '';
                 pts.forEach(function (q, k) {
                     var px = Math.max(L, x(q[0]));
@@ -1201,7 +1216,7 @@ interface WidgetBindings {
                 });
                 return p;
             };
-            var linePath = function (pts, y) {
+            var linePath = function (pts: HistoryPoint[], y: (value: number) => number): string {
                 return pts
                     .map(function (q, k) {
                         return (k ? 'L' : 'M') + Math.max(L, x(q[0])) + ',' + y(q[1]);
@@ -1222,14 +1237,14 @@ interface WidgetBindings {
             if (hasHum) {
                 var top = mainH + 6;
                 var hH = H - top - 4;
-                var yH = function (v) {
+                var yH = function (v: number): number {
                     return top + (1 - v / 100) * hH;
                 };
                 svg.appendChild(b.svg('line', { x1: L, x2: W - R, y1: yH(50), y2: yH(50), class: 'mlv-grid' }));
                 var ht = b.svg('text', { x: L - 6, y: yH(50) + 4, 'text-anchor': 'end', class: 'mlv-axis' });
                 ht.textContent = '50 %';
                 svg.appendChild(ht);
-                svg.appendChild(b.svg('path', { d: linePath(s.hum, yH), class: 'mlv-s-hum' }));
+                svg.appendChild(b.svg('path', { d: linePath(humidity, yH), class: 'mlv-s-hum' }));
             }
             $c.empty().append(svg);
             var leg = [
