@@ -8,6 +8,7 @@ declare global {
 				userDefinedName?: string;
 				host: string;
 				pollWhenOff: boolean;
+				showEnergyInDeviceManager?: boolean;
 			}[];
 			apiTimeout: number;
 			pollInterval1: number;

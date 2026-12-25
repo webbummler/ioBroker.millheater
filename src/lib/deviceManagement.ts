@@ -36,6 +36,8 @@ export interface DmDevice {
 	readonly configuredHost: string;
 	/** Last thermostat mode that was reported by or written to the device, kept across restarts. */
 	readonly lastThermostatMode: string | undefined;
+	/** Whether to show the cumulative energy on this device's card. */
+	readonly showEnergyInDeviceManager: boolean;
 }
 
 /** Operation mode that switches the heater off. */
@@ -83,6 +85,11 @@ const S = {
 	operationMode: "control-status.operation_mode",
 	setTemperature: "control-status.set_temperature",
 	heatingLevel: "settings.heating_level_percentage",
+	effectivePower: "consumption.power",
+	powerSource: "consumption.power_source",
+	powerStatus: "consumption.power_status",
+	energy: "consumption.energy",
+	energyStatus: "consumption.energy_status",
 } as const;
 
 /**
@@ -258,6 +265,8 @@ export interface CardParameters {
 	modelName?: string;
 	/** Current value of control-status.control_signal, if known */
 	controlSignal?: ioBroker.StateValue;
+	/** Whether the total energy line is enabled for this device. */
+	showEnergyInDeviceManager?: boolean;
 	/** Existing states of the device: relative ID -> object */
 	objects: Record<string, ioBroker.Object | undefined>;
 	/** Handler of the on/off toggle */
@@ -455,7 +464,34 @@ export function buildCard(p: CardParameters): DeviceInfo<string> {
 			xs: 12,
 		};
 	}
-	numberLine("power", S.currentPower, DM_TEXTS["Heating power"], "W", 0);
+	// The card always displays the effective power selected in consumption.power.
+	numberLine("power", S.effectivePower, DM_TEXTS["Heating power"], "W", 0);
+	if (has(S.powerSource)) {
+		items.power.dependsOnStates = { v: full(S.effectivePower), p: full(S.powerSource) };
+		items.power.hidden =
+			"_states.p?.val === 'none' || !(typeof _states.v?.val === 'number' && isFinite(_states.v.val))";
+	}
+	if (has(S.powerStatus)) {
+		items.powerProblem = {
+			type: "staticText",
+			text: DM_TEXTS["Power measurement not available"],
+			dependsOnStates: { s: full(S.powerStatus), p: full(S.powerSource) },
+			hidden: "!_states.s?.val || _states.s.val === 'ok' || _states.s.val === 'waiting' || _states.p?.val === 'none'",
+			xs: 12,
+		};
+	}
+	if (p.showEnergyInDeviceManager) {
+		numberLine("energy", S.energy, DM_TEXTS["Energy consumed"], "kWh", 2);
+		if (has(S.energyStatus)) {
+			items.energyProblem = {
+				type: "staticText",
+				text: DM_TEXTS["Energy measurement not available"],
+				dependsOnStates: { s: full(S.energyStatus) },
+				hidden: "!_states.s?.val || _states.s.val === 'ok' || _states.s.val === 'waiting' || _states.s.val === 'inactive'",
+				xs: 12,
+			};
+		}
+	}
 	if (source === "power") {
 		// Oil heaters: the set heating level (40/60/100 % of the rated power), a setting, not a live value
 		numberLine("heatingLevel", S.heatingLevel, DM_TEXTS["Heating level"], "%", 0);
@@ -528,6 +564,7 @@ export class MillDeviceManagement extends DeviceManagement {
 					deviceType,
 					modelName,
 					controlSignal,
+					showEnergyInDeviceManager: device.showEnergyInDeviceManager,
 					objects,
 					toggle: ctx => this.togglePower(device, ctx),
 				}),

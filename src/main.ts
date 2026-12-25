@@ -11,6 +11,7 @@ import * as utils from "@iobroker/adapter-core";
 import { MillHeaterDevice, type MillHeaterDeviceCallbacks, type MillHeaterDeviceConfig } from "./lib/millHeaterDevice";
 import { DEVICE_CHANNELS, DEVICE_STATES } from "./lib/deviceStates";
 import { MillDeviceManagement } from "./lib/deviceManagement";
+import { CONSUMPTION_STATES, ConsumptionMeter, QUALITY_BAD } from "./lib/consumptionMeter";
 import { getConfiguredMillDeviceMacAddresses } from "./lib/millDeviceIdentity";
 import { MillMdnsDiscovery } from "./lib/millMdnsDiscovery";
 import {
@@ -33,6 +34,7 @@ interface ConfiguredMillDevice extends MillHeaterDeviceConfig {
 class Millheater extends utils.Adapter {
 	private readonly devices: MillHeaterDevice[] = [];
 	private readonly devicesById = new Map<string, MillHeaterDevice>();
+	private readonly consumptionMeters = new Map<MillHeaterDevice, ConsumptionMeter>();
 	private readonly deviceTreeCleanupMutex = new Mutex();
 	// Device manager cards in the admin; registers its own message handler for dm:* commands.
 	private readonly deviceManagement: MillDeviceManagement;
@@ -153,13 +155,43 @@ class Millheater extends utils.Adapter {
 		const callbacks: MillHeaterDeviceCallbacks = {
 			onIdentified: (device, deviceId, previousDeviceId) =>
 				this.onDeviceIdentified(device, deviceId, previousDeviceId),
-			createObjects: device => this.createDeviceObjects(device),
+			createObjects: async device => {
+				await this.createDeviceObjects(device);
+				if (device.id && !this.isUnloading) {
+					try {
+						await this.consumptionMeters.get(device)?.start(device.id);
+					} catch (error) {
+						const reason = error instanceof Error ? error.message : String(error);
+						this.log.warn(
+							`Consumption measurement could not be started for ${device.userDefinedName}: ${reason}. ` +
+								"The Mill device will continue to work.",
+						);
+					}
+				}
+			},
 			onConnectionChanged: () => this.updateInstanceConnectionState(),
+			onPowerReported: (device, report) => this.consumptionMeters.get(device)?.onMillPower(report),
 		};
 
+		// Allow one missed fast poll cycle. Each cycle can spend up to two HTTP timeouts.
+		const maxPollGapMs = (2 * this.pollInterval1 + 4 * this.apiTimeout) * 1000;
+
 		for (const config of configuredDevices) {
-			this.devices.push(
-				new MillHeaterDevice(this, config, callbacks, this.apiTimeout, this.pollInterval1, this.pollInterval2),
+			const device = new MillHeaterDevice(
+				this,
+				config,
+				callbacks,
+				this.apiTimeout,
+				this.pollInterval1,
+				this.pollInterval2,
+			);
+			this.devices.push(device);
+			this.consumptionMeters.set(
+				device,
+				new ConsumptionMeter(this, {
+					name: device.userDefinedName,
+					maxPollGapMs,
+				}),
 			);
 		}
 
@@ -220,6 +252,7 @@ class Millheater extends utils.Adapter {
 					userDefinedName,
 					host,
 					pollWhenOff: candidate.pollWhenOff !== false,
+					showEnergyInDeviceManager: candidate.showEnergyInDeviceManager === true,
 				});
 			}
 		}
@@ -301,6 +334,33 @@ class Millheater extends utils.Adapter {
 		// For current trees, the legacy state is derived from info.unreachable.
 		// Historical trees without that state retain only the legacy compatibility value until normal setup recreates them.
 		await this.setState(`${deviceId}.info.connection`, !unreachable, true);
+	}
+
+	/**
+	 * Marks the last power value of a device tree that is not being read as unavailable without erasing it.
+	 *
+	 * The cumulative energy total is intentionally retained.
+	 *
+	 * @param deviceId - MAC-based device ID.
+	 */
+	private async resetDevicePower(deviceId: string): Promise<void> {
+		// Trees created by older versions do not have the state yet.
+		if (!(await this.getObjectAsync(`${deviceId}.${CONSUMPTION_STATES.power}`))) {
+			return;
+		}
+		const current = await this.getStateAsync(`${deviceId}.${CONSUMPTION_STATES.power}`);
+		const lastValue = typeof current?.val === "number" && Number.isFinite(current.val) ? current.val : null;
+		await this.setState(`${deviceId}.${CONSUMPTION_STATES.power}`, {
+			val: lastValue,
+			ack: true,
+			q: QUALITY_BAD,
+		});
+		if (await this.getObjectAsync(`${deviceId}.${CONSUMPTION_STATES.powerStatus}`)) {
+			await this.setState(`${deviceId}.${CONSUMPTION_STATES.powerStatus}`, "inactive", true);
+		}
+		if (await this.getObjectAsync(`${deviceId}.${CONSUMPTION_STATES.energyStatus}`)) {
+			await this.setState(`${deviceId}.${CONSUMPTION_STATES.energyStatus}`, "inactive", true);
+		}
 	}
 
 	/**
@@ -663,6 +723,11 @@ class Millheater extends utils.Adapter {
 								`Could not set existing Mill device ${deviceId} offline: ${error instanceof Error ? error.message : String(error)}`,
 							);
 						}),
+						this.resetDevicePower(deviceId).catch(error => {
+							this.log.warn(
+								`Could not reset the power of existing Mill device ${deviceId}: ${error instanceof Error ? error.message : String(error)}`,
+							);
+						}),
 					);
 				}
 
@@ -743,6 +808,8 @@ class Millheater extends utils.Adapter {
 		// Stop API requests and wait for any pending requests to finish.
 		if (normalizedPreviousDeviceId && normalizedPreviousDeviceId !== normalizedDeviceId) {
 			await device.pauseApiRequests();
+			// Started again for the new tree once its objects exist.
+			await this.consumptionMeters.get(device)?.stop();
 		}
 
 		return this.deviceTreeCleanupMutex.runExclusive(async () => {
@@ -1091,7 +1158,24 @@ class Millheater extends utils.Adapter {
 		if (state && id.endsWith(".info.connection")) {
 			this.log.debug(`Connection state update: ${id} = ${String(state.val)} (ack: ${state.ack})`);
 		}
-		if (!state || state.ack !== false || this.isUnloading) {
+		if (this.isUnloading) {
+			return;
+		}
+		// Consumption settings and subscribed external data points are handled independently of Mill commands.
+		for (const meter of this.consumptionMeters.values()) {
+			if (meter.usesState(id)) {
+				void meter.handleStateChange(id, state).catch(error => {
+					this.log.warn(
+						`Failed to handle consumption state change ${id}: ${error instanceof Error ? error.message : String(error)}`,
+					);
+				});
+			}
+		}
+		// No state below the consumption channel is a Mill API command, including read-only outputs.
+		if (id.startsWith(`${this.namespace}.`) && id.includes(".consumption.")) {
+			return;
+		}
+		if (!state || state.ack !== false) {
 			return;
 		}
 
@@ -1140,30 +1224,33 @@ class Millheater extends utils.Adapter {
 
 		// Wait for the complete request, not only the mDNS scan, so its status reset has finished.
 		const discoveryTask = this.mdnsDiscoveryTask;
-		void Promise.allSettled([...this.devices.map(device => device.unload()), discoveryStop, discoveryTask]).then(
-			results => {
-				for (const result of results) {
-					if (result.status === "rejected") {
-						this.log.error(
-							`Error while stopping a Mill device: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`,
-						);
-					}
-				}
-				// Reset adapter status states before completing shutdown.
-				// Use setState so shutdown waits for the values to be written; setStateChanged cannot be awaited.
-				const connectionReset = this.setState("info.connection", false, true).catch(error => {
+		void Promise.allSettled([
+			...this.devices.map(device => device.unload()),
+			...[...this.consumptionMeters.values()].map(meter => meter.stop()),
+			discoveryStop,
+			discoveryTask,
+		]).then(results => {
+			for (const result of results) {
+				if (result.status === "rejected") {
 					this.log.error(
-						`Could not reset adapter connection state: ${error instanceof Error ? error.message : String(error)}`,
+						`Error while stopping a Mill device: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`,
 					);
-				});
-				const discoveryReset = this.setState("info.discoveryRunning", false, true).catch(error => {
-					this.log.warn(
-						`Could not reset Mill discovery status: ${error instanceof Error ? error.message : String(error)}`,
-					);
-				});
-				void Promise.all([connectionReset, discoveryReset]).finally(callback);
-			},
-		);
+				}
+			}
+			// Reset adapter status states before completing shutdown.
+			// Use setState so shutdown waits for the values to be written; setStateChanged cannot be awaited.
+			const connectionReset = this.setState("info.connection", false, true).catch(error => {
+				this.log.error(
+					`Could not reset adapter connection state: ${error instanceof Error ? error.message : String(error)}`,
+				);
+			});
+			const discoveryReset = this.setState("info.discoveryRunning", false, true).catch(error => {
+				this.log.warn(
+					`Could not reset Mill discovery status: ${error instanceof Error ? error.message : String(error)}`,
+				);
+			});
+			void Promise.all([connectionReset, discoveryReset]).finally(callback);
+		});
 	}
 }
 

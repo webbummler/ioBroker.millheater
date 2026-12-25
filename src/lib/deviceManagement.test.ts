@@ -36,6 +36,9 @@ const ALL_OBJECTS: Record<string, ioBroker.Object> = {
 	"control-status.ambient_temperature": stateObject(false),
 	"control-status.control_signal": stateObject(false),
 	"control-status.current_power": stateObject(false),
+	"consumption.power": stateObject(false),
+	"consumption.power_source": stateObject(true),
+	"consumption.power_status": stateObject(false),
 	"control-status.open_window_active_now": stateObject(false),
 	"control-status.operation_mode": stateObject(true),
 	"control-status.set_temperature": stateObject(true, { min: 5, max: 35 }),
@@ -135,7 +138,16 @@ describe("device manager", () => {
 				"targetTemperature",
 				"targetSlider",
 				"power",
+				"powerProblem",
 			]);
+			assert.deepEqual(items.power.dependsOnStates, {
+				v: `${base}.consumption.power`,
+				p: `${base}.consumption.power_source`,
+			});
+			assert.deepEqual(items.powerProblem.dependsOnStates, {
+				s: `${base}.consumption.power_status`,
+				p: `${base}.consumption.power_source`,
+			});
 			assert.equal(items.operationMode.oid, `${base}.control-status.operation_mode`);
 			assert.deepEqual(
 				(items.operationMode.options as Array<{ value: string }>).map(o => o.value),
@@ -166,6 +178,47 @@ describe("device manager", () => {
 				},
 			});
 		});
+		it("always shows effective power and displays energy only when enabled", () => {
+			const base = "millheater.0.aabbccddeeff";
+			const objects = {
+				...ALL_OBJECTS,
+				"consumption.power": stateObject(false),
+				"consumption.power_source": stateObject(false),
+				"consumption.power_status": stateObject(false),
+				"consumption.energy": stateObject(false),
+				"consumption.energy_status": stateObject(false),
+			};
+			const itemsFor = (showEnergyInDeviceManager = false): Items => {
+				const card = buildCard({
+					namespace: "millheater.0",
+					deviceId: "aabbccddeeff",
+					objectId: "aabbccddeeff",
+					fallbackName: "",
+					objects,
+					showEnergyInDeviceManager,
+				});
+				return (card.customInfo?.schema as unknown as { items: Items }).items;
+			};
+
+			const defaultItems = itemsFor();
+			assert.deepEqual(defaultItems.power.dependsOnStates, {
+				v: `${base}.consumption.power`,
+				p: `${base}.consumption.power_source`,
+			});
+			assert.ok(String(defaultItems.power.hidden).includes("_states.p?.val === 'none'"));
+			assert.deepEqual(defaultItems.powerProblem.dependsOnStates, {
+				s: `${base}.consumption.power_status`,
+				p: `${base}.consumption.power_source`,
+			});
+			assert.equal(defaultItems.energy, undefined);
+
+			const configuredItems = itemsFor(true);
+			assert.deepEqual(configuredItems.energy.dependsOnStates, { v: `${base}.consumption.energy` });
+			assert.deepEqual(configuredItems.energyProblem.dependsOnStates, {
+				s: `${base}.consumption.energy_status`,
+			});
+		});
+
 		it("has no controls for read-only states", () => {
 			const objects = {
 				...ALL_OBJECTS,

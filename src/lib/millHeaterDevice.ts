@@ -9,6 +9,7 @@ import { StringDecoder } from "node:string_decoder";
 import { E_ALREADY_LOCKED, E_CANCELED, Mutex, tryAcquire } from "async-mutex";
 import { sanitizeLogMessage, formatTimestamp, parseLocalDateTime, isValidNumber } from "./utils";
 import { isThermostatMode, MODE_OFF } from "./deviceManagement";
+import type { MillPowerReport } from "./millPowerReport";
 
 /**
  * Configuration settings for a Mill heater device.
@@ -20,6 +21,8 @@ export interface MillHeaterDeviceConfig {
 	host: string;
 	/** Whether polling should continue while the heater is switched off. */
 	pollWhenOff: boolean;
+	/** Whether total energy is shown on this device's Device Manager card. */
+	showEnergyInDeviceManager?: boolean;
 }
 
 /**
@@ -98,6 +101,8 @@ export interface MillHeaterDeviceCallbacks {
 	createObjects: (device: MillHeaterDevice) => Promise<void>;
 	/** Updates the aggregate instance connection state. */
 	onConnectionChanged: (device: MillHeaterDevice) => void;
+	/** Receives the power reported by the device with every poll, including failed polls. */
+	onPowerReported?: (device: MillHeaterDevice, report: MillPowerReport) => void;
 }
 
 /**
@@ -286,6 +291,7 @@ export class MillHeaterDevice {
 	private lastThermostatModeValue: string | undefined;
 	/** Value of native.lastThermostatMode in the device object, to write it only when it changes. */
 	private storedThermostatMode: string | undefined;
+	private readonly showEnergyInDeviceManagerValue: boolean;
 	private isInitialized = false;
 	private isObjectsCreated = false;
 	private modelName = "";
@@ -324,6 +330,7 @@ export class MillHeaterDevice {
 		//falling back to the host
 		this.userDefinedName = config.userDefinedName?.trim() || this.host;
 		this.pollWhenOff = config.pollWhenOff !== false;
+		this.showEnergyInDeviceManagerValue = config.showEnergyInDeviceManager === true;
 		this.apiTimeout = apiTimeout;
 		this.pollInterval1 = pollInterval1;
 		this.pollInterval2 = pollInterval2;
@@ -342,6 +349,11 @@ export class MillHeaterDevice {
 	/** Configured host, either an IP address or a hostname. */
 	public get configuredHost(): string {
 		return this.host;
+	}
+
+	/** Whether the Device Manager card should include the total energy line. */
+	public get showEnergyInDeviceManager(): boolean {
+		return this.showEnergyInDeviceManagerValue;
 	}
 
 	/**
@@ -890,6 +902,7 @@ export class MillHeaterDevice {
 	private disable(reason: string): void {
 		this.isDisabled = true;
 		this.stopPolling();
+		this.reportPower({ power: undefined, failed: true });
 		if (this.apiConnected !== false) {
 			this.updateApiConnectionState(false);
 		}
@@ -1520,8 +1533,13 @@ export class MillHeaterDevice {
 	}
 	private async getControlStatus(skipIfBusy = false): Promise<void> {
 		this.adapter.log.debug(`getControlStatus started for ${this.host}.`);
+		// A poll skipped because of another running request says nothing about the power.
+		const skipped = skipIfBusy && this.apiMutex.isLocked();
 		const data = await this.callApi("/control-status", skipIfBusy);
 		if (!data) {
+			if (!skipped) {
+				this.reportPower({ power: undefined, failed: true });
+			}
 			return;
 		}
 
@@ -1581,8 +1599,20 @@ export class MillHeaterDevice {
 			this.rememberThermostatMode(operationMode);
 			this.handleOperationModeForPolling(operationMode);
 		}
+		this.reportPower({ power: currentPower, suspended: this.pollingSuspended });
 
 		this.adapter.log.debug(`Control status response processed for ${this.host}.`);
+	}
+
+	/**
+	 * Forwards the unmodified Mill power result to the adapter-level consumer.
+	 *
+	 * @param report - Raw power result from the latest Mill control-status poll.
+	 */
+	private reportPower(report: MillPowerReport): void {
+		if (!this.isUnloading) {
+			this.callbacks.onPowerReported?.(this, report);
+		}
 	}
 
 	/**

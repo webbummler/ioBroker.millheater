@@ -30,6 +30,7 @@ The adapter currently supports Millheat heater generation 3.
 - Connection status for each device
 - Device cards in the admin's device manager for daily operation
 - Device-specific power control for oil and panel heaters
+- Effective power and total energy consumption (kWh) of each device, with independently selectable power and energy sources
 - Local communication with Mill devices; no cloud connection required
 - Manual search for Mill devices on the local network
 - Manage multiple Mill devices in one adapter instance
@@ -72,6 +73,7 @@ mDNS discovery normally works only within the same local network. It may not rea
 | Name | Optional name used to identify the device in ioBroker | — |
 | IP address or hostname | Network address used to communicate with the Mill device; an optional TCP port can be specified | — |
 | Poll when device is switched off | Continue polling while the device is switched off | Enabled |
+| Show energy in Device Manager | Show the total energy on this device's card | Disabled |
 | HTTP timeout | Maximum time to wait for a local API response, in seconds | 5 |
 | Polling interval 1 | Fast polling interval for frequently changing values, in seconds | 30 |
 | Polling interval 2 | Slow polling interval for settings and less frequently changing values, in seconds | 86400 |
@@ -90,6 +92,29 @@ The `pollWhenOff` option determines whether the adapter continues to query a hea
 - **Disabled:** Once the adapter detects that the heater is off (`operation_mode = Off`), polling stops for that device. An external switch-on is not detected while polling is stopped. To resume communication, switch the heater on through ioBroker or restart the adapter.
 
 When external control or detection of an externally switched-on heater is required, leave this option enabled.
+
+### Power and energy
+
+The states under `consumption` provide the effective power and one cumulative energy counter per device. The original Mill values under `control-status` remain unchanged.
+
+The sources are selected independently through the writable states `consumption.power_source` and `consumption.energy_source`:
+
+- `power_source`: `mill` uses `control-status.current_power`, `external` uses the state ID in `power_source_id`, and `none` disables power acquisition.
+- `energy_source`: `power` calculates energy from `consumption.power`, `external` counts the difference of the energy counter in `energy_source_id`, and `none` disables energy acquisition.
+
+The state IDs are configured directly in the object tree or by script. An ID is ignored unless its corresponding source is set to `external`.
+
+The source settings, cumulative energy value and external energy counter baseline are stored as states; their object definitions are stored in ioBroker's Objects database. A full backup must include both States and Objects; for a selective backup or restore, include the corresponding states and objects as well. External power values must have unit W or kW; external energy counters must have unit Wh, kWh or MWh. Values are used only when the state is acknowledged (`ack=true`), has good quality (`q=0`), is numeric and within the supported range. The adapter reads selected states once at startup and subscribes to subsequent changes. It never writes to external data points or checks their adapter/device connection status. By default, it does not apply an age timeout: a source that stops updating while retaining good-quality state metadata remains accepted until its value or quality changes.
+
+`consumption.power_max_age` optionally limits the age of a positive external power value when `power_source=external` and `energy_source=power`. The value is configured per device in minutes; `0` (default) disables the limit, and the maximum is 1440 minutes (24 hours). The age is measured from the data point update timestamp, so writing the same value again refreshes it. When the limit is reached, the last power value is retained with bad quality and energy integration stops. It resumes only after a fresh, valid update. Without this limit, an external source that freezes while reporting a positive value can continue adding energy indefinitely.
+
+When a selected source cannot provide a valid value, the last numeric value is retained and its quality is marked as bad. The associated status state explains the problem. The adapter does not replace a failed source with another one. Energy calculated from power is paused while power is invalid; an external energy counter is used exclusively when selected. A selected external energy counter is never combined with energy calculated from power.
+
+`consumption.energy` is the cumulative total in kWh and is retained across restarts. `consumption.reset_energy_counter` resets this internal total. When an external energy counter is selected, its current reading becomes the new baseline; the external counter itself is never reset.
+
+During adapter downtime, the two energy calculation methods behave differently. With `energy_source=external`, the next valid counter reading is compared with the last stored baseline, so an increase accumulated while the adapter was stopped is added after restart, provided it passes the plausibility check. With `energy_source=power`, no energy is estimated for an interruption or restart gap; integration resumes with the next valid power readings.
+
+Some Mill firmware versions report rated power instead of measured power. The adapter does not attempt to detect this. The user selects the appropriate source for each device.
 
 ## Supported heater types
 
@@ -173,6 +198,18 @@ millheater.0
 │   ├── connection
 │   └── discoveryRunning
 └── <device MAC address>
+    ├── consumption
+    │   ├── energy
+    │   ├── energy_baseline
+    │   ├── energy_source
+    │   ├── energy_source_id
+    │   ├── energy_status
+    │   ├── power
+    │   ├── power_max_age
+    │   ├── power_source
+    │   ├── power_source_id
+    │   ├── power_status
+    │   └── reset_energy_counter
     ├── control-status
     │   ├── ambient_temperature
     │   ├── connected_to_cloud
@@ -192,6 +229,12 @@ millheater.0
     │   ├── name
     │   └── unreachable
     ├── settings
+    │   ├── additional_mode                 (Wi-Fi socket)
+    │   ├── child_lock
+    │   ├── commercial_lock
+    │   ├── controller_type                 (panel/storage heater)
+    │   ├── heating_level_percentage        (oil heater)
+    │   ├── limited_heating_power           (panel heater)
     │   ├── non_repeatable_timers
     │   │   ├── active
     │   │   └── timers
@@ -208,24 +251,18 @@ millheater.0
     │   │   ├── ki
     │   │   ├── kp
     │   │   └── windup_limit_percentage
+    │   ├── predictive_heating_type
     │   ├── temperature
     │   │   ├── away
     │   │   ├── comfort
     │   │   └── sleep
+    │   ├── temperature_calibration_offset
     │   ├── vacation_mode
     │   │   ├── period
     │   │   └── reset
-    │   ├── weekly_program
-    │   │   ├── active
-    │   │   └── timers
-    │   ├── additional_mode                 (Wi-Fi socket)
-    │   ├── child_lock
-    │   ├── commercial_lock
-    │   ├── controller_type                 (panel/storage heater)
-    │   ├── heating_level_percentage        (oil heater)
-    │   ├── limited_heating_power           (panel heater)
-    │   ├── predictive_heating_type
-    │   └── temperature_calibration_offset
+    │   └── weekly_program
+    │       ├── active
+    │       └── timers
     ├── status
     │   ├── custom_name
     │   ├── mac_address
@@ -255,6 +292,24 @@ The instance-level state `millheater.0.info.connection` is `true` when at least 
 | `raw_ambient_temperature` | Room temperature without the calibration offset | °C | ✓ | |
 | `set_temperature` | Current target temperature | °C | ✓ | ✓ |
 | `switched_on` | Whether the heater is switched on | | ✓ | |
+
+### Power and energy – `consumption`
+
+The source selectors, external state IDs and reset button are writable. Measured values and status states are read-only.
+
+| State | Description | Unit | Read | Write |
+| --- | --- | --- | :---: | :---: |
+| `power_source` | `mill`, `external` or `none`; selects the effective power source | | ✓ | ✓ |
+| `power_source_id` | External power state ID; used only when `power_source=external` | | ✓ | ✓ |
+| `power_max_age` | Maximum age in minutes of a positive external power value used for energy calculation; `0` disables the limit (max. 1440 min) | min | ✓ | ✓ |
+| `power` | Effective power from the selected source; retains its last numeric value on errors | W | ✓ | |
+| `power_status` | `ok`, `waiting`, `inactive`, `not_configured`, `missing`, `unavailable` or `invalid` | | ✓ | |
+| `energy_source` | `power`, `external` or `none`; selects how total energy is counted | | ✓ | ✓ |
+| `energy_source_id` | External energy counter state ID; used only when `energy_source=external` | | ✓ | ✓ |
+| `energy` | Cumulative total energy; retained across restarts | kWh | ✓ | |
+| `energy_baseline` | Internal JSON baseline for the selected external energy counter; do not edit manually | JSON | ✓ | |
+| `energy_status` | Status of the selected energy source | | ✓ | |
+| `reset_energy_counter` | Resets the internal cumulative energy total; the external counter is never modified | Button | | ✓ |
 
 ### Device information – `info`
 
@@ -400,7 +455,7 @@ Every configured device has a card in the device manager of the admin (tab *Devi
 - **Status line:** reachability (`info.unreachable`; `true` means offline), fault report (`status.operation_key`, shown as a warning when not empty), an on/off toggle, a heating indicator and the open-window state.
 - **On/off:** a click asks for confirmation and writes `control-status.operation_mode`. Switching off sets `Off`; switching on restores the last thermostat mode (`Control individually`, `Weekly program` or `Independent device`), default `Control individually`. The adapter keeps this mode in `native.lastThermostatMode` of the device object, so it survives a restart; the object is only written when the mode changes.
 - **Heating:** The indicator uses the value appropriate for each heater type: oil heaters use `control-status.current_power`, panel and storage heaters use `control-status.control_signal`. Wi-Fi sockets and convection heaters use `control_signal` when available and fall back to `current_power` otherwise.
-- **Values and controls:** room temperature, operation mode (select), target temperature, heating power. The target temperature slider writes `control-status.set_temperature` and is shown in `Control individually` only, because only there the target shown is the temperature the slider sets. In `Off` the device reports 0 °C as set temperature; the card hides the target then.
+- **Values and controls:** room temperature, operation mode (select), target temperature and effective power from `consumption.power`. The total energy line is optional per device and shows a notice when the energy source is not available. The target temperature slider writes `control-status.set_temperature` and is shown in `Control individually` only, because only there the target shown is the temperature the slider sets. In `Off` the device reports 0 °C as set temperature; the card hides the target then.
 
 All controls write the same states as a user or a script (ack = false), so the adapter's validation applies unchanged.
 
@@ -415,6 +470,8 @@ itself. Ready-made views for tablet and phone are in [`vis-templates/`](vis-temp
   (default `Control individually`), never permanent heating.
 - **Target − / +** writes `control-status.set_temperature` and is enabled in `Control individually` only.
 - **Heating:** The heating indicator uses the value appropriate for each heater type, as described in the Device Manager section.
+- **Power:** The widgets and the chart always use `consumption.power`; the original `control-status.current_power` remains unchanged and is still used where the heater's own heating activity is evaluated. If you previously recorded `control-status.current_power` for the history chart, change the history configuration to record `consumption.power` instead. Existing history remains under the old data point and is not transferred automatically.
+- **Unavailable power:** Power widgets display `– W` whenever `consumption.power_status` is not `ok`, including `waiting` immediately after startup. This avoids displaying a retained or initial numeric value as if it were a current measurement.
 - **Today's operation:** The widget reads the weekly schedule from `settings.weekly_program.timers`. If the weekly program is unavailable, it falls back to the device's operating mode for the current day.
 
 vis 2 is not supported yet.
@@ -465,6 +522,14 @@ The adapter communicates directly with Mill devices through their local HTTP API
 The availability of individual functions depends on the heater type and firmware.
 
 ## Changelog
+
+### **WORK IN PROGRESS**
+- (@SmarthomeElektroniker) Add selectable power and energy sources and a cumulative energy counter per device. The original Mill data points remain unchanged.
+- (@SmarthomeElektroniker) Add the external data point IDs to the device object tree and a reset for the internal energy counter.
+- (@SmarthomeElektroniker) Use `consumption.power` in VIS widgets and the history chart. Existing history recorded from `control-status.current_power` is not transferred; change the history configuration to `consumption.power`.
+- (@SmarthomeElektroniker) Show `– W` in VIS power widgets while the power status is not `ok`, including `waiting` after startup; the Device Manager energy line can be enabled per device.
+- (@webbummler) Add an optional per-device age limit for external power values used to calculate energy.
+
 ### 0.8.0
 - (@webbummler) Add a manual search in Admin to find Mill devices on the local network. Newly found devices are marked as **New** until the configuration is saved. The adapter does not search automatically.
 - (@webbummler) Skip devices that are already configured. If a newly found device has a name that is already in use, its MAC address is added to distinguish it. Existing device names remain unchanged.

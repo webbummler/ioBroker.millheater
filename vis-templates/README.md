@@ -41,7 +41,7 @@ has recorded:
   |---|---|
   | `<device>.control-status.ambient_temperature` | room temperature |
   | `<device>.control-status.set_temperature` | target (values below 5 °C – the device reports 0 °C while off – are left out) |
-  | `<device>.control-status.current_power` | current power |
+  | `<device>.consumption.power` | effective power from the selected source |
 
   Without a recording the chart says which data point is missing.
 
@@ -69,7 +69,7 @@ importieren**, Inhalt einfügen und den Namen **genau** wie im Dateinamen vergeb
 `Mill_Phone`). Speichern und `…/vis/index.html#Mill_Overview` bzw. `#Mill_Phone` öffnen.
 
 **Verlauf:** Aufzeichnung mit einem History-Adapter für `control-status.ambient_temperature`,
-`control-status.set_temperature` und `control-status.current_power` selbst einschalten; das Widget liest aus der
+`control-status.set_temperature` und `consumption.power` selbst einschalten; das Widget liest aus der
 Instanz im Attribut *History-Instanz* (leer = Standard-History des Systems).
 
 **Schreiben:** − / + schreibt `control-status.set_temperature` (Normal-Temperatur, nur in `Control individually`
