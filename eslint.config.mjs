@@ -18,7 +18,8 @@ export default [
 			'admin/admin.d.ts',
 			'admin/blockly.js',
 			'**/adapter-config.d.ts',
-			'widgets/**/*.js'
+			'widgets/**/*.js',
+			'widgets/millheater/src/**/*.ts' // Same legacy VIS widget code, checked separately with strict TypeScript
 		],
 	},
 	{
