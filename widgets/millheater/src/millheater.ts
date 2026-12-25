@@ -2,8 +2,10 @@
  * Type definitions for the VIS 1 browser runtime.
  * VIS and jQuery are provided by the host; this file is intentionally self-contained.
  */
+/** Primitive value types returned by the datapoints used in VIS widgets. */
 type StateValue = string | number | boolean | null;
 
+/** Attributes supplied by the VIS widget templates. */
 interface WidgetData {
     deviceOid?: string;
     deviceOid1?: string;
@@ -23,6 +25,7 @@ interface WidgetData {
     [key: string]: string | undefined;
 }
 
+/** Resolves relative datapoint IDs and current values for one configured device. */
 interface Device {
     prefix: string;
     states: Record<string, unknown>;
@@ -31,35 +34,42 @@ interface Device {
     oid(relativeId: string): string;
 }
 
+/** Raw timer entry read from the weekly-program state. */
 interface WeeklyProgramEntry {
     day: string;
     time: string;
     type: string;
 }
 
+/** Normalized weekly-program entry with minutes since Monday 00:00. */
 interface WeeklyProgramPeriod {
     m: number;
     type: string;
 }
 
+/** Temperature presets indexed by their Mill program type. */
 interface DeviceTemps {
     [type: string]: StateValue | null;
 }
 
+/** Current operating state displayed by the widgets. */
 interface WidgetState {
     type: string;
     text: string;
     until: string;
 }
 
+/** One rendered interval in a day's weekly-program band. */
 interface DayBlock {
     a: number;
     b: number;
     type: string | null;
 }
 
+/** Timestamp/value pair returned by the history adapter. */
 type HistoryPoint = [number, number];
 
+/** History points grouped by datapoint key for chart rendering. */
 interface HistorySeries {
     temp?: HistoryPoint[];
     target?: HistoryPoint[];
@@ -68,6 +78,7 @@ interface HistorySeries {
     [key: string]: HistoryPoint[] | undefined;
 }
 
+/** Options passed to the VIS history connection. */
 interface HistoryOptions {
     instance: string;
     start: number;
@@ -79,17 +90,20 @@ interface HistoryOptions {
     step?: number;
 }
 
+/** One raw history record returned by the VIS history connection. */
 interface HistoryEntry {
     val?: StateValue;
     ts?: number;
 }
 
+/** Subset of system.config required to resolve the default history instance. */
 interface SystemConfigObject {
     common?: {
         defaultHistory?: string;
     };
 }
 
+/** Callback-based connection methods exposed by the VIS runtime. */
 interface VisConnection {
     subscribe(ids: string[]): void;
     getStates(
@@ -107,6 +121,7 @@ interface VisConnection {
     ): void;
 }
 
+/** Minimal VIS 1 API surface used by the Mill heater widgets. */
 interface VisApi {
     language?: string;
     subscribing?: {
@@ -123,10 +138,12 @@ interface VisApi {
     editMode?: boolean;
 }
 
+/** Minimal event shape required by the widget click handlers. */
 interface JQueryEvent {
     stopPropagation(): void;
 }
 
+/** Minimal jQuery collection surface used by the widget implementation. */
 interface JQueryLike {
     readonly length: number;
     readonly [index: number]: Element;
@@ -150,12 +167,14 @@ interface JQueryLike {
     height(): number;
 }
 
+/** Minimal jQuery factory and static methods used by the widget implementation. */
 interface JQueryStatic {
     (selector: string | Element | Document): JQueryLike;
     contains(container: Node, contained: Node): boolean;
     extend(deep: boolean, target: Record<string, unknown>, source: Record<string, unknown>): Record<string, unknown>;
 }
 
+/** Additional localization dictionary exposed globally by the widget bundle. */
 interface Window {
     millheaterTexts?: Record<string, Partial<Record<string, string>>>;
 }
@@ -164,6 +183,7 @@ declare const $: JQueryStatic;
 declare const vis: VisApi;
 declare var systemDictionary: Record<string, unknown> | undefined;
 
+/** Public methods registered as `vis.binds.millheater` for the VIS 1 widgets. */
 interface WidgetBindings {
     version: string;
     lang(): string;
