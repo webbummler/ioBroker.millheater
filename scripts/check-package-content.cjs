@@ -44,7 +44,7 @@ if (!packageInfo || !Array.isArray(packageInfo.files)) {
     process.exit(1);
 }
 
-const files = new Set(packageInfo.files.map(file => file.path.replace(/\\\\/g, "/")));
+const files = new Set(packageInfo.files.map(file => file.path.replaceAll("\\", "/")));
 const requiredFiles = [
     "build/main.js",
     "widgets/millheater/js/millheater.js",
