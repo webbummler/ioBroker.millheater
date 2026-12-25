@@ -66,19 +66,20 @@
   ],
   "scripts": {
     "prebuild": "rimraf build",
-    "build": "build-adapter ts",
+    "build": "npm run build:widgets && build-adapter ts",
     "watch": "build-adapter ts --watch",
     "prebuild:ts": "rimraf build",
     "test:package": "mocha test/package --exit",
     "test:integration": "mocha --require ./test/register.js --extension ts --reporter ./test/failure-reporter.js test/integration.ts --exit",
     "test": "npm run test:ts && npm run test:package && npm run test:integration",
-    "check": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json",
+    "check": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p widgets/millheater/tsconfig.json",
     "lint": "eslint -c eslint.config.mjs .",
     "translate": "translate-adapter",
     "release": "release-script",
     "dev-server": "dev-server",
     "test:unit": "npm run test:ts",
-    "test:ts": "mocha --config test/mocharc.custom.json \"src/**/*.test.ts\""
+    "test:ts": "mocha --config test/mocharc.custom.json \"src/**/*.test.ts\"",
+    "build:widgets": "tsc --project widgets/millheater/tsconfig.json --noEmit false"
   },
   "bugs": {
     "url": "https://github.com/webbummler/ioBroker.millheater/issues"
