@@ -274,7 +274,7 @@ interface WidgetBindings {
         effectivePower: 'consumption.power',
         powerStatus: 'consumption.power_status',
     };
-    var KINDS = { 'Wi-Fi Socket': 'socket', Panel: 'panel', Storage: 'storage', Oil: 'oil', Convection: 'convection' };
+    var KINDS: Record<string, string> = { 'Wi-Fi Socket': 'socket', Panel: 'panel', Storage: 'storage', Oil: 'oil', Convection: 'convection' };
     var SVGNS = 'http://www.w3.org/2000/svg';
 
     var b: WidgetBindings = {
@@ -1141,7 +1141,7 @@ interface WidgetBindings {
                 return L + ((ts - start) / (end - start)) * (W - L - R);
             };
             var svg = b.svg('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, role: 'img' });
-            var temps: HistoryPoint[] = ([] as HistoryPoint[]).concat(s.temp || [], s.target || []).map(function (p) {
+            var temps: number[] = ([] as HistoryPoint[]).concat(s.temp || [], s.target || []).map(function (p) {
                 return p[1];
             });
             var tmin = temps.length ? Math.floor(Math.min.apply(null, temps) - 1) : 15;
