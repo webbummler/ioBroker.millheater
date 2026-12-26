@@ -616,10 +616,10 @@ class Millheater extends utils.Adapter {
 				// Reconcile roles from one namespace-wide view. A failed view must
 				// not prevent the existing trees from being marked offline.
 				try {
-					await this.migrateExistingDeviceStateRoles();
+					await this.migrateExistingDeviceStateMetadata();
 				} catch (error) {
 					this.log.warn(
-						`Could not reconcile existing Mill state roles: ${error instanceof Error ? error.message : String(error)}`,
+						`Could not reconcile existing Mill state metadata: ${error instanceof Error ? error.message : String(error)}`,
 					);
 				}
 
@@ -744,12 +744,12 @@ class Millheater extends utils.Adapter {
 	}
 
 	/**
-	 * Reconcile roles of existing adapter-managed states without touching their values.
+	 * Reconcile selected metadata of existing adapter-managed states without touching their values.
 	 *
-	 * The namespace-wide view avoids one object read per expected state. Only
-	 * objects whose current role differs from the current state definition are updated.
+	 * The namespace-wide view avoids one object read per expected state. Roles follow the current
+	 * state definitions; writable metadata is migrated only for states whose supported behavior changed.
 	 */
-	private async migrateExistingDeviceStateRoles(): Promise<void> {
+	private async migrateExistingDeviceStateMetadata(): Promise<void> {
 		const namespacePrefix = `${this.namespace}.`;
 		const result = await this.getObjectViewAsync("system", "state", {
 			startkey: namespacePrefix,
@@ -770,19 +770,24 @@ class Millheater extends utils.Adapter {
 
 			const stateDefinitionId = relativeId.slice(separator + 1);
 			const expectedRole = expectedRoles.get(stateDefinitionId);
-			if (!expectedRole || row.value.common.role === expectedRole) {
+			const expectedWrite = stateDefinitionId === "consumption.power_max_age" ? true : undefined;
+			const common: { role?: string; write?: boolean } = {};
+
+			if (expectedRole && row.value.common.role !== expectedRole) {
+				common.role = expectedRole;
+			}
+			if (expectedWrite !== undefined && row.value.common.write !== expectedWrite) {
+				common.write = expectedWrite;
+			}
+			if (Object.keys(common).length === 0) {
 				continue;
 			}
 
 			try {
-				await this.extendObject(relativeId, {
-					common: {
-						role: expectedRole,
-					},
-				});
+				await this.extendObject(relativeId, { common });
 			} catch (error) {
 				this.log.warn(
-					`Could not update role for existing Mill state ${relativeId}: ${error instanceof Error ? error.message : String(error)}`,
+					`Could not update metadata for existing Mill state ${relativeId}: ${error instanceof Error ? error.message : String(error)}`,
 				);
 			}
 		}
