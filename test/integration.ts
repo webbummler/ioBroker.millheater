@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import * as http from "node:http";
 import * as assert from "node:assert/strict";
+import ioPackageConfig from "../io-package.json";
 
 import { tests } from "@iobroker/testing";
 
@@ -1196,12 +1197,25 @@ tests.integration(path.join(__dirname, ".."), {
 				const infoObject = await harness.objects.getObjectAsync(`${INSTANCE}.info`);
 				assert.ok(infoObject);
 				assert.strictEqual(infoObject.type, "channel");
+				const expectedInfoObject = ioPackageConfig.instanceObjects.find(object => object._id === "info");
+				assert.ok(expectedInfoObject);
+				assert.deepStrictEqual(infoObject.common, expectedInfoObject.common);
+
 				const connectionObject = await harness.objects.getObjectAsync(`${INSTANCE}.info.connection`);
 				assert.ok(connectionObject);
-				assert.strictEqual(connectionObject.common.role, "indicator.connected");
+				const expectedConnectionObject = ioPackageConfig.instanceObjects.find(
+					object => object._id === "info.connection",
+				);
+				assert.ok(expectedConnectionObject);
+				assert.deepStrictEqual(connectionObject.common, expectedConnectionObject.common);
+
 				const discoveryObject = await harness.objects.getObjectAsync(`${INSTANCE}.info.discoveryRunning`);
 				assert.ok(discoveryObject);
-				assert.strictEqual(discoveryObject.common.role, "indicator.working");
+				const expectedDiscoveryObject = ioPackageConfig.instanceObjects.find(
+					object => object._id === "info.discoveryRunning",
+				);
+				assert.ok(expectedDiscoveryObject);
+				assert.deepStrictEqual(discoveryObject.common, expectedDiscoveryObject.common);
 				assert.strictEqual((await harness.states.getStateAsync(`${INSTANCE}.info.connection`))?.val, false);
 				assert.strictEqual(
 					(await harness.states.getStateAsync(`${INSTANCE}.info.discoveryRunning`))?.val,
