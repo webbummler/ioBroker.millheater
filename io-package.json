@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "millheater",
-    "version": "0.8.0",
+    "version": "0.9.0",
     "news": {
       "0.8.0": {
         "en": "(@webbummler) Add a manual search in Admin to find Mill devices on the local network. Newly discovered devices are marked as **New** until the configuration is saved. The adapter does not search automatically.\n(@webbummler) Skip devices that are already configured. If a newly discovered device has a name that is already in use, its MAC address is added to the name to distinguish it. Existing device names remain unchanged.\n(@webbummler) Display a status message in Admin while the search is running.\n(@webbummler) Correct the roles of existing data points to comply with ioBroker standards and ensure that online/offline indicators are displayed correctly. Existing device values and settings are preserved.\n(@webbummler) Update project dependencies.",
