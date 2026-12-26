@@ -760,6 +760,10 @@ export class MillHeaterDevice {
 					await this.getCloudCommunication(skipIfBusy);
 					return;
 				case "system.timezone_offset":
+					// A skipped read must not be mistaken for an unsupported endpoint.
+					if (skipIfBusy && this.apiMutex.isLocked()) {
+						return;
+					}
 					await this.getTimezoneOffset(skipIfBusy);
 					if (this.timezoneOffsetSupport !== TimezoneOffsetSupport.Supported) {
 						this.setStateChanged(id, null);
