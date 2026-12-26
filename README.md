@@ -362,7 +362,7 @@ These settings control the heater's open-window detection. Its current status is
 | `drop_temperature_threshold` | Temperature drop required to detect an open window | °C | ✓ | ✓ |
 | `drop_time_range` | Period in which the temperature drop is evaluated | seconds | ✓ | ✓ |
 | `enabled` | Enable or disable open-window detection | | ✓ | ✓ |
-| `increase_temperature_threshold` | Time range when an increase in temperature is expected | seconds | ✓ | ✓ |
+| `increase_temperature_threshold` | Time range when an increase of temperature will be expected | seconds | ✓ | ✓ |
 | `increase_time_range` | Period in which the temperature increase is evaluated | seconds | ✓ | ✓ |
 | `max_time` | Maximum duration of an open-window detection event | seconds | ✓ | ✓ |
 
