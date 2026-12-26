@@ -70,10 +70,10 @@
     "watch": "build-adapter ts --watch",
     "watch:widgets": "tsc --project src-vis/tsconfig.json --noEmit false --watch",
     "prebuild:ts": "rimraf build",
-    "test:package": "mocha test/package --exit",
+    "test:package": "npm run check:package && mocha test/package --exit",
     "test:integration": "mocha --require ./test/register.js --extension ts --reporter ./test/failure-reporter.js test/integration.ts --exit",
     "test": "npm run test:ts && npm run test:package && npm run test:integration",
-    "check": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p src-vis/tsconfig.json && npm run check:package",
+    "check": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p src-vis/tsconfig.json",
     "check:package": "node scripts/check-package-content.cjs",
     "lint": "eslint -c eslint.config.mjs .",
     "translate": "translate-adapter",
@@ -81,7 +81,8 @@
     "dev-server": "dev-server",
     "test:unit": "npm run test:ts",
     "test:ts": "mocha --config test/mocharc.custom.json \"src/**/*.test.ts\"",
-    "build:widgets": "tsc --project src-vis/tsconfig.json --noEmit false"
+    "build:widgets": "tsc --project src-vis/tsconfig.json --noEmit false",
+    "prepublishOnly": "npm run check:package"
   },
   "bugs": {
     "url": "https://github.com/webbummler/ioBroker.millheater/issues"
