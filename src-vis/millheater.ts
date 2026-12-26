@@ -1136,7 +1136,13 @@ interface WidgetBindings {
                             });
                         // the last known value lasts until now
                         var cur = d.val(ids[k]);
-                        if (cur !== null && !isNaN(Number(cur)) && (k !== 'target' || Number(cur) >= 5)) {
+                        var currentPowerAvailable = d.val(ID.powerStatus) === 'ok';
+                        if (
+                            (k !== 'power' || currentPowerAvailable) &&
+                            cur !== null &&
+                            !isNaN(Number(cur)) &&
+                            (k !== 'target' || Number(cur) >= 5)
+                        ) {
                             pts.push([end, Number(cur)]);
                         }
                         out[k] = pts;
