@@ -6,6 +6,7 @@
  * its API mutex, connection state and polling timers.
  */
 
+import { isDeepStrictEqual } from "node:util";
 import { Mutex } from "async-mutex";
 import * as utils from "@iobroker/adapter-core";
 import { MillHeaterDevice, type MillHeaterDeviceCallbacks, type MillHeaterDeviceConfig } from "./lib/millHeaterDevice";
@@ -288,6 +289,7 @@ class Millheater extends utils.Adapter {
 				role: "indicator.connected",
 				read: true,
 				write: false,
+				def: false,
 			},
 			native: {},
 		});
@@ -295,14 +297,37 @@ class Millheater extends utils.Adapter {
 		await this.setObjectNotExists("info.discoveryRunning", {
 			type: "state",
 			common: {
-				name: {
-					en: "Device discovery running",
-					de: "Gerätesuche läuft",
+				"name": {
+					"en": "Admin device discovery running",
+					"de": "Gerätesuche in Admin läuft",
+					"ru": "Выполняется поиск устройств в Admin",
+					"pt": "Pesquisa de dispositivos no Admin em curso",
+					"nl": "Apparaatdetectie in Admin actief",
+					"fr": "Recherche d’appareils dans Admin en cours",
+					"it": "Ricerca dispositivi in Admin in corso",
+					"es": "Búsqueda de dispositivos en Admin en curso",
+					"pl": "Wyszukiwanie urządzeń w Admin jest uruchomione",
+					"uk": "Пошук пристроїв в Admin виконується",
+					"zh-cn": "Admin 正在搜索设备"
 				},
-				type: "boolean",
-				role: "indicator.working",
-				read: true,
-				write: false,
+				"desc": {
+					"en": "Indicates whether a manual Mill device search is currently running in Admin. The Admin interface uses this status to show the search message and prevent edits to the device table during discovery.",
+					"de": "Zeigt an, ob in Admin gerade eine manuelle Mill-Gerätesuche läuft. Die Admin-Oberfläche verwendet diesen Status für den Suchhinweis und verhindert Änderungen an der Gerätetabelle während der Suche.",
+					"ru": "Указывает, выполняется ли в Admin ручной поиск устройств Mill. Интерфейс Admin использует этот статус для отображения сообщения о поиске и предотвращения изменений таблицы устройств во время поиска.",
+					"pt": "Indica se está a decorrer uma pesquisa manual de dispositivos Mill no Admin. A interface Admin utiliza este estado para apresentar a mensagem de pesquisa e impedir alterações à tabela de dispositivos durante a pesquisa.",
+					"nl": "Geeft aan of er momenteel handmatig naar Mill-apparaten wordt gezocht in Admin. De Admin-interface gebruikt deze status om het zoekbericht weer te geven en wijzigingen aan de apparaattabel tijdens het zoeken te voorkomen.",
+					"fr": "Indique si une recherche manuelle d’appareils Mill est en cours dans Admin. L’interface Admin utilise cet état pour afficher le message de recherche et empêcher toute modification du tableau des appareils pendant la recherche.",
+					"it": "Indica se è in corso una ricerca manuale dei dispositivi Mill in Admin. L’interfaccia Admin utilizza questo stato per mostrare il messaggio di ricerca e impedire modifiche alla tabella dei dispositivi durante la ricerca.",
+					"es": "Indica si se está realizando una búsqueda manual de dispositivos Mill en Admin. La interfaz Admin utiliza este estado para mostrar el mensaje de búsqueda e impedir cambios en la tabla de dispositivos durante la búsqueda.",
+					"pl": "Informuje, czy w Admin trwa ręczne wyszukiwanie urządzeń Mill. Interfejs Admin używa tego stanu do wyświetlania komunikatu o wyszukiwaniu i blokowania zmian w tabeli urządzeń na czas wyszukiwania.",
+					"uk": "Вказує, чи виконується в Admin ручний пошук пристроїв Mill. Інтерфейс Admin використовує цей стан, щоб показувати повідомлення про пошук і запобігати змінам у таблиці пристроїв під час пошуку.",
+					"zh-cn": "用于指示 Admin 中是否正在手动搜索 Mill 设备。Admin 界面使用此状态显示搜索提示，并在搜索期间禁止修改设备表格。"
+				},
+				"type": "boolean",
+				"role": "indicator.working",
+				"read": true,
+				"write": false,
+				"def": false
 			},
 			native: {},
 		});
@@ -616,7 +641,7 @@ class Millheater extends utils.Adapter {
 				// Reconcile state roles from one namespace-wide view. A failed view must
 				// not prevent the existing trees from being marked offline.
 				try {
-					await this.migrateExistingDeviceStateRoles();
+					await this.migrateExistingDeviceStateMetadata();
 				} catch (error) {
 					this.log.warn(
 						`Could not reconcile existing Mill state roles: ${error instanceof Error ? error.message : String(error)}`,
@@ -744,17 +769,20 @@ class Millheater extends utils.Adapter {
 	}
 
 	/**
-	 * Reconcile roles of existing adapter-managed states without touching their values.
+	 * Synchronizes metadata of existing adapter-managed states without touching their values.
+	 *
+	 * Fields declared in DEVICE_STATES are authoritative. User-specific metadata such as
+	 * common.custom, native metadata and state values remain untouched.
 	 *
 	 * The namespace-wide view avoids one object read per expected state.
 	 */
-	private async migrateExistingDeviceStateRoles(): Promise<void> {
+	private async migrateExistingDeviceStateMetadata(): Promise<void> {
 		const namespacePrefix = `${this.namespace}.`;
 		const result = await this.getObjectViewAsync("system", "state", {
 			startkey: namespacePrefix,
 			endkey: `${namespacePrefix}\u9999`,
 		});
-		const expectedRoles = new Map(DEVICE_STATES.map(state => [state.id, state.common.role]));
+		const expectedCommonById = new Map(DEVICE_STATES.map(state => [state.id, state.common]));
 
 		for (const row of result.rows) {
 			if (typeof row.id !== "string" || !row.id.startsWith(namespacePrefix)) {
@@ -768,11 +796,17 @@ class Millheater extends utils.Adapter {
 			}
 
 			const stateDefinitionId = relativeId.slice(separator + 1);
-			const expectedRole = expectedRoles.get(stateDefinitionId);
-			const common: { role?: string } = {};
+			const expectedCommon = expectedCommonById.get(stateDefinitionId);
+			const existingCommon = row.value?.common as Record<string, unknown> | undefined;
+			if (!expectedCommon || !existingCommon) {
+				continue;
+			}
 
-			if (expectedRole && row.value.common.role !== expectedRole) {
-				common.role = expectedRole;
+			const common: Partial<ioBroker.StateObject["common"]> = {};
+			for (const [key, expectedValue] of Object.entries(expectedCommon)) {
+				if (!isDeepStrictEqual(existingCommon[key], expectedValue)) {
+					Object.assign(common, { [key]: expectedValue });
+				}
 			}
 			if (Object.keys(common).length === 0) {
 				continue;
