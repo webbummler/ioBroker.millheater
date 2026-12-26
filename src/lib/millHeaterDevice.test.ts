@@ -42,6 +42,7 @@ interface InitializationInternals {
 interface StateWriteInternals {
 	apiMutex: { isLocked: () => boolean };
 	pendingStateChanges: number;
+	timezoneOffsetSupport: TimezoneOffsetSupport;
 	storedThermostatMode: string | undefined;
 	deviceId: string | undefined;
 	callApi: (path: string, skipIfBusy?: boolean) => Promise<Record<string, unknown> | undefined>;
@@ -621,6 +622,7 @@ describe("MillHeaterDevice state-write queue overflow", () => {
 		const internals = device as unknown as StateWriteInternals;
 		internals.deviceId = "aabbccddeeff";
 		internals.pendingStateChanges = 10;
+		internals.timezoneOffsetSupport = TimezoneOffsetSupport.Unknown;
 		internals.apiMutex = { isLocked: () => true };
 		internals.callApi = async () => {
 			throw new Error("A skipped recovery must not call the API.");
