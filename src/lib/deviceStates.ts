@@ -249,7 +249,7 @@ export const DEVICE_STATES: DeviceStateDefinition[] = [
 			type: "number",
 			role: "value",
 			read: true,
-			write: true,
+			write: false,
 			unit: "min",
 			min: 0,
 			max: 1440,
