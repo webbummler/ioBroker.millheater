@@ -613,7 +613,7 @@ class Millheater extends utils.Adapter {
 			await this.deviceTreeCleanupMutex.runExclusive(async () => {
 				const deviceIds = await this.getDeviceTreeRows();
 
-				// Reconcile roles from one namespace-wide view. A failed view must
+				// Reconcile state metadata from one namespace-wide view. A failed view must
 				// not prevent the existing trees from being marked offline.
 				try {
 					await this.migrateExistingDeviceStateMetadata();
@@ -770,6 +770,7 @@ class Millheater extends utils.Adapter {
 
 			const stateDefinitionId = relativeId.slice(separator + 1);
 			const expectedRole = expectedRoles.get(stateDefinitionId);
+			// power_max_age changed from a read-only value to a writable configuration setting.
 			const expectedWrite = stateDefinitionId === "consumption.power_max_age" ? true : undefined;
 			const common: { role?: string; write?: boolean } = {};
 
