@@ -12,6 +12,19 @@ describe("Consumption state metadata", () => {
 		assert.equal(state.common.write, false);
 	});
 
+	it("defines maximum external power age as a writable timer setting", () => {
+		const state = DEVICE_STATES.find(item => item.id === "consumption.power_max_age");
+		assert.ok(state);
+		assert.equal(state.common.type, "number");
+		assert.equal(state.common.role, "level.setting.timer");
+		assert.equal(state.common.read, true);
+		assert.equal(state.common.write, true);
+		assert.equal(state.common.unit, "min");
+		assert.equal(state.common.min, 0);
+		assert.equal(state.common.max, 1440);
+		assert.equal(state.common.step, 1);
+	});
+
 	it("defines the external energy counter baseline as a read-only JSON helper state", () => {
 		const state = DEVICE_STATES.find(item => item.id === "consumption.energy_baseline");
 		assert.ok(state);
