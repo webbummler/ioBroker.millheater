@@ -1298,6 +1298,27 @@ tests.integration(path.join(__dirname, ".."), {
 				await harness.states.setStateAsync(`${secondPidChannel}.ki`, { val: 3.5, ack: true });
 
 				const rootId = deviceRoot(MAC_OLD);
+				const consumptionChannel = `${rootId}.consumption`;
+				await harness.objects.setObjectAsync(consumptionChannel, {
+					type: "channel",
+					common: { name: "Consumption" },
+					native: {},
+				});
+				const powerMaxAgeId = `${consumptionChannel}.power_max_age`;
+				await harness.objects.setObjectAsync(powerMaxAgeId, {
+					type: "state",
+					common: {
+						name: "Maximum age of external power",
+						type: "number",
+						role: "value",
+						read: true,
+						write: false,
+						unit: "min",
+					},
+					native: {},
+				});
+				await harness.states.setStateAsync(powerMaxAgeId, { val: 30, ack: true });
+
 				const root = await harness.objects.getObjectAsync(rootId);
 				assert.ok(root);
 				await harness.objects.setObjectAsync(rootId, {
@@ -1351,6 +1372,19 @@ tests.integration(path.join(__dirname, ".."), {
 					offlineId: "info.unreachable",
 					customStatus: "keep-this-entry",
 				});
+
+				const powerMaxAgeObject = await harness.objects.getObjectAsync(
+					deviceState(MAC_OLD, "consumption.power_max_age"),
+				);
+				assert.ok(powerMaxAgeObject);
+				assert.strictEqual(powerMaxAgeObject.common.role, "level.setting.timer");
+				assert.strictEqual(powerMaxAgeObject.common.write, true);
+				assert.strictEqual(powerMaxAgeObject.common.unit, "min");
+				const powerMaxAgeState = await harness.states.getStateAsync(
+					deviceState(MAC_OLD, "consumption.power_max_age"),
+				);
+				assert.strictEqual(powerMaxAgeState?.val, 30);
+				assert.strictEqual(powerMaxAgeState?.ack, true);
 
 				const pidStateId = deviceState(MAC_OLD, "settings.pid_parameters.kp");
 				const pidObject = await harness.objects.getObjectAsync(pidStateId);
