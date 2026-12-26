@@ -1298,12 +1298,6 @@ tests.integration(path.join(__dirname, ".."), {
 				await harness.states.setStateAsync(`${secondPidChannel}.ki`, { val: 3.5, ack: true });
 
 				const rootId = deviceRoot(MAC_OLD);
-				const consumptionChannel = `${rootId}.consumption`;
-				await harness.objects.setObjectAsync(consumptionChannel, {
-					type: "channel",
-					common: { name: "Consumption" },
-					native: {},
-				});
 				const root = await harness.objects.getObjectAsync(rootId);
 				assert.ok(root);
 				await harness.objects.setObjectAsync(rootId, {
