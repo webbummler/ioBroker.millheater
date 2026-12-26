@@ -613,7 +613,7 @@ class Millheater extends utils.Adapter {
 			await this.deviceTreeCleanupMutex.runExclusive(async () => {
 				const deviceIds = await this.getDeviceTreeRows();
 
-				// Reconcile roles from one namespace-wide view. A failed view must
+				// Reconcile state roles from one namespace-wide view. A failed view must
 				// not prevent the existing trees from being marked offline.
 				try {
 					await this.migrateExistingDeviceStateRoles();
@@ -746,8 +746,7 @@ class Millheater extends utils.Adapter {
 	/**
 	 * Reconcile roles of existing adapter-managed states without touching their values.
 	 *
-	 * The namespace-wide view avoids one object read per expected state. Only
-	 * objects whose current role differs from the current state definition are updated.
+	 * The namespace-wide view avoids one object read per expected state.
 	 */
 	private async migrateExistingDeviceStateRoles(): Promise<void> {
 		const namespacePrefix = `${this.namespace}.`;
@@ -770,19 +769,20 @@ class Millheater extends utils.Adapter {
 
 			const stateDefinitionId = relativeId.slice(separator + 1);
 			const expectedRole = expectedRoles.get(stateDefinitionId);
-			if (!expectedRole || row.value.common.role === expectedRole) {
+			const common: { role?: string } = {};
+
+			if (expectedRole && row.value.common.role !== expectedRole) {
+				common.role = expectedRole;
+			}
+			if (Object.keys(common).length === 0) {
 				continue;
 			}
 
 			try {
-				await this.extendObject(relativeId, {
-					common: {
-						role: expectedRole,
-					},
-				});
+				await this.extendObject(relativeId, { common });
 			} catch (error) {
 				this.log.warn(
-					`Could not update role for existing Mill state ${relativeId}: ${error instanceof Error ? error.message : String(error)}`,
+					`Could not update metadata for existing Mill state ${relativeId}: ${error instanceof Error ? error.message : String(error)}`,
 				);
 			}
 		}
