@@ -797,7 +797,7 @@ class Millheater extends utils.Adapter {
 		const namespacePrefix = `${this.namespace}.`;
 		const result = await this.getObjectViewAsync("system", "state", {
 			startkey: namespacePrefix,
-			endkey: `${namespacePrefix}\\u9999`,
+			endkey: `${namespacePrefix}\u9999`,
 		});
 		const expectedCommonById = new Map(DEVICE_STATES.map(state => [state.id, state.common]));
 
