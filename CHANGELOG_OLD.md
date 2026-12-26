@@ -1,5 +1,5 @@
 # Older changes
-### 0.4.0
+## 0.4.0
 - (@SmarthomeElektroniker) Add vis 1 widgets (set millheater) and ready-made vis views in vis-templates.
 
 ## 0.3.1

@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import * as http from "node:http";
 import * as assert from "node:assert/strict";
+import ioPackageConfig from "../io-package.json";
 
 import { tests } from "@iobroker/testing";
 
@@ -1168,6 +1169,16 @@ tests.integration(path.join(__dirname, ".."), {
 				this.timeout(35000);
 				const harness = getTestHarness(getHarness);
 				await configureHarness(harness, []);
+				// These standard objects must also be recreated for older or incomplete installations.
+				for (const id of [
+					`${INSTANCE}.info.discoveryRunning`,
+					`${INSTANCE}.info.connection`,
+					`${INSTANCE}.info`,
+				]) {
+					if (await harness.objects.getObjectAsync(id)) {
+						await harness.objects.delObjectAsync(id);
+					}
+				}
 				await harness.startAdapterAndWait();
 				await waitForAdapterLogs(harness, [
 					{
@@ -1183,6 +1194,28 @@ tests.integration(path.join(__dirname, ".."), {
 
 			it("keeps the adapter running without configured devices", async () => {
 				const harness = getTestHarness(getHarness);
+				const infoObject = await harness.objects.getObjectAsync(`${INSTANCE}.info`);
+				assert.ok(infoObject);
+				assert.strictEqual(infoObject.type, "channel");
+				const expectedInfoObject = ioPackageConfig.instanceObjects.find(object => object._id === "info");
+				assert.ok(expectedInfoObject);
+				assert.deepStrictEqual(infoObject.common, expectedInfoObject.common);
+
+				const connectionObject = await harness.objects.getObjectAsync(`${INSTANCE}.info.connection`);
+				assert.ok(connectionObject);
+				const expectedConnectionObject = ioPackageConfig.instanceObjects.find(
+					object => object._id === "info.connection",
+				);
+				assert.ok(expectedConnectionObject);
+				assert.deepStrictEqual(connectionObject.common, expectedConnectionObject.common);
+
+				const discoveryObject = await harness.objects.getObjectAsync(`${INSTANCE}.info.discoveryRunning`);
+				assert.ok(discoveryObject);
+				const expectedDiscoveryObject = ioPackageConfig.instanceObjects.find(
+					object => object._id === "info.discoveryRunning",
+				);
+				assert.ok(expectedDiscoveryObject);
+				assert.deepStrictEqual(discoveryObject.common, expectedDiscoveryObject.common);
 				assert.strictEqual((await harness.states.getStateAsync(`${INSTANCE}.info.connection`))?.val, false);
 				assert.strictEqual(
 					(await harness.states.getStateAsync(`${INSTANCE}.info.discoveryRunning`))?.val,
@@ -1258,6 +1291,9 @@ tests.integration(path.join(__dirname, ".."), {
 		});
 
 		suite("01b - Existing object metadata migration", getHarness => {
+			let powerStateId: string;
+			let humidityStateId: string;
+
 			before(async function (this: Mocha.Context) {
 				this.timeout(35000);
 				const harness = getTestHarness(getHarness);
@@ -1272,6 +1308,74 @@ tests.integration(path.join(__dirname, ".."), {
 					connected: true,
 					operationKey: "keep-second-operation",
 				});
+
+				const rootId = deviceRoot(MAC_OLD);
+				const consumptionChannel = `${rootId}.consumption`;
+				await harness.objects.setObjectAsync(consumptionChannel, {
+					type: "channel",
+					common: { name: "Consumption" },
+					native: {},
+				});
+				powerStateId = `${consumptionChannel}.power`;
+				await harness.objects.setObjectAsync(powerStateId, {
+					type: "state",
+					common: {
+						name: "Old power name",
+						desc: "Outdated description",
+						type: "number",
+						role: "value",
+						read: true,
+						write: true,
+						unit: "kW",
+						custom: { retained: { enabled: true } },
+					},
+					native: { retained: "metadata" },
+				});
+				await harness.states.setStateAsync(powerStateId, { val: 425.5, ack: true });
+
+				const controlStatusChannel = `${rootId}.control-status`;
+				await harness.objects.setObjectAsync(controlStatusChannel, {
+					type: "channel",
+					common: { name: "Control status" },
+					native: {},
+				});
+				humidityStateId = `${controlStatusChannel}.humidity`;
+				await harness.objects.setObjectAsync(humidityStateId, {
+					type: "state",
+					common: {
+						name: "Old humidity",
+						type: "number",
+						role: "value",
+						read: true,
+						write: false,
+						unit: "°C",
+						min: 10,
+						max: 20,
+					},
+					native: {},
+				});
+				await harness.states.setStateAsync(humidityStateId, { val: 58.2, ack: true });
+
+				const operationModeStateId = `${controlStatusChannel}.operation_mode`;
+				await harness.objects.setObjectAsync(operationModeStateId, {
+					type: "state",
+					common: {
+						name: "Old operation mode",
+						type: "string",
+						role: "state",
+						read: true,
+						write: true,
+						states: {
+							Off: "Off",
+							"Weekly program": "Weekly program",
+							"Independent device": "Independent device",
+							"Control individually": "Control individually",
+							"Legacy mode": "Legacy mode",
+						},
+					},
+					native: {},
+				});
+				await harness.states.setStateAsync(operationModeStateId, { val: "Off", ack: true });
 
 				const secondPidChannel = `${deviceRoot(MAC_B)}.settings.pid_parameters`;
 				await harness.objects.setObjectAsync(`${deviceRoot(MAC_B)}.settings`, {
@@ -1297,7 +1401,6 @@ tests.integration(path.join(__dirname, ".."), {
 				});
 				await harness.states.setStateAsync(`${secondPidChannel}.ki`, { val: 3.5, ack: true });
 
-				const rootId = deviceRoot(MAC_OLD);
 				const root = await harness.objects.getObjectAsync(rootId);
 				assert.ok(root);
 				await harness.objects.setObjectAsync(rootId, {
@@ -1361,6 +1464,44 @@ tests.integration(path.join(__dirname, ".."), {
 				const pidState = await harness.states.getStateAsync(pidStateId);
 				assert.strictEqual(pidState?.val, 2.5);
 				assert.strictEqual(pidState?.ack, true);
+
+				const powerObject = await harness.objects.getObjectAsync(powerStateId);
+				assert.ok(powerObject);
+				assert.strictEqual((powerObject.common.name as { en: string }).en, "Effective power");
+				assert.match((powerObject.common.desc as { en: string }).en, /external positive power value/);
+				assert.strictEqual(powerObject.common.role, "value.power");
+				assert.strictEqual(powerObject.common.write, false);
+				assert.strictEqual(powerObject.common.unit, "W");
+				assert.deepStrictEqual(powerObject.common.custom, { retained: { enabled: true } });
+				assert.deepStrictEqual(powerObject.native, { retained: "metadata" });
+				const powerState = await harness.states.getStateAsync(powerStateId);
+				assert.strictEqual(powerState?.val, 425.5);
+				assert.strictEqual(powerState?.ack, true);
+
+				const humidityObject = await harness.objects.getObjectAsync(humidityStateId);
+				assert.ok(humidityObject);
+				assert.strictEqual(humidityObject.common.role, "value.humidity");
+				assert.strictEqual(humidityObject.common.unit, "%");
+				assert.strictEqual(humidityObject.common.min, 0);
+				assert.strictEqual(humidityObject.common.max, 100);
+				const humidityState = await harness.states.getStateAsync(humidityStateId);
+				assert.strictEqual(humidityState?.val, 58.2);
+				assert.strictEqual(humidityState?.ack, true);
+
+				const operationModeObject = await harness.objects.getObjectAsync(
+					deviceState(MAC_OLD, "control-status.operation_mode"),
+				);
+				assert.ok(operationModeObject);
+				assert.deepStrictEqual(operationModeObject.common.states, {
+					Off: "Off",
+					"Weekly program": "Weekly program",
+					"Independent device": "Independent device",
+					"Control individually": "Control individually",
+				});
+				assert.strictEqual(
+					(await harness.states.getStateAsync(deviceState(MAC_OLD, "control-status.operation_mode")))?.val,
+					"Off",
+				);
 
 				assert.strictEqual(
 					(await harness.states.getStateAsync(deviceState(MAC_OLD, "status.operation_key")))?.val,
