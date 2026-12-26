@@ -1342,6 +1342,27 @@ tests.integration(path.join(__dirname, ".."), {
 				});
 				await harness.states.setStateAsync(humidityStateId, { val: 58.2, ack: true });
 
+				const operationModeStateId = `${controlStatusChannel}.operation_mode`;
+				await harness.objects.setObjectAsync(operationModeStateId, {
+					type: "state",
+					common: {
+						name: "Old operation mode",
+						type: "string",
+						role: "state",
+						read: true,
+						write: true,
+						states: {
+							Off: "Off",
+							"Weekly program": "Weekly program",
+							"Independent device": "Independent device",
+							"Control individually": "Control individually",
+							"Legacy mode": "Legacy mode",
+						},
+					},
+					native: {},
+				});
+				await harness.states.setStateAsync(operationModeStateId, { val: "Off", ack: true });
+
 				const secondPidChannel = `${deviceRoot(MAC_B)}.settings.pid_parameters`;
 				await harness.objects.setObjectAsync(`${deviceRoot(MAC_B)}.settings`, {
 					type: "channel",
@@ -1452,6 +1473,21 @@ tests.integration(path.join(__dirname, ".."), {
 				const humidityState = await harness.states.getStateAsync(humidityStateId);
 				assert.strictEqual(humidityState?.val, 58.2);
 				assert.strictEqual(humidityState?.ack, true);
+
+				const operationModeObject = await harness.objects.getObjectAsync(
+					deviceState(MAC_OLD, "control-status.operation_mode"),
+				);
+				assert.ok(operationModeObject);
+				assert.deepStrictEqual(operationModeObject.common.states, {
+					Off: "Off",
+					"Weekly program": "Weekly program",
+					"Independent device": "Independent device",
+					"Control individually": "Control individually",
+				});
+				assert.strictEqual(
+					(await harness.states.getStateAsync(deviceState(MAC_OLD, "control-status.operation_mode")))?.val,
+					"Off",
+				);
 
 				assert.strictEqual(
 					(await harness.states.getStateAsync(deviceState(MAC_OLD, "status.operation_key")))?.val,
