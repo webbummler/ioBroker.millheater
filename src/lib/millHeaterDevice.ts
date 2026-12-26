@@ -759,9 +759,12 @@ export class MillHeaterDevice {
 				case "system.cloud_communication":
 					await this.getCloudCommunication(skipIfBusy);
 					return;
-				case "system.timezone_offset":
+				case "system.timezone_offset": {
+					const endpointUnavailable =
+						this.timezoneOffsetSupport === TimezoneOffsetSupport.Missing ||
+						this.timezoneOffsetSupport === TimezoneOffsetSupport.Broken;
 					// A skipped read must not be mistaken for an unsupported endpoint.
-					if (skipIfBusy && this.apiMutex.isLocked()) {
+					if (skipIfBusy && !endpointUnavailable && this.apiMutex.isLocked()) {
 						return;
 					}
 					await this.getTimezoneOffset(skipIfBusy);
@@ -769,6 +772,7 @@ export class MillHeaterDevice {
 						this.setStateChanged(id, null);
 					}
 					return;
+				}
 				case "status.custom_name": {
 					const status = await this.getStatus(skipIfBusy);
 					if (status) {
