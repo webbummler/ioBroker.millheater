@@ -561,9 +561,6 @@ The availability of individual functions depends on the heater type and firmware
 - (@webbummler) Add support for reading and editing weekly programs and one-time timers.
 - (@webbummler) Show relative humidity reported by Wi-Fi sockets.
 
-### 0.4.0
-- (@SmarthomeElektroniker) Add vis 1 widgets (set millheater) and ready-made vis views in vis-templates.
-
 [Older changelogs can be found in CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 
 ## License

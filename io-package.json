@@ -93,19 +93,6 @@
         "pl": "(@SmarthomeElektroniker) Ulepszyć wskaźniki ogrzewania w Device Manager dla różnych typów urządzeń. Grzejniki olejowe wykorzystują rzeczywistą moc do określania stanu ogrzewania i wyświetlają ustawiony poziom grzania. Obsługiwać oba pola API: `value` i `heating_level_percentage`. Nieobsługiwane przesunięcia strefy czasowej rejestrować tylko raz i nie odpytywać ponownie do czasu zmiany oprogramowania układowego; urządzenie pozostaje online. Naprawić podwójne logowanie błędów API. (@webbummler) Zaktualizować zależności.",
         "uk": "(@SmarthomeElektroniker) Покращити індикатори нагрівання в Device Manager для різних типів пристроїв. Масляні обігрівачі використовують фактичну потужність для визначення стану нагрівання та відображають заданий рівень нагрівання. Підтримувати обидва поля API: `value` та `heating_level_percentage`. Непідтримувані зміщення часового поясу реєструвати лише один раз і більше не опитувати до зміни прошивки; пристрій залишається в мережі. Виправити дублювання записів про помилки API. (@webbummler) Оновити залежності.",
         "zh-cn": "(@SmarthomeElektroniker) 改进 Device Manager 中不同设备类型的加热指示器。油汀取暖器使用实际功率判断加热状态，并显示设定的加热档位。支持 API 字段 `value` 和 `heating_level_percentage`。不支持的时区偏移量仅记录一次，在固件更新前不再重复查询；设备保持在线。修复重复的 API 错误日志。(@webbummler) 更新项目依赖。"
-      },
-      "0.3.0": {
-        "en": "(@SmarthomeElektroniker) Add device manager cards for daily operation: status, on/off, heating indicator, operating mode, target temperature and heating power.",
-        "de": "(@SmarthomeElektroniker) Gerätemanagerkarten für den täglichen Betrieb hinzufügen: Status, Ein/Aus, Heizanzeige, Betriebsart, Solltemperatur und Heizleistung.",
-        "ru": "(@SmarthomeElektroniker) Добавьте карты управления устройствами для ежедневной работы: состояние, включение/выключение, индикатор нагрева, режим работы, целевая температура и мощность нагрева.",
-        "pt": "(@SmarthomeElektroniker) Adicione cartões do gerenciador de dispositivos para uso diário: status, ligar/desligar, indicador de aquecimento, modo de operação, temperatura desejada e potência de aquecimento.",
-        "nl": "(@SmarthomeElektroniker) Voeg apparaatbeheerkaarten toe voor dagelijks gebruik: status, aan/uit, verwarmingsindicator, bedrijfsmodus, doeltemperatuur en verwarmingsvermogen.",
-        "fr": "(@SmarthomeElektroniker) Ajoutez des cartes Device Manager pour le fonctionnement quotidien : état, marche/arrêt, voyant de chauffage, mode de fonctionnement, température cible et puissance de chauffe.",
-        "it": "(@SmarthomeElektroniker) Aggiungere schede Device Manager per l'uso quotidiano: stato, accensione/spegnimento, indicatore di riscaldamento, modalità di funzionamento, temperatura impostata e potenza di riscaldamento.",
-        "es": "(@SmarthomeElektroniker) Añada tarjetas de gestión de dispositivos para el uso diario: estado, encendido/apagado, indicador de calefacción, modo de funcionamiento, temperatura objetivo y potencia de calefacción.",
-        "pl": "(@SmarthomeElektroniker) Dodaj karty menedżera urządzeń do codziennej pracy: stan, włączanie/wyłączanie, wskaźnik ogrzewania, tryb pracy, docelowa temperatura i moc grzewcza.",
-        "uk": "(@SmarthomeElektroniker) Додайте картки менеджера пристроїв для щоденного використання: стан, увімкнення/вимкнення, індикатор нагрівання, режим роботи, задана температура та потужність нагрівання.",
-        "zh-cn": "(@SmarthomeElektroniker) 添加用于日常操作的设备管理卡：状态、开/关、加热指示器、操作模式、目标温度和加热功率。"
       }
     },
     "messages": [
