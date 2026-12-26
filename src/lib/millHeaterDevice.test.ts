@@ -43,7 +43,7 @@ interface StateWriteInternals {
 	pendingStateChanges: number;
 	storedThermostatMode: string | undefined;
 	deviceId: string | undefined;
-	callApi: (path: string) => Promise<Record<string, unknown> | undefined>;
+	callApi: (path: string, skipIfBusy?: boolean) => Promise<Record<string, unknown> | undefined>;
 }
 
 /** Private members used by the time-zone tests. */
@@ -591,8 +591,9 @@ describe("MillHeaterDevice state-write queue overflow", () => {
 		internals.deviceId = "aabbccddeeff";
 		internals.pendingStateChanges = 10;
 		internals.storedThermostatMode = "Weekly program";
-		internals.callApi = path => {
+		internals.callApi = (path, skipIfBusy) => {
 			assert.equal(path, "/control-status");
+			assert.equal(skipIfBusy, true, "Overflow recovery must not wait for a busy API mutex.");
 			return Promise.resolve({ status: "ok", operation_mode: "Weekly program" });
 		};
 
