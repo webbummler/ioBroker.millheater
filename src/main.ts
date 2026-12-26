@@ -613,13 +613,13 @@ class Millheater extends utils.Adapter {
 			await this.deviceTreeCleanupMutex.runExclusive(async () => {
 				const deviceIds = await this.getDeviceTreeRows();
 
-				// Reconcile state metadata from one namespace-wide view. A failed view must
+				// Reconcile state roles from one namespace-wide view. A failed view must
 				// not prevent the existing trees from being marked offline.
 				try {
-					await this.migrateExistingDeviceStateMetadata();
+					await this.migrateExistingDeviceStateRoles();
 				} catch (error) {
 					this.log.warn(
-						`Could not reconcile existing Mill state metadata: ${error instanceof Error ? error.message : String(error)}`,
+						`Could not reconcile existing Mill state roles: ${error instanceof Error ? error.message : String(error)}`,
 					);
 				}
 
@@ -744,12 +744,11 @@ class Millheater extends utils.Adapter {
 	}
 
 	/**
-	 * Reconcile selected metadata of existing adapter-managed states without touching their values.
+	 * Reconcile roles of existing adapter-managed states without touching their values.
 	 *
-	 * The namespace-wide view avoids one object read per expected state. Roles follow the current
-	 * state definitions; writable metadata is migrated only for states whose supported behavior changed.
+	 * The namespace-wide view avoids one object read per expected state.
 	 */
-	private async migrateExistingDeviceStateMetadata(): Promise<void> {
+	private async migrateExistingDeviceStateRoles(): Promise<void> {
 		const namespacePrefix = `${this.namespace}.`;
 		const result = await this.getObjectViewAsync("system", "state", {
 			startkey: namespacePrefix,
@@ -770,15 +769,10 @@ class Millheater extends utils.Adapter {
 
 			const stateDefinitionId = relativeId.slice(separator + 1);
 			const expectedRole = expectedRoles.get(stateDefinitionId);
-			// power_max_age changed from a read-only value to a writable configuration setting.
-			const expectedWrite = stateDefinitionId === "consumption.power_max_age" ? true : undefined;
-			const common: { role?: string; write?: boolean } = {};
+			const common: { role?: string } = {};
 
 			if (expectedRole && row.value.common.role !== expectedRole) {
 				common.role = expectedRole;
-			}
-			if (expectedWrite !== undefined && row.value.common.write !== expectedWrite) {
-				common.write = expectedWrite;
 			}
 			if (Object.keys(common).length === 0) {
 				continue;
