@@ -844,7 +844,7 @@ class Millheater extends utils.Adapter {
 				// Spread the existing object/common first to preserve custom and native metadata.
 				await this.setObject(relativeId, {
 					...existingObject,
-					common: updatedCommon as ioBroker.StateObject["common"],
+					common: updatedCommon as unknown as ioBroker.StateObject["common"],
 				});
 			} catch (error) {
 				this.log.warn(
