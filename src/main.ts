@@ -337,7 +337,8 @@ class Millheater extends utils.Adapter {
 					es: "Indica si se está realizando una búsqueda manual de dispositivos Mill en Admin. La interfaz Admin utiliza este estado para mostrar el mensaje de búsqueda e impedir cambios en la tabla de dispositivos durante la búsqueda.",
 					pl: "Informuje, czy w Admin trwa ręczne wyszukiwanie urządzeń Mill. Interfejs Admin używa tego stanu do wyświetlania komunikatu o wyszukiwaniu i blokowania zmian w tabeli urządzeń na czas wyszukiwania.",
 					uk: "Вказує, чи виконується в Admin ручний пошук пристроїв Mill. Інтерфейс Admin використовує цей стан, щоб показувати повідомлення про пошук і запобігати змінам у таблиці пристроїв під час пошуку.",
-					"zh-cn": "用于指示 Admin 中是否正在手动搜索 Mill 设备。Admin 界面使用此状态显示搜索提示，并在搜索期间禁止修改设备表格。",
+					"zh-cn":
+						"用于指示 Admin 中是否正在手动搜索 Mill 设备。Admin 界面使用此状态显示搜索提示，并在搜索期间禁止修改设备表格。",
 				},
 				type: "boolean",
 				role: "indicator.working",
