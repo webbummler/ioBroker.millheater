@@ -624,7 +624,7 @@ describe("MillHeaterDevice state-write queue overflow", () => {
 		internals.pendingStateChanges = 10;
 		internals.timezoneOffsetSupport = TimezoneOffsetSupport.Unknown;
 		internals.apiMutex = { isLocked: () => true };
-		internals.callApi = async () => {
+		internals.callApi = () => {
 			throw new Error("A skipped recovery must not call the API.");
 		};
 
