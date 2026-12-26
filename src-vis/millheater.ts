@@ -394,7 +394,7 @@ interface WidgetBindings {
             });
             if (!devicePrefixes.length) {
                 $root.html(
-                    '<div class="mlv-note">' + b.t('No device', '<code>millheater.0.94e686001234</code>') + '</div>',
+                    '<div class="mlv-note">' + b.t('No device', '<code>millheater.0.&lt;mac&gt;</code>') + '</div>',
                 );
                 return;
             }
