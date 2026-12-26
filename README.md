@@ -496,6 +496,10 @@ The intervals are managed independently for each heater. A slower response from 
 
 The source code is written in TypeScript.
 
+The VIS 1 widget source is maintained in `src-vis/millheater.ts`. Run `npm run watch:widgets` in a separate terminal alongside `npm run watch` when working on the widgets.
+
+Run `npm run build` before creating a package manually with `npm pack`. The ioBroker dev-server builds the adapter automatically before packing it.
+
 ## Development guidelines
 
 The adapter follows the ioBroker development and coding guidelines.

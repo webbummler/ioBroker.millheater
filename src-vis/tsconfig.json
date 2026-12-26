@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2015",
+    "lib": [
+      "ES2015",
+      "DOM"
+    ],
+    "strict": true,
+    "noEmit": true,
+    "noEmitOnError": true,
+    "outDir": "../widgets/millheater/js",
+    "rootDir": ".",
+    "removeComments": false,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": []
+  },
+  "files": [
+    "millheater.ts"
+  ]
+}

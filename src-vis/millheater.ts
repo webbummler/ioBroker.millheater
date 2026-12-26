@@ -1,3 +1,253 @@
+/**
+ * Type definitions for the VIS 1 browser runtime.
+ * VIS and jQuery are provided by the host; this file is intentionally self-contained.
+ */
+/** Primitive value types returned by the datapoints used in VIS widgets. */
+type StateValue = string | number | boolean | null;
+
+/** Attributes supplied by the VIS widget templates. */
+interface WidgetData {
+    deviceOid?: string;
+    deviceOid1?: string;
+    deviceOid2?: string;
+    deviceOid3?: string;
+    deviceOid4?: string;
+    deviceOid5?: string;
+    deviceOid6?: string;
+    deviceOid7?: string;
+    deviceOid8?: string;
+    title?: string;
+    subtitle?: string;
+    detailView?: string;
+    theme?: string;
+    historyInstance?: string;
+    range?: string;
+    [key: string]: string | undefined;
+}
+
+/** Resolves relative datapoint IDs and current values for one configured device. */
+interface Device {
+    prefix: string;
+    states: Record<string, unknown>;
+    has(relativeId: string): boolean;
+    val(relativeId: string): StateValue | null;
+    oid(relativeId: string): string;
+}
+
+/** Raw timer entry read from the weekly-program state. */
+interface WeeklyProgramEntry {
+    day: string;
+    time: string;
+    type: string;
+}
+
+/** Normalized weekly-program entry with minutes since Monday 00:00. */
+interface WeeklyProgramPeriod {
+    m: number;
+    type: string;
+}
+
+/** Temperature presets indexed by their Mill program type. */
+interface DeviceTemps {
+    [type: string]: StateValue | null;
+}
+
+/** Current operating state displayed by the widgets. */
+interface WidgetState {
+    type: string;
+    text: string;
+    until: string;
+}
+
+/** One rendered interval in a day's weekly-program band. */
+interface DayBlock {
+    a: number;
+    b: number;
+    type: string | null;
+}
+
+/** Timestamp/value pair returned by the history adapter. */
+type HistoryPoint = [number, number];
+
+/** History points grouped by datapoint key for chart rendering. */
+interface HistorySeries {
+    temp?: HistoryPoint[];
+    target?: HistoryPoint[];
+    power?: HistoryPoint[];
+    hum?: HistoryPoint[];
+    [key: string]: HistoryPoint[] | undefined;
+}
+
+/** Options passed to the VIS history connection. */
+interface HistoryOptions {
+    instance: string;
+    start: number;
+    end: number;
+    ignoreNull: boolean;
+    timeout: number;
+    count: number;
+    aggregate?: "average" | "none";
+    step?: number;
+}
+
+/** One raw history record returned by the VIS history connection. */
+interface HistoryEntry {
+    val?: StateValue;
+    ts?: number;
+}
+
+/** Subset of system.config required to resolve the default history instance. */
+interface SystemConfigObject {
+    common?: {
+        defaultHistory?: string;
+    };
+}
+
+/** Callback-based connection methods exposed by the VIS runtime. */
+interface VisConnection {
+    subscribe(ids: string[]): void;
+    getStates(
+        pattern: string,
+        callback: (error: unknown, states: Record<string, unknown> | null | undefined) => void,
+    ): void;
+    getObject(
+        id: string,
+        callback: (error: unknown, object: SystemConfigObject | null | undefined) => void,
+    ): void;
+    getHistory(
+        id: string,
+        options: HistoryOptions,
+        callback: (error: unknown, result: Array<HistoryEntry | null> | null | undefined) => void,
+    ): void;
+}
+
+/** Minimal VIS 1 API surface used by the Mill heater widgets. */
+interface VisApi {
+    language?: string;
+    subscribing?: {
+        active?: string[];
+    };
+    states: {
+        attr(id: string): StateValue | undefined;
+        bind(id: string, callback: () => void): void;
+    };
+    conn: VisConnection;
+    binds: Record<string, unknown>;
+    updateState(id: string, state: unknown): void;
+    setValue(id: string, value: StateValue): void;
+    editMode?: boolean;
+}
+
+/** Minimal event shape required by the widget click handlers. */
+interface JQueryEvent {
+    stopPropagation(): void;
+}
+
+/** Minimal jQuery collection surface used by the widget implementation. */
+interface JQueryLike {
+    readonly length: number;
+    readonly [index: number]: Element;
+    toggleClass(className: string, force?: boolean): JQueryLike;
+    addClass(className: string): JQueryLike;
+    empty(): JQueryLike;
+    append(...items: Array<string | Node | JQueryLike>): JQueryLike;
+    find(selector: string): JQueryLike;
+    html(): string;
+    html(value: string): JQueryLike;
+    text(value: unknown): JQueryLike;
+    data(key: string, value: unknown): JQueryLike;
+    on(eventName: string, callback: (this: Element, event: JQueryEvent) => void): JQueryLike;
+    attr(name: string): string | undefined;
+    attr(name: string, value: string): JQueryLike;
+    prop(name: string, value: boolean): JQueryLike;
+    val(): string;
+    val(value: string): JQueryLike;
+    each(callback: (this: Element) => void): JQueryLike;
+    width(): number;
+    height(): number;
+}
+
+/** Minimal jQuery factory and static methods used by the widget implementation. */
+interface JQueryStatic {
+    (selector: string | Element | Document): JQueryLike;
+    contains(container: Node, contained: Node): boolean;
+    extend(deep: boolean, target: Record<string, unknown>, source: Record<string, unknown>): Record<string, unknown>;
+}
+
+/** Additional localization dictionary exposed globally by the widget bundle. */
+interface Window {
+    millheaterTexts?: Record<string, Partial<Record<string, string>>>;
+}
+
+declare const $: JQueryStatic;
+declare const vis: VisApi;
+declare var systemDictionary: Record<string, unknown> | undefined;
+
+/** Public methods registered as `vis.binds.millheater` for the VIS 1 widgets. */
+interface WidgetBindings {
+    version: string;
+    lang(): string;
+    t(key: string, ...args: unknown[]): string;
+    num(value: unknown, digits: number): string | null;
+    text(value: unknown): string;
+    esc(value: unknown): string;
+    dark(data: WidgetData): boolean;
+    subscribe(states: Record<string, unknown>): void;
+    start(
+        widgetID: string,
+        data: WidgetData,
+        prefixes: Array<string | undefined>,
+        build: (
+            root: JQueryLike,
+            devices: Device[],
+            data: WidgetData,
+        ) => (() => void) | null | undefined,
+    ): number | void;
+    device(prefix: string, states: Record<string, unknown>): Device;
+    temps(device: Device): DeviceTemps;
+    program(device: Device): WeeklyProgramPeriod[];
+    weekMinute(date?: Date): number;
+    typeAt(program: WeeklyProgramPeriod[], minute: number): string | null;
+    hhmm(minutes: number): string;
+    label(type: string): string;
+    typeText(type: string, temps: DeviceTemps): string;
+    state(device: Device): WidgetState;
+    chip(state: WidgetState, extra?: string): string;
+    name(device: Device, data: WidgetData): StateValue | undefined;
+    kind(device: Device): string;
+    target(device: Device): number | null;
+    canSetTarget(device: Device): boolean;
+    setTarget(device: Device, delta: number): void;
+    powerText(device: Device): string;
+    heatingText(device: Device): string;
+    isOn(device: Device): boolean;
+    rememberMode(device: Device): void;
+    toggle(device: Device): void;
+    go(view?: string): void;
+    page(widgetID: string, view: string, data: WidgetData): number | void;
+    card(widgetID: string, view: string, data: WidgetData): void;
+    phone(widgetID: string, view: string, data: WidgetData): void;
+    thermostat(widgetID: string, view: string, data: WidgetData): void;
+    title(widgetID: string, view: string, data: WidgetData): void;
+    values(widgetID: string, view: string, data: WidgetData): void;
+    mode(widgetID: string, view: string, data: WidgetData): void;
+    dayBlocks(program: WeeklyProgramPeriod[], day: number): DayBlock[];
+    bandHtml(blocks: DayBlock[], day: number, temps: DeviceTemps, withText: boolean): string;
+    devicesOf(data: WidgetData): string[];
+    today(widgetID: string, view: string, data: WidgetData): void;
+    summary(widgetID: string, view: string, data: WidgetData): void;
+    history(widgetID: string, view: string, data: WidgetData): void;
+    historyInstance(data: WidgetData, callback: (instance: string) => void): void;
+    historyLoad(
+        device: Device,
+        data: WidgetData,
+        range: string,
+        done: (series: HistorySeries, notes: string[]) => void,
+    ): void;
+    svg(tag: string, attrs: Record<string, string | number>): SVGElement;
+    historyDraw(root: JQueryLike, device: Device, series: HistorySeries, range: string): void;
+}
+
 /*
  * ioBroker.millheater - widgets for vis 1.x
  *
@@ -45,10 +295,10 @@
         effectivePower: 'consumption.power',
         powerStatus: 'consumption.power_status',
     };
-    var KINDS = { 'Wi-Fi Socket': 'socket', Panel: 'panel', Storage: 'storage', Oil: 'oil', Convection: 'convection' };
+    var KINDS: Record<string, string> = { 'Wi-Fi Socket': 'socket', Panel: 'panel', Storage: 'storage', Oil: 'oil', Convection: 'convection' };
     var SVGNS = 'http://www.w3.org/2000/svg';
 
-    var b = {
+    var b: WidgetBindings = {
         version: '0.3.0',
 
         lang: function () {
@@ -61,7 +311,7 @@
             var e = (window.millheaterTexts || {})[key];
             var text = (e && (e[b.lang()] || e.en)) || key;
             for (var i = 1; i < arguments.length; i++) {
-                text = text.replace('%s', arguments[i]);
+                text = text.replace('%s', String(arguments[i]));
             }
             return text;
         },
@@ -70,7 +320,7 @@
             if (v === null || v === undefined || v === '') {
                 return null;
             }
-            var n = parseFloat(v);
+            var n = parseFloat(String(v));
             if (isNaN(n)) {
                 return null;
             }
@@ -80,9 +330,9 @@
         },
 
         /** Attribute text; "@Key" is translated (the ready-made views use it, so they work in every language) */
-        text: function (s) {
-            s = String(s || '');
-            return s.charAt(0) === '@' ? b.t(s.slice(1)) : s;
+        text: function (s: unknown): string {
+            var value = String(s || '');
+            return value.charAt(0) === '@' ? b.t(value.slice(1)) : value;
         },
 
         esc: function (s) {
@@ -103,7 +353,7 @@
 
         /** Subscribes states that vis does not know yet (vis only subscribes the ids of the attributes) */
         subscribe: function (states) {
-            var fresh = [];
+            var fresh: string[] = [];
             var active = (vis.subscribing && vis.subscribing.active) || null;
             Object.keys(states).forEach(function (id) {
                 var s = states[id];
@@ -139,18 +389,18 @@
             }
             var $root = $('<div class="mlv"></div>').toggleClass('mlv-dark', b.dark(data));
             $div.empty().append($root);
-            prefixes = prefixes.filter(function (p) {
+            var devicePrefixes = prefixes.filter(function (p): p is string {
                 return !!p;
             });
-            if (!prefixes.length) {
+            if (!devicePrefixes.length) {
                 $root.html(
-                    '<div class="mlv-note">' + b.t('No device', '<code>millheater.0.94e686001234</code>') + '</div>',
+                    '<div class="mlv-note">' + b.t('No device', '<code>millheater.0.&lt;mac&gt;</code>') + '</div>',
                 );
                 return;
             }
-            var devices = [];
-            var open = prefixes.length;
-            prefixes.forEach(function (prefix, i) {
+            var devices: Device[] = [];
+            var open = devicePrefixes.length;
+            devicePrefixes.forEach(function (prefix, i) {
                 vis.conn.getStates(prefix + '.*', function (err, states) {
                     states = states || {};
                     b.subscribe(states);
@@ -162,10 +412,11 @@
                     if (typeof redraw !== 'function') {
                         return;
                     }
-                    var bound = [];
+                    var redrawHandler = redraw as () => void;
+                    var bound: string[] = [];
                     devices.forEach(function (d) {
                         Object.keys(d.states).forEach(function (id) {
-                            vis.states.bind(id + '.val', redraw);
+                            vis.states.bind(id + '.val', redrawHandler);
                             bound.push(id + '.val');
                         });
                     });
@@ -205,11 +456,11 @@
 
         /** Weekly program as [{m (minutes since Monday 00:00), type}] */
         program: function (d) {
-            var list = [];
+            var list: WeeklyProgramEntry[] = [];
             try {
                 // The weekly-program channel contains the timers state; the band falls back to the mode of the day when it is unavailable.
                 list = d.has('settings.weekly_program.timers')
-                    ? JSON.parse(d.val('settings.weekly_program.timers') || '[]')
+                    ? JSON.parse(String(d.val('settings.weekly_program.timers') || '[]'))
                     : [];
             } catch (e) {
                 list = [];
@@ -257,8 +508,9 @@
 
         typeText: function (type, temps) {
             var v = temps[type];
-            return TEMP_TYPES.indexOf(type) >= 0 && b.num(v, 1) !== null
-                ? b.label(type) + ' (' + b.num(v, 1).replace(/[.,]0$/, '') + ' °C)'
+            var formatted = b.num(v, 1);
+            return TEMP_TYPES.indexOf(type) >= 0 && formatted !== null
+                ? b.label(type) + ' (' + formatted.replace(/[.,]0$/, '') + ' °C)'
                 : b.label(type);
         },
 
@@ -273,7 +525,7 @@
                 var prog = b.program(d);
                 var now = b.weekMinute();
                 var type = b.typeAt(prog, now) || 'Normal';
-                var next = null;
+                var next: number | null = null;
                 prog.forEach(function (p) {
                     if (next === null && p.m > now) {
                         next = p.m;
@@ -313,12 +565,12 @@
         },
 
         kind: function (d) {
-            return b.t('kind.' + (KINDS[d.val(ID.deviceType)] || 'unknown'));
+            return b.t('kind.' + (KINDS[String(d.val(ID.deviceType))] || 'unknown'));
         },
 
         /** Active target in °C, null while off (the device reports 0 then) */
         target: function (d) {
-            var v = parseFloat(d.val(ID.target));
+            var v = parseFloat(String(d.val(ID.target)));
             return isNaN(v) || v < 5 ? null : v;
         },
 
@@ -331,7 +583,11 @@
             if (!b.canSetTarget(d)) {
                 return;
             }
-            var v = Math.min(35, Math.max(5, Math.round((b.target(d) + delta) * 2) / 2));
+            var target = b.target(d);
+            if (target === null) {
+                return;
+            }
+            var v = Math.min(35, Math.max(5, Math.round((target + delta) * 2) / 2));
             vis.setValue(d.oid(ID.target), v);
         },
 
@@ -396,13 +652,16 @@
                 vis.setValue(d.oid(ID.mode), 'Off');
                 return;
             }
-            var last = null;
+            var last: string | null = null;
             try {
                 last = window.localStorage.getItem('millheater.lastMode.' + d.prefix);
             } catch (e) {
                 last = null;
             }
-            vis.setValue(d.oid(ID.mode), THERMOSTAT_MODES.indexOf(last) >= 0 ? last : DEFAULT_ON_MODE);
+            vis.setValue(
+                d.oid(ID.mode),
+                last !== null && THERMOSTAT_MODES.indexOf(last) >= 0 ? last : DEFAULT_ON_MODE,
+            );
         },
 
         go: function (view) {
@@ -686,10 +945,11 @@
         },
 
         devicesOf: function (data) {
-            var list = [];
+            var list: string[] = [];
             for (var i = 1; i <= 8; i++) {
-                if (data['deviceOid' + i]) {
-                    list.push(data['deviceOid' + i]);
+                var deviceOid = data['deviceOid' + i];
+                if (deviceOid) {
+                    list.push(deviceOid);
                 }
             }
             return list;
@@ -799,7 +1059,10 @@
                     });
                 };
                 $root.find('.mlv-seg button').on('click', function () {
-                    range = $(this).attr('data-r');
+                    var selectedRange = $(this).attr('data-r');
+                    if (selectedRange) {
+                        range = selectedRange;
+                    }
                     load();
                 });
                 load();
@@ -826,18 +1089,18 @@
         historyLoad: function (d, data, range, done) {
             var end = Date.now();
             var start = end - (range === '7d' ? 7 * 86400000 : 86400000);
-            var ids = { temp: ID.temperature, target: ID.target, power: ID.effectivePower };
+            var ids: Record<string, string> = { temp: ID.temperature, target: ID.target, power: ID.effectivePower };
             // humidity only if the adapter provides it (Wi-Fi socket)
             if (d.has(ID.humidity)) {
                 ids.hum = ID.humidity;
             }
             b.historyInstance(data, function (instance) {
                 var keys = Object.keys(ids);
-                var out = {};
-                var notes = [];
+                var out: HistorySeries = {};
+                var notes: string[] = [];
                 var open = keys.length;
                 keys.forEach(function (k) {
-                    var opts = {
+                    var opts: HistoryOptions = {
                         instance: instance,
                         start: start,
                         end: end,
@@ -854,10 +1117,10 @@
                         opts.aggregate = 'none';
                     }
                     vis.conn.getHistory(d.oid(ids[k]), opts, function (err, res) {
-                        var pts = (Array.isArray(res) ? res : [])
-                            .filter(function (p) {
+                        var pts: HistoryPoint[] = (Array.isArray(res) ? res : [])
+                            .filter(function (p): p is HistoryEntry {
                                 return (
-                                    p &&
+                                    !!p &&
                                     p.val !== null &&
                                     p.val !== undefined &&
                                     !isNaN(Number(p.val)) &&
@@ -865,7 +1128,7 @@
                                     (k !== 'target' || Number(p.val) >= 5)
                                 );
                             })
-                            .map(function (p) {
+                            .map(function (p): HistoryPoint {
                                 return [Number(p.ts), Number(p.val)];
                             })
                             .sort(function (x, y) {
@@ -891,16 +1154,17 @@
         svg: function (tag, attrs) {
             var el = document.createElementNS(SVGNS, tag);
             Object.keys(attrs || {}).forEach(function (k) {
-                el.setAttribute(k, attrs[k]);
+                el.setAttribute(k, String(attrs[k]));
             });
-            return el;
+            return el as SVGElement;
         },
 
         historyDraw: function ($root, d, s, range) {
             var $c = $root.find('.mlv-chart');
             var W = $c.width() || 600;
             var H = $c.height() || 200;
-            var hasHum = s.hum && s.hum.length > 1;
+            var humidity = s.hum || [];
+            var hasHum = humidity.length > 1;
             var mainH = hasHum ? Math.round(H * 0.72) : H;
             var L = 40;
             var R = 46;
@@ -908,11 +1172,11 @@
             var B = 20;
             var end = Date.now();
             var start = end - (range === '7d' ? 7 * 86400000 : 86400000);
-            var x = function (ts) {
+            var x = function (ts: number): number {
                 return L + ((ts - start) / (end - start)) * (W - L - R);
             };
             var svg = b.svg('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, role: 'img' });
-            var temps = [].concat(s.temp || [], s.target || []).map(function (p) {
+            var temps: number[] = ([] as HistoryPoint[]).concat(s.temp || [], s.target || []).map(function (p) {
                 return p[1];
             });
             var tmin = temps.length ? Math.floor(Math.min.apply(null, temps) - 1) : 15;
@@ -929,10 +1193,10 @@
                 ),
             );
             pmax = Math.ceil(pmax / 100) * 100;
-            var yT = function (v) {
+            var yT = function (v: number): number {
                 return T + (1 - (v - tmin) / (tmax - tmin)) * (mainH - T - B);
             };
-            var yP = function (v) {
+            var yP = function (v: number): number {
                 return T + (1 - v / pmax) * (mainH - T - B);
             };
             // grid and axes
@@ -960,7 +1224,7 @@
                         : ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2);
                 svg.appendChild(tx);
             }
-            var stepPath = function (pts, y) {
+            var stepPath = function (pts: HistoryPoint[], y: (value: number) => number): string {
                 var p = '';
                 pts.forEach(function (q, k) {
                     var px = Math.max(L, x(q[0]));
@@ -972,7 +1236,7 @@
                 });
                 return p;
             };
-            var linePath = function (pts, y) {
+            var linePath = function (pts: HistoryPoint[], y: (value: number) => number): string {
                 return pts
                     .map(function (q, k) {
                         return (k ? 'L' : 'M') + Math.max(L, x(q[0])) + ',' + y(q[1]);
@@ -993,14 +1257,14 @@
             if (hasHum) {
                 var top = mainH + 6;
                 var hH = H - top - 4;
-                var yH = function (v) {
+                var yH = function (v: number): number {
                     return top + (1 - v / 100) * hH;
                 };
                 svg.appendChild(b.svg('line', { x1: L, x2: W - R, y1: yH(50), y2: yH(50), class: 'mlv-grid' }));
                 var ht = b.svg('text', { x: L - 6, y: yH(50) + 4, 'text-anchor': 'end', class: 'mlv-axis' });
                 ht.textContent = '50 %';
                 svg.appendChild(ht);
-                svg.appendChild(b.svg('path', { d: linePath(s.hum, yH), class: 'mlv-s-hum' }));
+                svg.appendChild(b.svg('path', { d: linePath(humidity, yH), class: 'mlv-s-hum' }));
             }
             $c.empty().append(svg);
             var leg = [
@@ -1027,7 +1291,7 @@
     if (typeof vis !== 'undefined') {
         vis.binds.millheater = b;
         if (vis.editMode && typeof systemDictionary !== 'undefined') {
-            var dict = {};
+            var dict: Record<string, unknown> = {};
             var texts = window.millheaterTexts || {};
             Object.keys(texts).forEach(function (k) {
                 dict[k] = texts[k];

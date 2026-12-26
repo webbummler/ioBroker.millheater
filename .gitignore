@@ -27,5 +27,8 @@ test.log
 # no build files
 build/
 
+# Generated VIS 1 widget bundle (created by build/prepack)
+/widgets/millheater/js/millheater.js
+
 # Failure-only integration test diagnostics
 test-failures.log

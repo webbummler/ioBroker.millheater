@@ -18,7 +18,9 @@ export default [
 			'admin/admin.d.ts',
 			'admin/blockly.js',
 			'**/adapter-config.d.ts',
-			'widgets/**/*.js'
+			'scripts/check-package-content.cjs', // Executed by the package check; no TS project information is needed
+			'widgets/**/*.js',
+			'src-vis/**/*.ts' // VIS 1 widget source is checked separately with strict TypeScript
 		],
 	},
 	{
