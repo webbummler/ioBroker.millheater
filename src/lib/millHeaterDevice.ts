@@ -443,7 +443,7 @@ export class MillHeaterDevice {
 				);
 			}
 			// Under overload, skip the readback when the API mutex is busy.
-			// The next regular poll will refresh the state instead.
+			// A later poll can refresh the state instead.
 			await this.restoreRejectedWrite(id, true);
 			return;
 		}
@@ -698,7 +698,7 @@ export class MillHeaterDevice {
 	 * Reads the current device value after a rejected write so an unaccepted value does not remain in ioBroker.
 	 *
 	 * When the write queue is full, the readback is skipped if another API request is already running.
-	 * The next regular poll then refreshes the state without adding another request to the mutex queue.
+	 * A later poll can refresh the state without adding another request to the mutex queue.
 	 *
 	 * @param id - State ID relative to the device root.
 	 * @param skipIfBusy - Skip the readback when the API mutex is busy.
