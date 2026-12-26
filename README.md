@@ -285,7 +285,7 @@ The source selectors, external state IDs and reset button are writable. Measured
 | --- | --- | --- | :---: | :---: |
 | `power_source` | `mill`, `external` or `none`; selects the effective power source | | ✓ | ✓ |
 | `power_source_id` | External power state ID; used only when `power_source=external` | | ✓ | ✓ |
-| `power_max_age` | Maximum age in minutes of a positive external power value used for energy calculation; `0` disables the limit (max. 1440 min) | min | ✓ | ✓ |
+| `power_max_age` | Maximum age in minutes of a positive external power value used for energy calculation; `0` disables the limit (max. 1440 min) | min | ✓ | |
 | `power` | Effective power from the selected source; retains its last numeric value on errors | W | ✓ | |
 | `power_status` | `ok`, `waiting`, `inactive`, `not_configured`, `missing`, `unavailable` or `invalid` | | ✓ | |
 | `energy_source` | `power`, `external` or `none`; selects how total energy is counted | | ✓ | ✓ |
@@ -527,7 +527,7 @@ The availability of individual functions depends on the heater type and firmware
 
 ## Changelog
 
-### **WORK IN PROGRESS**
+### 0.9.0
 - (@SmarthomeElektroniker) Add selectable power and energy sources and a cumulative energy counter per device. The original Mill data points remain unchanged.
 - (@SmarthomeElektroniker) Add the external data point IDs to the device object tree and a reset for the internal energy counter.
 - (@SmarthomeElektroniker) Use `consumption.power` in VIS widgets and the history chart. Existing history recorded from `control-status.current_power` is not transferred; change the history configuration to `consumption.power`.
