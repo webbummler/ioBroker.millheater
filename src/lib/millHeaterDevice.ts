@@ -442,7 +442,9 @@ export class MillHeaterDevice {
 					`Rejecting write to ${this.getStateId(id)}: too many pending state changes for ${this.userDefinedName}.`,
 				);
 			}
-			await this.restoreRejectedWrite(id);
+			// Under overload, skip the readback when the API mutex is busy.
+			// A later poll can refresh the state instead.
+			await this.restoreRejectedWrite(id, true);
 			return;
 		}
 
@@ -695,9 +697,13 @@ export class MillHeaterDevice {
 	/**
 	 * Reads the current device value after a rejected write so an unaccepted value does not remain in ioBroker.
 	 *
+	 * When the write queue is full, the readback is skipped if another API request is already running.
+	 * A later poll can refresh the state without adding another request to the mutex queue.
+	 *
 	 * @param id - State ID relative to the device root.
+	 * @param skipIfBusy - Skip the readback when the API mutex is busy.
 	 */
-	private async restoreRejectedWrite(id: string): Promise<void> {
+	private async restoreRejectedWrite(id: string, skipIfBusy = false): Promise<void> {
 		if (this.isUnloading || this.isDisabled || this.apiRequestsPaused) {
 			return;
 		}
@@ -706,61 +712,69 @@ export class MillHeaterDevice {
 			switch (id) {
 				case "control-status.operation_mode":
 				case "control-status.set_temperature":
-					await this.getControlStatus();
+					await this.getControlStatus(skipIfBusy);
 					return;
 				case "settings.additional_mode":
-					await this.getAdditionalMode();
+					await this.getAdditionalMode(skipIfBusy);
 					return;
 				case "settings.child_lock":
-					await this.getChildLock();
+					await this.getChildLock(skipIfBusy);
 					return;
 				case "settings.commercial_lock":
-					await this.getCommercialLock();
+					await this.getCommercialLock(skipIfBusy);
 					return;
 				case "settings.controller_type":
-					await this.getControllerType();
+					await this.getControllerType(skipIfBusy);
 					return;
 				case "settings.heating_level_percentage":
-					await this.getHeatingLevelPercentage();
+					await this.getHeatingLevelPercentage(skipIfBusy);
 					return;
 				case "settings.limited_heating_power":
-					await this.getLimitedHeatingPower();
+					await this.getLimitedHeatingPower(skipIfBusy);
 					return;
 				case "settings.non_repeatable_timers.timers":
-					await this.getNonRepeatableTimers();
+					await this.getNonRepeatableTimers(skipIfBusy);
 					return;
 				case "settings.predictive_heating_type":
-					await this.getPredictiveHeatingType();
+					await this.getPredictiveHeatingType(skipIfBusy);
 					return;
 				case "settings.temperature_calibration_offset":
-					await this.getTemperatureCalibrationOffset();
+					await this.getTemperatureCalibrationOffset(skipIfBusy);
 					return;
 				case "settings.temperature.comfort":
-					await this.getTemperaturePreset("comfort");
+					await this.getTemperaturePreset("comfort", skipIfBusy);
 					return;
 				case "settings.temperature.sleep":
-					await this.getTemperaturePreset("sleep");
+					await this.getTemperaturePreset("sleep", skipIfBusy);
 					return;
 				case "settings.temperature.away":
-					await this.getTemperaturePreset("away");
+					await this.getTemperaturePreset("away", skipIfBusy);
 					return;
 				case "settings.vacation_mode.period":
-					await this.getVacationMode();
+					await this.getVacationMode(skipIfBusy);
 					return;
 				case "settings.weekly_program.timers":
-					await this.getWeeklyProgram();
+					await this.getWeeklyProgram(skipIfBusy);
 					return;
 				case "system.cloud_communication":
-					await this.getCloudCommunication();
+					await this.getCloudCommunication(skipIfBusy);
 					return;
-				case "system.timezone_offset":
-					await this.getTimezoneOffset();
+				case "system.timezone_offset": {
+					const endpointUnavailable =
+						this.timezoneOffsetSupport === TimezoneOffsetSupport.Missing ||
+						this.timezoneOffsetSupport === TimezoneOffsetSupport.Broken;
+					// A skipped read must not be mistaken for an unsupported endpoint.
+					if (skipIfBusy && !endpointUnavailable && this.apiMutex.isLocked()) {
+						return;
+					}
+					await this.getTimezoneOffset(skipIfBusy);
 					if (this.timezoneOffsetSupport !== TimezoneOffsetSupport.Supported) {
 						this.setStateChanged(id, null);
 					}
 					return;
+				}
 				case "status.custom_name": {
-					const status = await this.getStatus();
+					const status = await this.getStatus(skipIfBusy);
 					if (status) {
 						this.writeStatus(status);
 					}
@@ -772,9 +786,9 @@ export class MillHeaterDevice {
 					return;
 				default:
 					if (id.startsWith("settings.open_window.")) {
-						await this.getOpenWindow();
+						await this.getOpenWindow(skipIfBusy);
 					} else if (id.startsWith("settings.pid_parameters.")) {
-						await this.getPidParameters();
+						await this.getPidParameters(skipIfBusy);
 					}
 			}
 		} catch (error) {

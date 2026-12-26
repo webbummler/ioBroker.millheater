@@ -40,10 +40,12 @@ interface InitializationInternals {
 
 /** Private members used by the state-write queue overflow test. */
 interface StateWriteInternals {
+	apiMutex: { isLocked: () => boolean };
 	pendingStateChanges: number;
+	timezoneOffsetSupport: TimezoneOffsetSupport;
 	storedThermostatMode: string | undefined;
 	deviceId: string | undefined;
-	callApi: (path: string) => Promise<Record<string, unknown> | undefined>;
+	callApi: (path: string, skipIfBusy?: boolean) => Promise<Record<string, unknown> | undefined>;
 }
 
 /** Private members used by the time-zone tests. */
@@ -591,8 +593,9 @@ describe("MillHeaterDevice state-write queue overflow", () => {
 		internals.deviceId = "aabbccddeeff";
 		internals.pendingStateChanges = 10;
 		internals.storedThermostatMode = "Weekly program";
-		internals.callApi = path => {
+		internals.callApi = (path, skipIfBusy) => {
 			assert.equal(path, "/control-status");
+			assert.equal(skipIfBusy, true, "Overflow recovery must not wait for a busy API mutex.");
 			return Promise.resolve({ status: "ok", operation_mode: "Weekly program" });
 		};
 
@@ -602,6 +605,32 @@ describe("MillHeaterDevice state-write queue overflow", () => {
 		assert.equal(warnings.length, 1);
 		assert.match(warnings[0], /too many pending state changes/);
 		assert.equal(internals.pendingStateChanges, 10, "The rejected write must not increase the pending count.");
+	});
+
+	it("does not clear the time-zone offset when overflow recovery is skipped", async () => {
+		const states: Array<[string, ioBroker.StateValue]> = [];
+		const adapter = {
+			log: { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined },
+			setStateChanged: (id: string, value: ioBroker.StateValue) => states.push([id, value]),
+		} as unknown as ioBroker.Adapter;
+		const callbacks: MillHeaterDeviceCallbacks = {
+			onIdentified: () => Promise.resolve(true),
+			createObjects: () => Promise.resolve(),
+			onConnectionChanged: () => undefined,
+		};
+		const device = new MillHeaterDevice(adapter, { host: "test-host", pollWhenOff: true }, callbacks, 5, 10, 60);
+		const internals = device as unknown as StateWriteInternals;
+		internals.deviceId = "aabbccddeeff";
+		internals.pendingStateChanges = 10;
+		internals.timezoneOffsetSupport = TimezoneOffsetSupport.Unknown;
+		internals.apiMutex = { isLocked: () => true };
+		internals.callApi = () => {
+			throw new Error("A skipped recovery must not call the API.");
+		};
+
+		await device.handleStateChange("system.timezone_offset", { val: 3600, ack: false } as ioBroker.State);
+
+		assert.deepEqual(states, [], "A skipped readback must not clear the existing time-zone offset.");
 	});
 });
 
