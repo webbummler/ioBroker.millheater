@@ -32,6 +32,22 @@ interface ConfiguredMillDevice extends MillHeaterDeviceConfig {
 	host: string;
 }
 
+/** Common state metadata fields controlled by DEVICE_STATES. */
+const ADAPTER_MANAGED_STATE_COMMON_KEYS = [
+	"name",
+	"desc",
+	"type",
+	"role",
+	"read",
+	"write",
+	"unit",
+	"min",
+	"max",
+	"step",
+	"states",
+	"def",
+] as const;
+
 class Millheater extends utils.Adapter {
 	private readonly devices: MillHeaterDevice[] = [];
 	private readonly devicesById = new Map<string, MillHeaterDevice>();
@@ -638,13 +654,13 @@ class Millheater extends utils.Adapter {
 			await this.deviceTreeCleanupMutex.runExclusive(async () => {
 				const deviceIds = await this.getDeviceTreeRows();
 
-				// Reconcile state roles from one namespace-wide view. A failed view must
+				// Reconcile state metadata from one namespace-wide view. A failed view must
 				// not prevent the existing trees from being marked offline.
 				try {
 					await this.migrateExistingDeviceStateMetadata();
 				} catch (error) {
 					this.log.warn(
-						`Could not reconcile existing Mill state roles: ${error instanceof Error ? error.message : String(error)}`,
+						`Could not reconcile existing Mill state metadata: ${error instanceof Error ? error.message : String(error)}`,
 					);
 				}
 
@@ -780,7 +796,7 @@ class Millheater extends utils.Adapter {
 		const namespacePrefix = `${this.namespace}.`;
 		const result = await this.getObjectViewAsync("system", "state", {
 			startkey: namespacePrefix,
-			endkey: `${namespacePrefix}\u9999`,
+			endkey: `${namespacePrefix}\\u9999`,
 		});
 		const expectedCommonById = new Map(DEVICE_STATES.map(state => [state.id, state.common]));
 
@@ -797,23 +813,39 @@ class Millheater extends utils.Adapter {
 
 			const stateDefinitionId = relativeId.slice(separator + 1);
 			const expectedCommon = expectedCommonById.get(stateDefinitionId);
-			const existingCommon = row.value?.common as Record<string, unknown> | undefined;
-			if (!expectedCommon || !existingCommon) {
+			const existingObject = row.value as ioBroker.StateObject | undefined;
+			if (!expectedCommon || !existingObject?.common) {
 				continue;
 			}
 
-			const common: Partial<ioBroker.StateObject["common"]> = {};
-			for (const [key, expectedValue] of Object.entries(expectedCommon)) {
-				if (!isDeepStrictEqual(existingCommon[key], expectedValue)) {
-					Object.assign(common, { [key]: expectedValue });
+			const existingCommon = existingObject.common as unknown as Record<string, unknown>;
+			const updatedCommon = { ...existingCommon };
+			let changed = false;
+
+			for (const key of ADAPTER_MANAGED_STATE_COMMON_KEYS) {
+				if (Object.prototype.hasOwnProperty.call(expectedCommon, key)) {
+					const expectedValue = (expectedCommon as unknown as Record<string, unknown>)[key];
+					if (!isDeepStrictEqual(existingCommon[key], expectedValue)) {
+						updatedCommon[key] = expectedValue;
+						changed = true;
+					}
+				} else if (Object.prototype.hasOwnProperty.call(updatedCommon, key)) {
+					delete updatedCommon[key];
+					changed = true;
 				}
 			}
-			if (Object.keys(common).length === 0) {
+
+			if (!changed) {
 				continue;
 			}
 
 			try {
-				await this.extendObject(relativeId, { common });
+				// setObject replaces nested states maps and removes obsolete managed keys.
+				// Spread the existing object/common first to preserve custom and native metadata.
+				await this.setObject(relativeId, {
+					...existingObject,
+					common: updatedCommon as ioBroker.StateObject["common"],
+				});
 			} catch (error) {
 				this.log.warn(
 					`Could not update metadata for existing Mill state ${relativeId}: ${error instanceof Error ? error.message : String(error)}`,
