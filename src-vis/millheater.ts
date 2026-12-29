@@ -255,6 +255,8 @@ interface WidgetBindings {
         pts: HistoryPoint[],
         done: (before: number | null, recorded: boolean) => void,
     ): void;
+    niceStep(distance: number): number;
+    scale(min: number, max: number): { min: number; max: number; step: number };
     svg(tag: string, attrs: Record<string, string | number>): SVGElement;
     historyDraw(root: JQueryLike, device: Device, series: HistorySeries, range: string): void;
 }
@@ -1213,6 +1215,24 @@ interface WidgetBindings {
             });
         },
 
+        /** Smallest of the steps 1, 2, 5, 10, 20, 50 ... that is not below the given distance */
+        niceStep: function (distance) {
+            var power = Math.pow(10, Math.max(0, Math.floor(Math.log(distance) / Math.LN10)));
+            return [1, 2, 5, 10]
+                .map(function (f) {
+                    return f * power;
+                })
+                .filter(function (step) {
+                    return step >= distance;
+                })[0];
+        },
+
+        /** Axis around the values in whole steps (about four), so that every label is the value of its line */
+        scale: function (min, max) {
+            var step = b.niceStep((max - min) / 4);
+            return { min: Math.floor(min / step) * step, max: Math.ceil(max / step) * step, step: step };
+        },
+
         svg: function (tag, attrs) {
             var el = document.createElementNS(SVGNS, tag);
             Object.keys(attrs || {}).forEach(function (k) {
@@ -1260,8 +1280,13 @@ interface WidgetBindings {
             var temps: number[] = ([] as HistoryPoint[]).concat(s.temp || [], s.target || []).map(function (p) {
                 return p[1];
             });
-            var tmin = temps.length ? Math.floor(Math.min.apply(null, temps) - 1) : 15;
-            var tmax = temps.length ? Math.ceil(Math.max.apply(null, temps) + 1) : 25;
+            var tScale = b.scale(
+                temps.length ? Math.min.apply(null, temps) - 1 : 15,
+                temps.length ? Math.max.apply(null, temps) + 1 : 25,
+            );
+            var tmin = tScale.min;
+            var tmax = tScale.max;
+            var ticks = Math.round((tmax - tmin) / tScale.step);
             var pmax = Math.max(
                 100,
                 Math.max.apply(
@@ -1273,7 +1298,8 @@ interface WidgetBindings {
                     ),
                 ),
             );
-            pmax = Math.ceil(pmax / 100) * 100;
+            // both axes share the grid lines: steps of whole 50 W for the same number of lines
+            pmax = Math.ceil(pmax / ticks / 50) * 50 * ticks;
             var yT = function (v: number): number {
                 return T + (1 - (v - tmin) / (tmax - tmin)) * (mainH - T - B);
             };
@@ -1281,9 +1307,8 @@ interface WidgetBindings {
                 return T + (1 - v / pmax) * (mainH - T - B);
             };
             // grid and axes
-            var ticks = 4;
             for (var i = 0; i <= ticks; i++) {
-                var v = tmin + ((tmax - tmin) * i) / ticks;
+                var v = tmin + tScale.step * i;
                 var yy = yT(v);
                 svg.appendChild(b.svg('line', { x1: L, x2: W - R, y1: yy, y2: yy, class: 'mlv-grid' }));
                 var lt = b.svg('text', { x: L - 6, y: yy + 4, 'text-anchor': 'end', class: 'mlv-axis' });

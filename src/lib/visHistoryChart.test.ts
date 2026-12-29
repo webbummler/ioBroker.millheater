@@ -13,6 +13,8 @@ interface Query {
 	returnNewestEntries?: boolean;
 }
 interface Bindings {
+	niceStep(distance: number): number;
+	scale(min: number, max: number): { min: number; max: number; step: number };
 	historyLoad(
 		device: { oid(id: string): string; has(id: string): boolean; val(id: string): unknown },
 		data: { historyInstance: string },
@@ -130,5 +132,27 @@ describe("VIS history chart: loading", () => {
 		const off = { ...records, [TARGET]: [{ ts: now - 50 * HOUR, val: 0 }] };
 		const { series } = await load(off, { ...states, [TARGET]: 0 });
 		expect(series.target).to.have.length(0);
+	});
+});
+
+describe("VIS history chart: axes", () => {
+	const widgets = loadWidgets({});
+
+	it("rounds a distance up to 1, 2, 5, 10, 20, 50 ...", () => {
+		const steps = [0.2, 1, 1.5, 3, 7, 25, 158, 200, 380].map(d => widgets.niceStep(d));
+		expect(steps).to.deep.equal([1, 1, 2, 5, 10, 50, 200, 200, 500]);
+	});
+
+	it("puts every temperature line on a whole degree and encloses all values", () => {
+		for (let min = -5; min < 30; min += 0.3) {
+			for (const span of [2, 2.7, 3.9, 4.1, 6, 11.5, 30]) {
+				const { min: from, max: to, step } = widgets.scale(min, min + span);
+				expect(from).to.be.at.most(min);
+				expect(to).to.be.at.least(min + span);
+				expect([from, to, step].every(Number.isInteger)).to.equal(true);
+				expect((to - from) % step).to.equal(0);
+				expect((to - from) / step).to.be.within(2, 6);
+			}
+		}
 	});
 });
