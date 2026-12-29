@@ -81,13 +81,14 @@ interface HistorySeries {
 /** Options passed to the VIS history connection. */
 interface HistoryOptions {
     instance: string;
-    start: number;
+    start?: number;
     end: number;
     ignoreNull: boolean;
     timeout: number;
     count: number;
     aggregate?: "average" | "none";
     step?: number;
+    returnNewestEntries?: boolean;
 }
 
 /** One raw history record returned by the VIS history connection. */
@@ -96,10 +97,11 @@ interface HistoryEntry {
     ts?: number;
 }
 
-/** Subset of system.config required to resolve the default history instance. */
+/** Subset of the objects read by the history chart: system.config (default instance) and recorded states. */
 interface SystemConfigObject {
     common?: {
         defaultHistory?: string;
+        custom?: Record<string, { enabled?: boolean } | null | undefined> | null;
     };
 }
 
@@ -243,6 +245,15 @@ interface WidgetBindings {
         data: WidgetData,
         range: string,
         done: (series: HistorySeries, notes: string[]) => void,
+    ): void;
+    historyPoints(key: string, entries: Array<HistoryEntry | null> | null | undefined): HistoryPoint[];
+    historyBefore(
+        oid: string,
+        key: string,
+        instance: string,
+        start: number,
+        pts: HistoryPoint[],
+        done: (before: number | null, recorded: boolean) => void,
     ): void;
     svg(tag: string, attrs: Record<string, string | number>): SVGElement;
     historyDraw(root: JQueryLike, device: Device, series: HistorySeries, range: string): void;
@@ -1054,8 +1065,9 @@ interface WidgetBindings {
                         $(this).toggleClass('mlv-on', $(this).attr('data-r') === range);
                     });
                     b.historyLoad(d, data, range, function (series, notes) {
-                        b.historyDraw($root, d, series, range);
+                        // the note first: it takes height from the chart, which is drawn to the remaining size
                         $root.find('.mlv-hnote').text(notes.join(' '));
+                        b.historyDraw($root, d, series, range);
                     });
                 };
                 $root.find('.mlv-seg button').on('click', function () {
@@ -1117,42 +1129,86 @@ interface WidgetBindings {
                         opts.aggregate = 'none';
                     }
                     vis.conn.getHistory(d.oid(ids[k]), opts, function (err, res) {
-                        var pts: HistoryPoint[] = (Array.isArray(res) ? res : [])
-                            .filter(function (p): p is HistoryEntry {
-                                return (
-                                    !!p &&
-                                    p.val !== null &&
-                                    p.val !== undefined &&
-                                    !isNaN(Number(p.val)) &&
-                                    // "Off" reports 0 °C as target: no target then
-                                    (k !== 'target' || Number(p.val) >= 5)
-                                );
-                            })
-                            .map(function (p): HistoryPoint {
-                                return [Number(p.ts), Number(p.val)];
-                            })
-                            .sort(function (x, y) {
-                                return x[0] - y[0];
-                            });
-                        // the last known value lasts until now
-                        var cur = d.val(ids[k]);
-                        var currentPowerAvailable = d.val(ID.powerStatus) === 'ok';
-                        if (
-                            (k !== 'power' || currentPowerAvailable) &&
-                            cur !== null &&
-                            !isNaN(Number(cur)) &&
-                            (k !== 'target' || Number(cur) >= 5)
-                        ) {
-                            pts.push([end, Number(cur)]);
-                        }
-                        out[k] = pts;
-                        if ((err || pts.length < 2) && k !== 'hum') {
-                            notes.push(b.t('No recording', d.oid(ids[k]), instance));
-                        }
-                        if (!--open) {
-                            done(out, notes.slice(0, 1));
-                        }
+                        var pts = b.historyPoints(k, res);
+                        b.historyBefore(d.oid(ids[k]), k, instance, start, pts, function (before, recorded) {
+                            // recorded on change only: a value that did not change has no entry in the period, so
+                            // the last one before it is held from the left edge to the first entry
+                            if (before !== null) {
+                                if (pts.length) {
+                                    pts.unshift([pts[0][0], before]);
+                                }
+                                pts.unshift([start, before]);
+                            }
+                            // the last known value lasts until now
+                            var cur = d.val(ids[k]);
+                            var currentPowerAvailable = d.val(ID.powerStatus) === 'ok';
+                            if (
+                                (k !== 'power' || currentPowerAvailable) &&
+                                cur !== null &&
+                                !isNaN(Number(cur)) &&
+                                (k !== 'target' || Number(cur) >= 5)
+                            ) {
+                                pts.push([end, Number(cur)]);
+                            }
+                            out[k] = pts;
+                            if ((err || pts.length < 2) && k !== 'hum') {
+                                notes.push(b.t(recorded ? 'No values' : 'No recording', d.oid(ids[k]), instance));
+                            }
+                            if (!--open) {
+                                done(out, notes.slice(0, 1));
+                            }
+                        });
                     });
+                });
+            });
+        },
+
+        /** Usable history entries as sorted points; "Off" reports 0 °C as target: no target then */
+        historyPoints: function (key, entries) {
+            return (Array.isArray(entries) ? entries : [])
+                .filter(function (p): p is HistoryEntry {
+                    return (
+                        !!p &&
+                        p.val !== null &&
+                        p.val !== undefined &&
+                        !isNaN(Number(p.val)) &&
+                        (key !== 'target' || Number(p.val) >= 5)
+                    );
+                })
+                .map(function (p): HistoryPoint {
+                    return [Number(p.ts), Number(p.val)];
+                })
+                .sort(function (x, y) {
+                    return x[0] - y[0];
+                });
+        },
+
+        /**
+         * Last recorded value before the period, asked for only if the entries do not cover its start. Also tells
+         * whether the recording is switched on; an old value of a recording switched off meanwhile is not used.
+         */
+        historyBefore: function (oid, key, instance, start, pts, done) {
+            if (pts.length && pts[0][0] <= start) {
+                return done(null, true);
+            }
+            vis.conn.getObject(oid, function (objErr, obj) {
+                var custom = (obj && obj.common && obj.common.custom) || {};
+                var setting = custom[instance];
+                if (objErr || !obj || !setting || setting.enabled !== true) {
+                    return done(null, false);
+                }
+                var opts: HistoryOptions = {
+                    instance: instance,
+                    end: start,
+                    ignoreNull: true,
+                    timeout: 20000,
+                    count: 1,
+                    aggregate: 'none',
+                    returnNewestEntries: true,
+                };
+                vis.conn.getHistory(oid, opts, function (err, res) {
+                    var before = err ? [] : b.historyPoints(key, res);
+                    done(before.length ? before[before.length - 1][1] : null, true);
                 });
             });
         },
@@ -1166,11 +1222,30 @@ interface WidgetBindings {
         },
 
         historyDraw: function ($root, d, s, range) {
+            var humidity = s.hum || [];
+            var hasHum = humidity.length > 1;
+            // the legend first, like the note: the chart is drawn to the height that is left
+            var leg = [
+                ['temp', b.t('Room temperature')],
+                ['target', b.t('Target')],
+                [
+                    'power',
+                    range === '7d' ? b.t('Current power') + ' (' + b.t('hourly mean') + ')' : b.t('Current power'),
+                ],
+            ];
+            if (hasHum) {
+                leg.push(['hum', b.t('Humidity')]);
+            }
+            $root.find('.mlv-hleg').html(
+                leg
+                    .map(function (l) {
+                        return '<span><i class="mlv-k-' + l[0] + '"></i>' + b.esc(l[1]) + '</span>';
+                    })
+                    .join(''),
+            );
             var $c = $root.find('.mlv-chart');
             var W = $c.width() || 600;
             var H = $c.height() || 200;
-            var humidity = s.hum || [];
-            var hasHum = humidity.length > 1;
             var mainH = hasHum ? Math.round(H * 0.72) : H;
             var L = 40;
             var R = 46;
@@ -1273,24 +1348,6 @@ interface WidgetBindings {
                 svg.appendChild(b.svg('path', { d: linePath(humidity, yH), class: 'mlv-s-hum' }));
             }
             $c.empty().append(svg);
-            var leg = [
-                ['temp', b.t('Room temperature')],
-                ['target', b.t('Target')],
-                [
-                    'power',
-                    range === '7d' ? b.t('Current power') + ' (' + b.t('hourly mean') + ')' : b.t('Current power'),
-                ],
-            ];
-            if (hasHum) {
-                leg.push(['hum', b.t('Humidity')]);
-            }
-            $root.find('.mlv-hleg').html(
-                leg
-                    .map(function (l) {
-                        return '<span><i class="mlv-k-' + l[0] + '"></i>' + b.esc(l[1]) + '</span>';
-                    })
-                    .join(''),
-            );
         },
     };
 

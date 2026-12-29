@@ -533,6 +533,7 @@ The availability of individual functions depends on the heater type and firmware
 - (@SmarthomeElektroniker) Use `consumption.power` in VIS widgets and the history chart. Existing history recorded from `control-status.current_power` is not transferred; change the history configuration to `consumption.power`.
 - (@SmarthomeElektroniker) Show `– W` in VIS power widgets while the power status is not `ok`, including `waiting` after startup; the Device Manager energy line can be enabled per device.
 - (@webbummler) Add an optional per-device age limit for external power values used to calculate energy.
+- (@SmarthomeElektroniker) VIS history chart: a value that did not change in the selected period is drawn from the last record before it, instead of asking to switch on a recording that is already running; the hint no longer covers the time axis.
 
 ### 0.8.0
 - (@webbummler) Add a manual search in Admin to find Mill devices on the local network. Newly found devices are marked as **New** until the configuration is saved. The adapter does not search automatically.
