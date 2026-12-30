@@ -526,7 +526,7 @@ The adapter communicates directly with Mill devices through their local HTTP API
 The availability of individual functions depends on the heater type and firmware.
 
 ## Changelog
-### **WORK IN PROGRESS**
+### 0.9.2
 - (@SmarthomeElektroniker) VIS history chart: a value that did not change in the selected period is drawn from the last record before it, instead of asking to switch on a recording that is already running; the hint no longer covers the time axis.
 - (@SmarthomeElektroniker) VIS history chart: whole steps on both axes, so that every label is the value of its grid line.
 - (@webbummler) Update project dependencies.
@@ -560,11 +560,6 @@ The availability of individual functions depends on the heater type and firmware
 - (@webbummler) Test and document local date/time formats, including DST behavior.
 - (@webbummler) Fix VIS weekly-program and heating displays; add storage-heater support.
 - (@webbummler) Update project dependencies.
-
-### 0.5.0
-- (@webbummler) Add storage heater support and selectable PID or Slow PID temperature control for panel and storage heaters.
-- (@webbummler) Add support for reading and editing weekly programs and one-time timers.
-- (@webbummler) Show relative humidity reported by Wi-Fi sockets.
 
 [Older changelogs can be found in CHANGELOG_OLD.md](CHANGELOG_OLD.md).
 

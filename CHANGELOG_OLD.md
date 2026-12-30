@@ -1,4 +1,9 @@
 # Older changes
+## 0.5.0
+- (@webbummler) Add storage heater support and selectable PID or Slow PID temperature control for panel and storage heaters.
+- (@webbummler) Add support for reading and editing weekly programs and one-time timers.
+- (@webbummler) Show relative humidity reported by Wi-Fi sockets.
+
 ## 0.4.0
 - (@SmarthomeElektroniker) Add vis 1 widgets (set millheater) and ready-made vis views in vis-templates.
 
