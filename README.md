@@ -526,13 +526,17 @@ The adapter communicates directly with Mill devices through their local HTTP API
 The availability of individual functions depends on the heater type and firmware.
 
 ## Changelog
+### **WORK IN PROGRESS**
+- (@SmarthomeElektroniker) VIS history chart: a value that did not change in the selected period is drawn from the last record before it, instead of asking to switch on a recording that is already running; the hint no longer covers the time axis.
+- (@SmarthomeElektroniker) VIS history chart: whole steps on both axes, so that every label is the value of its grid line.
+
 ### 0.9.1
 - (@SmarthomeElektroniker) Add selectable power and energy sources and a cumulative energy counter per device. The original Mill data points remain unchanged.
 - (@SmarthomeElektroniker) Add the external data point IDs to the device object tree and a reset for the internal energy counter.
 - (@SmarthomeElektroniker) Use `consumption.power` in VIS widgets and the history chart. Existing history recorded from `control-status.current_power` is not transferred; change the history configuration to `consumption.power`.
 - (@SmarthomeElektroniker) Show `– W` in VIS power widgets while the power status is not `ok`, including `waiting` after startup; the Device Manager energy line can be enabled per device.
 - (@webbummler) Add an optional per-device age limit for external power values used to calculate energy.
-(@webbummler) Synchronize metadata of existing device data points on startup, correcting outdated definitions while preserving existing values and custom metadata.
+- (@webbummler) Synchronize metadata of existing device data points on startup, correcting outdated definitions while preserving existing values and custom metadata.
 
 ### 0.8.0
 - (@webbummler) Add a manual search in Admin to find Mill devices on the local network. Newly found devices are marked as **New** until the configuration is saved. The adapter does not search automatically.
