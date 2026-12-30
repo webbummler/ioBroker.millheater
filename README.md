@@ -529,6 +529,7 @@ The availability of individual functions depends on the heater type and firmware
 ### **WORK IN PROGRESS**
 - (@SmarthomeElektroniker) VIS history chart: a value that did not change in the selected period is drawn from the last record before it, instead of asking to switch on a recording that is already running; the hint no longer covers the time axis.
 - (@SmarthomeElektroniker) VIS history chart: whole steps on both axes, so that every label is the value of its grid line.
+- (@webbummler) Update project dependencies.
 
 ### 0.9.1
 - (@SmarthomeElektroniker) Add selectable power and energy sources and a cumulative energy counter per device. The original Mill data points remain unchanged.
