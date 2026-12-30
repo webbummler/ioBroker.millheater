@@ -128,13 +128,22 @@ describe("VIS history chart: loading", () => {
 				}
 				const ts = query.start as number;
 				const value = id === TARGET ? 21 : id === TEMPERATURE ? 22 : 0;
-				const entries = id === TARGET
-					? [{ ts, val: value }]
-					: [{ ts, val: value }, { ts: ts + 1000, val: value }];
+				const entries =
+					id === TARGET
+						? [{ ts, val: value }]
+						: [
+								{ ts, val: value },
+								{ ts: ts + 1000, val: value },
+						];
 				callback(null, entries);
 			},
 		});
-		const current: Record<string, unknown> = { [TARGET]: null, [TEMPERATURE]: 22, [POWER]: 0, "consumption.power_status": "ok" };
+		const current: Record<string, unknown> = {
+			[TARGET]: null,
+			[TEMPERATURE]: 22,
+			[POWER]: 0,
+			"consumption.power_status": "ok",
+		};
 		const { series, notes } = await new Promise<{ series: Record<string, Point[]>; notes: string[] }>(resolve =>
 			widgets.historyLoad(
 				{ oid: id => id, has: () => false, val: id => current[id] ?? null },
@@ -143,7 +152,7 @@ describe("VIS history chart: loading", () => {
 				(series, notes) => resolve({ series, notes }),
 			),
 		);
-		expect(notes).to.deep.equal(["off " + TARGET]);
+		expect(notes).to.deep.equal([`off ${TARGET}`]);
 		expect(values(series.target)).to.deep.equal([21]);
 	});
 
@@ -195,11 +204,18 @@ describe("VIS history chart: loading", () => {
 			getHistory: (id: string, query: Query, callback: (error: unknown, result: Entry[]) => void) => {
 				queries.push(query);
 				const all = records[id] ?? [];
-				const selected = all.filter(entry => entry.ts <= query.end && (query.start === undefined || entry.ts >= query.start));
+				const selected = all.filter(
+					entry => entry.ts <= query.end && (query.start === undefined || entry.ts >= query.start),
+				);
 				callback(null, query.returnNewestEntries ? selected.slice(-query.count) : selected);
 			},
 		});
-		const current: Record<string, unknown> = { [TARGET]: 22, [TEMPERATURE]: 20, [POWER]: 350, "consumption.power_status": "ok" };
+		const current: Record<string, unknown> = {
+			[TARGET]: 22,
+			[TEMPERATURE]: 20,
+			[POWER]: 350,
+			"consumption.power_status": "ok",
+		};
 		const { series } = await new Promise<{ series: Record<string, Point[]> }>(resolve =>
 			widgets.historyLoad(
 				{ oid: id => id, has: () => false, val: id => current[id] ?? null },
@@ -263,14 +279,18 @@ describe("VIS history chart: axes", () => {
 			return node;
 		};
 		const document = { createElementNS: (_namespace: string, tagName: string) => createNode(tagName) };
-		const jq = (_selector: string) => {
+		interface TestJQueryElement {
+			text(text: string): TestJQueryElement;
+			html(): string;
+		}
+		const jq = (_selector: string): TestJQueryElement => {
 			let value = "";
-			const element = {
-				text(text: string) {
+			const element: TestJQueryElement = {
+				text(text: string): TestJQueryElement {
 					value = text;
 					return element;
 				},
-				html() {
+				html(): string {
 					return value;
 				},
 			};
@@ -299,9 +319,18 @@ describe("VIS history chart: axes", () => {
 			root,
 			null,
 			{
-				temp: [[0, 20], [1000, 22]],
-				target: [[0, 21], [1000, 22]],
-				power: [[0, 300], [1000, 400]],
+				temp: [
+					[0, 20],
+					[1000, 22],
+				],
+				target: [
+					[0, 21],
+					[1000, 22],
+				],
+				power: [
+					[0, 300],
+					[1000, 400],
+				],
 			},
 			"24h",
 		);
