@@ -134,7 +134,7 @@ describe("VIS history chart: loading", () => {
 						: [
 								{ ts, val: value },
 								{ ts: ts + 1000, val: value },
-						];
+							];
 				callback(null, entries);
 			},
 		});
