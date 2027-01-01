@@ -567,7 +567,7 @@ The availability of individual functions depends on the heater type and firmware
 
 MIT License
 
-Copyright (c) 2026 webbummler [moin@webbummler.de](mailto:moin@webbummler.de)
+Copyright (c) 2026-2027 webbummler [moin@webbummler.de](mailto:moin@webbummler.de)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
