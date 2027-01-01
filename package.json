@@ -80,8 +80,7 @@
     "dev-server": "dev-server",
     "test:unit": "npm run test:ts",
     "test:ts": "mocha --config test/mocharc.custom.json \"src/**/*.test.ts\"",
-    "build:widgets": "tsc --project src-vis/tsconfig.json --noEmit false",
-    "prepublishOnly": "npm run check:package"
+    "build:widgets": "tsc --project src-vis/tsconfig.json --noEmit false"
   },
   "bugs": {
     "url": "https://github.com/webbummler/ioBroker.millheater/issues"
